@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>页面不存在 · 我的小项目基地</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f4f7f6;
+      --panel: #ffffff;
+      --text: #17201e;
+      --muted: #5c6b67;
+      --accent: #0f766e;
+      --line: #dbe7e4;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0c1211;
+        --panel: #131c1a;
+        --text: #ecf4f2;
+        --muted: #9aaba7;
+        --accent: #5eead4;
+        --line: #223430;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 1.5rem;
+      font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--text);
+      background: var(--bg);
+    }
+
+    main {
+      width: min(32rem, 100%);
+      padding: 2rem;
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      background: var(--panel);
+      text-align: center;
+    }
+
+    .code {
+      margin: 0;
+      color: var(--accent);
+      font-size: 3rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    h1 {
+      margin: 1rem 0 0.5rem;
+      font-size: 1.3rem;
+    }
+
+    p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    a {
+      display: inline-block;
+      margin-top: 1.4rem;
+      padding: 0.55rem 1.1rem;
+      border-radius: 0.6rem;
+      background: var(--accent);
+      color: var(--panel);
+      font-weight: 600;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="code">404</p>
+    <h1>这个页面还不存在</h1>
+    <p>可能是地址写错了，或者项目还没有上线。</p>
+    <a href="/">返回首页</a>
+  </main>
+</body>
+</html>

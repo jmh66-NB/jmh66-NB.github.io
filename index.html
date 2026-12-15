@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>我的小项目基地</title>
+  <meta name="description" content="一个用来放个人小项目的免费网站，由 GitHub Pages 托管并自动提供 HTTPS。">
+  <meta name="theme-color" content="#0f766e">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f4f7f6;
+      --bg-accent: #e3f3ef;
+      --panel: #ffffff;
+      --text: #17201e;
+      --muted: #5c6b67;
+      --line: #dbe7e4;
+      --accent: #0f766e;
+      --accent-soft: #e7f6f2;
+      --shadow: 0 18px 40px rgba(15, 118, 110, 0.10);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0c1211;
+        --bg-accent: #0f201d;
+        --panel: #131c1a;
+        --text: #ecf4f2;
+        --muted: #9aaba7;
+        --line: #223430;
+        --accent: #5eead4;
+        --accent-soft: #12312c;
+        --shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      line-height: 1.7;
+      color: var(--text);
+      background:
+        radial-gradient(900px 420px at 15% -10%, var(--bg-accent), transparent 70%),
+        var(--bg);
+    }
+
+    .wrap {
+      width: min(960px, 100% - 2.5rem);
+      margin: 0 auto;
+      padding: 4rem 0 2.5rem;
+    }
+
+    .hero {
+      padding: 0.5rem 0 2.5rem;
+    }
+
+    .badge {
+      display: inline-block;
+      margin: 0 0 1.1rem;
+      padding: 0.28rem 0.8rem;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--panel);
+      color: var(--accent);
+      font-size: 0.82rem;
+      letter-spacing: 0.04em;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+
+    .lead {
+      margin: 1rem 0 0;
+      max-width: 38rem;
+      color: var(--muted);
+      font-size: 1.05rem;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin: 1.5rem 0 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .dot {
+      width: 0.5rem;
+      height: 0.5rem;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 0.28rem var(--accent-soft);
+    }
+
+    .panel {
+      margin-top: 1.25rem;
+      padding: 1.5rem;
+      border: 1px solid var(--line);
+      border-radius: 1.1rem;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.35rem 1rem;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 1.15rem;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.9rem;
+      margin-top: 1.1rem;
+    }
+
+    .card {
+      display: flex;
+      flex-direction: column;
+      min-height: 11.5rem;
+      padding: 1.1rem;
+      border: 1px solid var(--line);
+      border-radius: 0.85rem;
+      background: var(--bg);
+      transition: transform 0.18s ease, border-color 0.18s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 0.1rem 0.55rem;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.75rem;
+    }
+
+    .card h3 {
+      margin: 0.85rem 0 0.35rem;
+      font-size: 1.02rem;
+    }
+
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .card-link {
+      margin-top: auto;
+      padding-top: 0.9rem;
+      color: var(--accent);
+      font-size: 0.86rem;
+      text-decoration: none;
+    }
+
+    .card-link.disabled {
+      color: var(--muted);
+      cursor: default;
+    }
+
+    .panel > p {
+      margin: 0.75rem 0 0;
+      color: var(--muted);
+      font-size: 0.93rem;
+    }
+
+    ul {
+      margin: 0.9rem 0 0;
+      padding-left: 1.15rem;
+      color: var(--muted);
+      font-size: 0.93rem;
+    }
+
+    li + li {
+      margin-top: 0.3rem;
+    }
+
+    code {
+      padding: 0.1rem 0.35rem;
+      border-radius: 0.35rem;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.86em;
+      overflow-wrap: anywhere;
+    }
+
+    footer {
+      width: min(960px, 100% - 2.5rem);
+      margin: 0 auto;
+      padding: 0 0 2.5rem;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    @media (max-width: 560px) {
+      .wrap {
+        padding-top: 2.5rem;
+      }
+
+      .panel {
+        padding: 1.15rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="hero">
+      <p class="badge">个人小站 · 建设中</p>
+      <h1>我的小项目基地</h1>
+      <p class="lead">以后做的小项目都会放在这里。现在先占个位置，等内容一点点填进来。</p>
+      <p class="status"><span class="dot" aria-hidden="true"></span>站点已上线，HTTPS 已开启</p>
+    </header>
+
+    <section class="panel" id="projects" aria-labelledby="projects-title">
+      <div class="panel-head">
+        <h2 id="projects-title">小项目</h2>
+        <span class="hint">以后加项目时，替换下面的占位卡片</span>
+      </div>
+      <div class="grid">
+        <!-- 复制一张卡片，修改标题、描述和链接即可。真实链接示例：href="./项目目录/" -->
+        <article class="card">
+          <div><span class="tag">占位</span></div>
+          <h3>项目一</h3>
+          <p>还没有内容。以后做好项目后，把这里换成项目名称、简介和链接。</p>
+          <span class="card-link disabled">即将上线</span>
+        </article>
+        <article class="card">
+          <div><span class="tag">占位</span></div>
+          <h3>项目二</h3>
+          <p>第二张占位卡片。项目多的时候，按同样格式继续往下加。</p>
+          <span class="card-link disabled">即将上线</span>
+        </article>
+        <article class="card">
+          <div><span class="tag">占位</span></div>
+          <h3>项目三</h3>
+          <p>占位卡片。等真正开始做项目时，再把它替换成可点击的入口。</p>
+          <span class="card-link disabled">即将上线</span>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="about-title">
+      <h2 id="about-title">关于这个站点</h2>
+      <p>这个站点完全免费托管在 GitHub Pages 上，适合放个人主页、作品集、文档和纯前端的小工具。</p>
+      <ul>
+        <li>免费托管：GitHub Pages，不花服务器钱</li>
+        <li>自动 HTTPS：证书由平台自动签发和续期，不需要手动申请</li>
+        <li>长期地址：<code>https://yezimei.github.io</code></li>
+        <li>目前是静态占位页，暂不包含后端、登录或数据库</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    由 GitHub Pages 托管 · 自动 HTTPS · 页面文件可以随时修改
+  </footer>
+</body>
+</html>

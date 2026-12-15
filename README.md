@@ -1,0 +1,108 @@
+# 我的小项目基地
+
+这是一个纯静态的占位站点，用来先占一个长期可用的免费 HTTPS 网址。  
+托管平台是 **GitHub Pages**，不需要买服务器，也不需要手动申请证书。
+部署后的网址是：`https://yezimei.github.io`
+
+## 一、部署（第一次，大约 5 分钟）
+
+你已经有 GitHub 账号，按下面做：
+
+1. 登录 GitHub，右上角 **+ → New repository**。
+2. 仓库名必须精确写成：`yezimei.github.io`（仓库名和你的用户名一致；写错的话 Pages 不会按个人主页规则生效）。
+3. 可见性选 **Public**，其他选项保持默认，点击 **Create repository**。
+4. 先把本文件夹里的这些文件传到仓库根目录：
+   - `index.html`
+   - `404.html`
+   - `README.md`
+   - `.nojekyll`（隐藏文件，可选；如果网页上传看不到它，可以先忽略，之后在 GitHub 网页上 **Add file → Create new file**，文件名填 `.nojekyll`，内容留空提交即可）
+5. 进入仓库的 **Settings → Pages**：
+   - Source 选 `Deploy from a branch`
+   - Branch 选 `main`，目录选 `/ (root)`
+   - 点击 **Save**
+6. 等 1–5 分钟，访问：`https://yezimei.github.io`
+7. 证书就绪后，回到 **Settings → Pages**，勾选 **Enforce HTTPS**。
+
+> 注意：仓库必须是 Public；私有仓库使用 Pages 需要 GitHub Pro。
+
+### 用 Git 推送（可选，比网页上传省事）
+
+如果你会用 Git，可以这样：
+
+```bash
+cd 到本文件夹
+git init
+git branch -M main
+git add .
+git commit -m "init site"
+git remote add origin https://github.com/yezimei/yezimei.github.io.git
+git push -u origin main
+```
+
+## 二、以后加小项目
+
+### 方式 A：在同一个仓库里加子目录（最简单）
+
+```
+yezimei.github.io/
+├── index.html          # 首页
+├── 404.html
+├── .nojekyll
+└── 小项目A/
+    └── index.html      # 访问 https://yezimei.github.io/小项目A/
+```
+
+然后回到首页 `index.html`，把占位卡片改成：
+
+```html
+<article class="card">
+  <div><span class="tag">小项目</span></div>
+  <h3>小项目A</h3>
+  <p>一句话介绍。</p>
+  <a class="card-link" href="./小项目A/">进入项目</a>
+</article>
+```
+
+### 方式 B：每个项目单独一个仓库
+
+新建仓库（例如 `小项目A`），把网页文件放进去，再在仓库的 **Settings → Pages** 里开启 Pages。  
+访问地址是：`https://yezimei.github.io/小项目A/`。
+
+### 什么时候需要自己的域名？
+
+目前 `yezimei.github.io` 这个地址足够用来占坑。  
+但如果你以后要做**主要面向中国大陆用户**的项目，建议：
+
+1. 买一个自己的域名（常见后缀一年几十元）。
+2. 托管换成 **Cloudflare Pages**（免费，不要求备案，跨境访问）或 **腾讯 EdgeOne Pages**（免费，面向大陆需 ICP 备案）。
+3. 把自己的域名解析过去，网址就固定成 `https://你的域名`，以后换托管平台也不用换网址。
+
+平台子域名（`*.github.io`）不是你的资产，换平台后不能带走；免费域名（`eu.org`、`pp.ua`、`is-a.dev` 等）同样不是你的，也无法备案，不建议当长期主域名。
+
+## 三、给 GitHub Pages 绑自己的域名（以后再做）
+
+1. 在仓库 **Settings → Pages → Custom domain** 填入你的域名并保存。
+2. 到域名注册商处配置 DNS：
+   - 根域名 `example.com` 添加 4 条 A 记录：`185.199.108.153`、`185.199.109.153`、`185.199.110.153`、`185.199.111.153`
+   - `www` 添加 CNAME 记录：`yezimei.github.io`
+3. 等 DNS 生效、GitHub 自动签发证书后，勾选 **Enforce HTTPS**。
+
+如果改用 EdgeOne Pages 或 Cloudflare Pages，按平台提示添加自定义域名和 CNAME 即可，通常平台会自动签发证书。
+
+## 四、注意事项
+
+- GitHub Pages 只支持静态文件，不能直接跑后端、数据库或登录。
+- 免费额度：站点约 1 GB、带宽约 100 GB/月，个人小项目够用。
+- GitHub Pages 不允许用于商业交易类网站，个人项目、作品集、文档没有问题。
+- 中国大陆访问 `*.github.io` 可能较慢或不稳定；如果项目要认真面向大陆用户，按上面的升级路线处理。
+- 证书由平台自动签发和续期，不用自己申请；「Enforce HTTPS」是在证书就绪之后才可勾选的。
+- 首页里的「站点已上线，HTTPS 已开启」等文字部署后可按需修改。
+
+## 五、验收清单
+
+- [ ] 仓库名为 `yezimei.github.io`，且是 Public
+- [ ] 仓库根目录有 `index.html`
+- [ ] Settings → Pages 已启用，Source 为 main / root
+- [ ] 打开 `https://yezimei.github.io` 没有证书警告
+- [ ] 勾选了 Enforce HTTPS
+- [ ] 首页的占位卡片以后可替换成真实项目
