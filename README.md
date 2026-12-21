@@ -1,6 +1,6 @@
 # 我的小项目基地
 
-这是一个纯静态的个人小站，目前已经放入了天气查询和五子棋两个小项目，同时占一个长期可用的免费 HTTPS 网址。  
+这是一个纯静态的个人小站，目前已经放入了天气查询、五子棋和鸡你太美三个小项目，同时占一个长期可用的免费 HTTPS 网址。  
 托管平台是 **GitHub Pages**，不需要买服务器，也不需要手动申请证书。
 部署后的网址是：`https://jmh66-NB.github.io`
 
@@ -8,6 +8,7 @@
 
 - **知天气**（`weather/`）：纯前端天气查询应用，带 24 小时趋势图和 PWA 离线能力，访问地址 `https://jmh66-NB.github.io/weather/`。页面源文件就在本机的 `site/weather/` 文件夹（旧的 `weather-app/` 仅作历史备份）。
 - **与鱼对弈**（`gomoku/`）：纯前端五子棋小游戏，你执黑先手，和 AI「大肥鱼」对弈；访问地址 `https://jmh66-NB.github.io/gomoku/`。
+- **鸡你太美**（`eatkun/`）：EatKun 反应点击挑战小游戏，20 秒内点击出现的「鸡你太美」；访问地址 `https://jmh66-NB.github.io/eatkun/`。玩法和素材来自开源项目，来源与授权说明见 `eatkun/README.md`。
 
 ## 本地开发与测试
 
@@ -46,6 +47,7 @@ npm test        # Playwright 无头浏览器测试
    - `README.md`
    - `weather/`（知天气小项目文件夹，需要整个上传）
    - `gomoku/`（与鱼对弈小游戏文件夹，需要整个上传）
+   - `eatkun/`（鸡你太美小游戏文件夹，需要整个上传）
    - `.nojekyll`（隐藏文件，可选；如果网页上传看不到它，可以先忽略，之后在 GitHub 网页上 **Add file → Create new file**，文件名填 `.nojekyll`，内容留空提交即可）
 5. 进入仓库的 **Settings → Pages**：
    - Source 选 `Deploy from a branch`
@@ -145,3 +147,5 @@ jmh66-NB.github.io/
 - [ ] 首页“与鱼对弈”卡片可以跳转到 `https://jmh66-NB.github.io/gomoku/`
 - [ ] 五子棋页面可以落子、悔棋、重开，并能看到大肥鱼回应
 - [ ] 五子棋页面在手机端无横向溢出，胜利时高亮连珠
+- [ ] 首页“鸡你太美”卡片可以跳转到 `https://jmh66-NB.github.io/eatkun/`
+- [ ] 鸡你太美页面可以开始游戏、点击得分，并在 20 秒后显示结算

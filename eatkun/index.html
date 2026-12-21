@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <title>鸡你太美</title>
+    <meta itemprop="name" content="鸡你太美" />
+    <meta itemprop="description" content="鸡你太美" />
+    <meta name="description" content="鸡你太美：20 秒点击挑战小游戏，来自 EatKun 开源项目。" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="initial-scale=1, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0, width=device-width,target-densitydpi=device-dpi" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%90%94%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./static/bootstrap.min.css">
+    <link href="./static/index.css" rel="stylesheet" type="text/css">
+    <script src="./static/createjs.min.js"></script>
+    <script src="./static/index.js"></script>
+</head>
+
+<body onLoad="init()" oncontextmenu=self.event.returnValue=false>
+    <a class="site-home" href="../">← 返回小项目基地</a>
+    <div id="GameScoreLayer" class="BBOX SHADE bgc1" style="display:none;">
+        <div style="padding:5%;margin-top: 200px;background-color: rgba(125, 181, 216, 0.3);">
+            <div id="GameScoreLayer-text"></div>
+            <div id="GameScoreLayer-score" style="margin:10px 0;">得分</div>
+            <div id="GameScoreLayer-bast">最佳</div>
+            <button type="button" class="btn btn-secondary btn-lg" onclick="replayBtn()">重来</button>
+            <a class="btn btn-secondary btn-lg" href="https://github.com/arcxingye/EatKano" target="_blank" rel="noopener">开源</a>
+            <a class="btn btn-secondary btn-lg" href="https://github.com/fangkuai767/EatKun" target="_blank" rel="noopener">开源（改）</a>
+        </div>
+    </div>
+    <div id="welcome" class="SHADE BOX-M">
+        <div class="welcome-bg FILL"></div>
+        <div class="FILL BOX-M" style="position:absolute;top:0;left:0;right:0;bottom:0;z-index:5;">
+            <div style="margin:0 8% 0 9%;">
+                <div style="font-size:2.6em; color:#FEF002;">鸡你太美！！！</div><br />
+                <div style="font-size:2.2em; color:#fff; line-height:1.5em;">
+                    从最底下鸡你太美开始<br />
+                    看看你20秒能多少分<br />
+                    手机端可能会出现贴图消失<br />
+                    属正常现象，等待一下即可<br />
+                </div>
+                <br />
+                <div id="btn_group" style="display: block;">
+                    <button type="button" id="ready-btn" class="btn btn-primary loading btn-lg">开始鸡你太美</button>
+                    <br /><br />
+                    <button type="button" class="btn btn-secondary btn-lg" onclick="show_setting()">坤坤按键自定义</button>
+                </div>
+                <div id="setting" style="display: none;">
+                    <!-- 排行榜相关字段已移除，保留按键自定义 -->
+                    <div class="input-group mb-3">
+                        <div class="input-group-prepend">
+                            <span class="input-group-text" id="basic-addon1">按键</span>
+                        </div>
+                        <input type="text" id="keyboard" class="form-control" maxlength=4 placeholder="默认为1234">
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-lg" onclick="show_btn();save_cookie();">完成</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+
+</html>
