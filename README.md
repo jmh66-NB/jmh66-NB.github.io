@@ -1,8 +1,12 @@
 # 我的小项目基地
 
-这是一个纯静态的占位站点，用来先占一个长期可用的免费 HTTPS 网址。  
+这是一个纯静态的个人小站，目前已经放入了一个天气查询小项目，同时占一个长期可用的免费 HTTPS 网址。  
 托管平台是 **GitHub Pages**，不需要买服务器，也不需要手动申请证书。
 部署后的网址是：`https://jmh66-NB.github.io`
+
+目前包含的项目：
+
+- **知天气**（`weather/`）：纯前端天气查询应用，访问地址 `https://jmh66-NB.github.io/weather/`。页面源文件在本机的 `weather-app/` 文件夹，改完后复制到 `site/weather/` 覆盖即可。
 
 ## 一、部署（第一次，大约 5 分钟）
 
@@ -15,6 +19,7 @@
    - `index.html`
    - `404.html`
    - `README.md`
+   - `weather/`（知天气小项目文件夹，需要整个上传）
    - `.nojekyll`（隐藏文件，可选；如果网页上传看不到它，可以先忽略，之后在 GitHub 网页上 **Add file → Create new file**，文件名填 `.nojekyll`，内容留空提交即可）
 5. 进入仓库的 **Settings → Pages**：
    - Source 选 `Deploy from a branch`
@@ -105,4 +110,5 @@ jmh66-NB.github.io/
 - [ ] Settings → Pages 已启用，Source 为 main / root
 - [ ] 打开 `https://jmh66-NB.github.io` 没有证书警告
 - [ ] 勾选了 Enforce HTTPS
-- [ ] 首页的占位卡片以后可替换成真实项目
+- [ ] 首页“知天气”卡片可以跳转到 `https://jmh66-NB.github.io/weather/`
+- [ ] 天气页面可以正常搜索城市并显示天气

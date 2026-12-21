@@ -6,6 +6,7 @@
   <title>我的小项目基地</title>
   <meta name="description" content="一个用来放个人小项目的免费网站，由 GitHub Pages 托管并自动提供 HTTPS。">
   <meta name="theme-color" content="#0f766e">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A0%3C/text%3E%3C/svg%3E">
   <style>
     :root {
       color-scheme: light dark;
@@ -189,6 +190,10 @@
       cursor: default;
     }
 
+    a.card-link:hover {
+      text-decoration: underline;
+    }
+
     .panel > p {
       margin: 0.75rem 0 0;
       color: var(--muted);
@@ -252,10 +257,10 @@
       <div class="grid">
         <!-- 复制一张卡片，修改标题、描述和链接即可。真实链接示例：href="./项目目录/" -->
         <article class="card">
-          <div><span class="tag">占位</span></div>
-          <h3>项目一</h3>
-          <p>还没有内容。以后做好项目后，把这里换成项目名称、简介和链接。</p>
-          <span class="card-link disabled">即将上线</span>
+          <div><span class="tag">天气</span></div>
+          <h3>知天气 · 天气查询</h3>
+          <p>实时天气、未来 24 小时与 7 日预报，支持城市搜索、定位和 °C / °F 切换。</p>
+          <a class="card-link" href="./weather/">进入项目 →</a>
         </article>
         <article class="card">
           <div><span class="tag">占位</span></div>
@@ -279,7 +284,7 @@
         <li>免费托管：GitHub Pages，不花服务器钱</li>
         <li>自动 HTTPS：证书由平台自动签发和续期，不需要手动申请</li>
         <li>长期地址：<code>https://jmh66-NB.github.io</code></li>
-        <li>目前是静态占位页，暂不包含后端、登录或数据库</li>
+        <li>目前是纯静态站点，暂不包含后端、登录或数据库</li>
       </ul>
     </section>
   </main>

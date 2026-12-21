@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>知天气 · 实时天气与 7 日预报</title>
+  <meta name="description" content="一个简洁的实时天气查询应用：支持城市搜索、当前天气、未来 24 小时与 7 日预报，数据来自 Open-Meteo。">
+  <meta name="theme-color" content="#1565c0">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9B%85%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-theme="clear-day">
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="知天气首页">
+      <span class="brand-icon" aria-hidden="true">⛅</span>
+      <span class="brand-text">知天气<small>Weather</small></span>
+    </a>
+
+    <div class="search-area">
+      <form id="search-form" class="search-form" role="search" autocomplete="off">
+        <span class="search-icon" aria-hidden="true">🔍</span>
+        <input id="search-input" type="text" placeholder="搜索城市，例如：成都、东京" aria-label="搜索城市" maxlength="40">
+        <button type="submit" class="search-btn">查询</button>
+      </form>
+      <ul id="suggestions" class="suggestions" hidden></ul>
+    </div>
+
+    <div class="top-actions">
+      <button id="locate-btn" class="icon-btn" type="button" title="定位当前所在城市" aria-label="定位当前所在城市">
+        <svg class="locate-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 21s7-5.7 7-11a7 7 0 1 0-14 0c0 5.3 7 11 7 11Z"/>
+          <circle cx="12" cy="10" r="2.6"/>
+        </svg>
+      </button>
+      <button id="unit-btn" class="icon-btn unit-btn" type="button" title="切换温度单位" aria-label="切换温度单位">°C</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="history-bar" class="history-bar" hidden></div>
+
+    <div id="loading" class="loading" hidden aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <span>正在加载天气…</span>
+    </div>
+
+    <section id="error-card" class="card error-card" hidden>
+      <div class="error-icon" aria-hidden="true">⚠️</div>
+      <h2>加载失败</h2>
+      <p id="error-message">网络异常，请稍后重试。</p>
+      <button id="retry-btn" class="search-btn" type="button">重新加载</button>
+    </section>
+
+    <div id="weather-content" hidden>
+      <section class="hero" id="hero" aria-label="当前天气"></section>
+      <section class="stats" id="stats" aria-label="天气指标"></section>
+
+      <section class="card hourly-card" aria-labelledby="hourly-title">
+        <div class="card-head">
+          <h2 id="hourly-title">未来 24 小时</h2>
+          <span class="card-sub">逐小时预报</span>
+        </div>
+        <div id="hourly-list" class="hourly-list"></div>
+      </section>
+
+      <section class="card daily-card" aria-labelledby="daily-title">
+        <div class="card-head">
+          <h2 id="daily-title">7 日预报</h2>
+          <span class="card-sub">最高 / 最低气温</span>
+        </div>
+        <div id="daily-list" class="daily-list"></div>
+      </section>
+
+      <footer class="footer">
+        <p>数据来源：<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>（免费天气 API，无需密钥）</p>
+        <p id="footer-place" class="footer-sub"></p>
+      </footer>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <noscript>
+    <p class="noscript-tip">请启用 JavaScript 以使用天气查询功能。</p>
+  </noscript>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
