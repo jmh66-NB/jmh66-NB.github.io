@@ -6,9 +6,33 @@
 
 目前包含的项目：
 
-- **知天气**（`weather/`）：纯前端天气查询应用，访问地址 `https://jmh66-NB.github.io/weather/`。页面源文件在本机的 `weather-app/` 文件夹，改完后复制到 `site/weather/` 覆盖即可。
+- **知天气**（`weather/`）：纯前端天气查询应用，带 24 小时趋势图和 PWA 离线能力，访问地址 `https://jmh66-NB.github.io/weather/`。页面源文件就在本机的 `site/weather/` 文件夹（旧的 `weather-app/` 仅作历史备份）。
+
+## 本地开发与测试
+
+`site/` 已经初始化并关联远程 `main` 分支，后续修改直接提交推送即可：
+
+```bash
+cd site
+git add .
+git commit -m "描述这次改动"
+git push
+```
+
+本地运行和测试：
+
+```bash
+npm install
+npm run check   # JS 语法检查
+npm run serve   # 本地服务：http://127.0.0.1:8139/
+npm test        # Playwright 无头浏览器测试
+```
+
+首次运行测试前如果提示缺少浏览器，执行 `npx playwright install chromium`。推送到 GitHub 后，GitHub Actions 会自动执行同一套检查。PWA 的 Service Worker 只在 HTTPS（线上）或 localhost 下生效；直接双击 `index.html` 仍能查看页面，但不能离线安装。
 
 ## 一、部署（第一次，大约 5 分钟）
+
+> 站点已经部署完成；以下内容仅作初次部署参考，日常更新直接用上面的 Git 推送流程或 GitHub 网页上传即可。
 
 你已经有 GitHub 账号，按下面做：
 
@@ -32,7 +56,7 @@
 
 ### 用 Git 推送（可选，比网页上传省事）
 
-如果你会用 Git，可以这样：
+初次部署时可以用 Git 推送：
 
 ```bash
 cd 到本文件夹
@@ -43,6 +67,8 @@ git commit -m "init site"
 git remote add origin https://github.com/jmh66-NB/jmh66-NB.github.io.git
 git push -u origin main
 ```
+
+> 现在 `site/` 已经初始化并关联好远程仓库，**不要重复执行上面的 `git init` 和 `git remote add`**，直接 `git add`、`git commit`、`git push` 即可。
 
 ## 二、以后加小项目
 
@@ -112,3 +138,5 @@ jmh66-NB.github.io/
 - [ ] 勾选了 Enforce HTTPS
 - [ ] 首页“知天气”卡片可以跳转到 `https://jmh66-NB.github.io/weather/`
 - [ ] 天气页面可以正常搜索城市并显示天气
+- [ ] 天气页面的 24 小时趋势图正常显示，手机端无横向溢出
+- [ ] 天气页面可安装为 PWA，断网时仍能显示上次缓存的天气

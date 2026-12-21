@@ -7,6 +7,8 @@
   <meta name="description" content="一个简洁的实时天气查询应用：支持城市搜索、当前天气、未来 24 小时与 7 日预报，数据来自 Open-Meteo。">
   <meta name="theme-color" content="#1565c0">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9B%85%3C/text%3E%3C/svg%3E">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-theme="clear-day">
@@ -26,6 +28,13 @@
     </div>
 
     <div class="top-actions">
+      <button id="install-btn" class="icon-btn install-btn" type="button" title="安装到桌面" aria-label="安装应用到桌面" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 4v11"/>
+          <path d="m7.5 10.5 4.5 4.5 4.5-4.5"/>
+          <path d="M5 20h14"/>
+        </svg>
+      </button>
       <button id="locate-btn" class="icon-btn" type="button" title="定位当前所在城市" aria-label="定位当前所在城市">
         <svg class="locate-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 21s7-5.7 7-11a7 7 0 1 0-14 0c0 5.3 7 11 7 11Z"/>
@@ -37,6 +46,12 @@
   </header>
 
   <main class="container">
+    <div id="offline-banner" class="offline-banner" role="status" aria-live="polite" hidden>
+      <span class="offline-dot" aria-hidden="true"></span>
+      <span id="offline-text" class="offline-text"></span>
+      <button id="offline-retry" class="offline-retry" type="button">重试</button>
+    </div>
+
     <div id="history-bar" class="history-bar" hidden></div>
 
     <div id="loading" class="loading" hidden aria-live="polite">
@@ -60,6 +75,7 @@
           <h2 id="hourly-title">未来 24 小时</h2>
           <span class="card-sub">逐小时预报</span>
         </div>
+        <div id="hourly-chart" class="chart-wrap"></div>
         <div id="hourly-list" class="hourly-list"></div>
       </section>
 

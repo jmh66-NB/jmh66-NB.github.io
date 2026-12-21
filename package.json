@@ -1,0 +1,15 @@
+{
+  "name": "jmh66-nb-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "我的小项目基地：个人静态站点与知天气 PWA",
+  "scripts": {
+    "check": "node --check weather/js/app.js && node --check weather/sw.js",
+    "serve": "http-server . -p 8139 -c-1",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "http-server": "^14.1.1"
+  }
+}

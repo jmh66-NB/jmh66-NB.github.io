@@ -388,6 +388,64 @@ body[data-theme="fog"] {
   background: rgba(255, 255, 255, 0.12);
 }
 
+/* ---------- 离线提示 ---------- */
+
+.offline-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 2px 12px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--text-dim);
+  background: rgba(255, 214, 102, 0.14);
+  border: 1px solid rgba(255, 214, 102, 0.32);
+  border-radius: 14px;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.offline-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  background: #ffd166;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px rgba(255, 209, 102, 0.16);
+  animation: pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.offline-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.offline-retry {
+  flex: 0 0 auto;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 650;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  transition: background 0.15s;
+}
+
+.offline-retry:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
 /* ---------- 加载与错误状态 ---------- */
 
 .loading {
@@ -720,6 +778,109 @@ body[data-theme="fog"] {
 .card-sub {
   font-size: 12px;
   color: var(--text-faint);
+}
+
+/* ---------- 24 小时趋势图 ---------- */
+
+.chart-wrap {
+  margin-bottom: 14px;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin-bottom: 8px;
+  font-size: 11.5px;
+  color: var(--text-faint);
+}
+
+.chart-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-line {
+  width: 18px;
+  height: 2px;
+  background: #ffffff;
+  border-radius: 999px;
+}
+
+.legend-bar {
+  width: 8px;
+  height: 10px;
+  background: rgba(125, 211, 252, 0.8);
+  border-radius: 2px;
+}
+
+.chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.chart-svg text {
+  font-family: inherit;
+}
+
+.chart-axis-label {
+  fill: rgba(255, 255, 255, 0.62);
+  font-size: 11px;
+}
+
+.chart-grid {
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 1;
+  stroke-dasharray: 4 5;
+}
+
+.chart-baseline {
+  stroke: rgba(255, 255, 255, 0.16);
+  stroke-width: 1;
+}
+
+.chart-temp-line {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.15));
+}
+
+.chart-temp-area {
+  fill: url(#chart-temp-area);
+}
+
+.chart-dot {
+  fill: #ffffff;
+  opacity: 0.85;
+}
+
+.chart-dot.is-now {
+  opacity: 1;
+  stroke: rgba(21, 101, 192, 0.55);
+  stroke-width: 2;
+}
+
+.chart-bar {
+  fill: rgba(125, 211, 252, 0.7);
+}
+
+.chart-bar.is-now {
+  fill: rgba(125, 211, 252, 0.95);
+}
+
+.chart-empty {
+  padding: 18px 0;
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-faint);
+  text-align: center;
 }
 
 .hourly-list {

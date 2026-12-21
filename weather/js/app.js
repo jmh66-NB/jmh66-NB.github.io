@@ -20,9 +20,11 @@
     lastPlace: 'weather-app:last-place',
     history: 'weather-app:history',
     unit: 'weather-app:unit',
+    forecastCache: 'weather-app:forecast-cache',
   };
 
   const MAX_HISTORY = 6;
+  const MAX_FORECAST_CACHE = 6;
 
   // 首次访问且没有历史记录时默认展示的城市
   const DEFAULT_PLACE = {
@@ -150,9 +152,14 @@
     weatherContent: $('#weather-content'),
     hero: $('#hero'),
     stats: $('#stats'),
+    hourlyChart: $('#hourly-chart'),
     hourlyList: $('#hourly-list'),
     dailyList: $('#daily-list'),
     footerPlace: $('#footer-place'),
+    offlineBanner: $('#offline-banner'),
+    offlineText: $('#offline-text'),
+    offlineRetry: $('#offline-retry'),
+    installBtn: $('#install-btn'),
     toast: $('#toast'),
   };
 
@@ -167,9 +174,15 @@
     suggestTimer: null,        // 输入防抖计时器
     suggestToken: 0,           // 联想请求序号，避免过期结果覆盖
     suggestions: [],           // 当前候选城市
+    installPrompt: null,       // beforeinstallprompt 事件对象
+    usingCache: false,         // 当前是否在展示缓存数据
+    savedAt: null,             // 当前数据写入缓存的时间
   };
 
   let toastTimer = null;
+  let chartResizeObserver = null;
+  let chartResizeTimer = null;
+  let lastChartWidth = 0;
 
   /* ============================================================
      三、通用工具函数
@@ -227,6 +240,53 @@
     } catch (error) {
       // 隐私模式或存储空间不足时静默失败，仅影响持久化
     }
+  }
+
+  /* ---------- 天气数据离线缓存 ---------- */
+
+  function readForecastCache() {
+    const map = loadStorage(STORAGE_KEYS.forecastCache, {});
+    if (!map || typeof map !== 'object' || Array.isArray(map)) return {};
+    return map;
+  }
+
+  function readCachedForecast(place) {
+    const entry = readForecastCache()[placeKey(place)];
+    if (!entry || !isValidPlace(entry.place)) return null;
+
+    const forecast = entry.forecast;
+    if (!forecast || !forecast.current || !forecast.daily || !forecast.hourly) return null;
+    if (!forecast.hourly.time || !forecast.daily.time) return null;
+
+    return entry;
+  }
+
+  function saveForecastCache(place, forecast, air) {
+    const map = readForecastCache();
+    map[placeKey(place)] = {
+      place,
+      forecast,
+      air,
+      savedAt: Date.now(),
+    };
+
+    // 只保留最近查看的若干个城市，避免缓存无限增长
+    const keys = Object.keys(map).sort((a, b) => {
+      return (Number(map[a] && map[a].savedAt) || 0) - (Number(map[b] && map[b].savedAt) || 0);
+    });
+    while (keys.length > MAX_FORECAST_CACHE) {
+      delete map[keys.shift()];
+    }
+
+    saveStorage(STORAGE_KEYS.forecastCache, map);
+  }
+
+  function formatSavedAt(timestamp) {
+    if (timestamp == null) return '';
+    const date = new Date(Number(timestamp));
+    if (Number.isNaN(date.getTime())) return '';
+    const pad = (value) => String(value).padStart(2, '0');
+    return `${date.getMonth() + 1}月${date.getDate()}日 ${pad(date.getHours())}:${pad(date.getMinutes())}`;
   }
 
   function isValidPlace(place) {
@@ -487,6 +547,7 @@
 
     renderHero(place, current, daily);
     renderStats(current, daily, air);
+    renderChart(forecast);
     renderHourly(forecast);
     renderDaily(daily);
     renderHistory();
@@ -612,13 +673,204 @@
     return timeStr < sunrise || timeStr > sunset;
   }
 
+  function getHourlyStart(forecast) {
+    const times = forecast && forecast.hourly && Array.isArray(forecast.hourly.time)
+      ? forecast.hourly.time
+      : [];
+    const currentTime = forecast && forecast.current ? forecast.current.time || '' : '';
+    const currentHourKey = String(currentTime).slice(0, 13);
+    const index = times.findIndex((time) => time.slice(0, 13) === currentHourKey);
+    return index < 0 ? 0 : index;
+  }
+
+  // 生成一条平滑的折线路径（Catmull-Rom 转三次贝塞尔）
+  function buildSmoothPath(coords) {
+    if (!coords.length) return '';
+    if (coords.length === 1) return `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`;
+
+    let path = `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`;
+    for (let i = 0; i < coords.length - 1; i += 1) {
+      const p0 = coords[i - 1] || coords[i];
+      const p1 = coords[i];
+      const p2 = coords[i + 1];
+      const p3 = coords[i + 2] || p2;
+      const cp1x = p1.x + (p2.x - p0.x) / 6;
+      const cp1y = p1.y + (p2.y - p0.y) / 6;
+      const cp2x = p2.x - (p3.x - p1.x) / 6;
+      const cp2y = p2.y - (p3.y - p1.y) / 6;
+      path += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+    }
+    return path;
+  }
+
+  // 原生 SVG 绘制未来 24 小时气温曲线与降水概率柱状图
+  function renderChart(forecast) {
+    if (!els.hourlyChart) return;
+
+    const hourly = forecast && forecast.hourly ? forecast.hourly : {};
+    const times = Array.isArray(hourly.time) ? hourly.time : [];
+    const start = getHourlyStart(forecast);
+    const end = Math.min(start + 24, times.length);
+
+    const points = [];
+    for (let i = start; i < end; i += 1) {
+      const tempValue = Number(hourly.temperature_2m ? hourly.temperature_2m[i] : NaN);
+      const rainValue = Number(hourly.precipitation_probability ? hourly.precipitation_probability[i] : NaN);
+      points.push({
+        time: times[i] || '',
+        temp: Number.isFinite(tempValue) ? tempValue : null,
+        rain: Number.isFinite(rainValue) ? Math.min(100, Math.max(0, rainValue)) : null,
+      });
+    }
+
+    const validTemps = points.map((point) => point.temp).filter((value) => value != null);
+    if (!points.length || !validTemps.length) {
+      els.hourlyChart.innerHTML = '<p class="chart-empty">暂无趋势数据</p>';
+      return;
+    }
+
+    // 让 viewBox 宽度等于容器实际宽度，这样文字不会随屏幕缩放变得过小
+    const containerWidth = els.hourlyChart.clientWidth;
+    const width = Math.round(Math.max(280, Math.min(1040, containerWidth || 720)));
+    lastChartWidth = width;
+    const height = width < 480 ? 200 : 220;
+    const left = 44;
+    const right = 14;
+    const top = 14;
+    const plotWidth = width - left - right;
+    const xLabelsY = height - 10;
+    const barsBottom = height - 28;
+    const barsHeight = 30;
+    const barsTop = barsBottom - barsHeight;
+    const tempBottom = barsTop - 18;
+    const tempTop = top;
+
+    const minTemp = Math.min(...validTemps);
+    const maxTemp = Math.max(...validTemps);
+    const maxRain = points.reduce((max, point) => (point.rain != null ? Math.max(max, point.rain) : max), 0);
+    const tempPad = Math.max((maxTemp - minTemp) * 0.15, 1.5);
+    const yMin = minTemp - tempPad;
+    const yMax = maxTemp + tempPad;
+
+    const xFor = (index) => {
+      if (points.length === 1) return left + plotWidth / 2;
+      return left + (plotWidth * index) / (points.length - 1);
+    };
+    const yFor = (temp) => tempBottom - ((temp - yMin) / (yMax - yMin)) * (tempBottom - tempTop);
+
+    const tempCoords = [];
+    points.forEach((point, index) => {
+      if (point.temp == null) return;
+      tempCoords.push({ x: xFor(index), y: yFor(point.temp) });
+    });
+
+    const linePath = buildSmoothPath(tempCoords);
+    const first = tempCoords[0];
+    const last = tempCoords[tempCoords.length - 1];
+    const areaPath = tempCoords.length > 1
+      ? `${linePath} L ${last.x.toFixed(1)} ${tempBottom} L ${first.x.toFixed(1)} ${tempBottom} Z`
+      : '';
+
+    const labelCount = width < 420 ? 4 : 6;
+    const labelIndexes = [];
+    if (points.length <= labelCount) {
+      for (let i = 0; i < points.length; i += 1) labelIndexes.push(i);
+    } else {
+      for (let i = 0; i < labelCount; i += 1) {
+        const index = Math.round((i * (points.length - 1)) / (labelCount - 1));
+        if (!labelIndexes.includes(index)) labelIndexes.push(index);
+      }
+    }
+
+    const grid = [0, 0.5, 1].map((ratio) => {
+      const y = tempBottom - ratio * (tempBottom - tempTop);
+      const tempText = formatTemp(yMin + ratio * (yMax - yMin));
+      return `
+        <line class="chart-grid" x1="${left}" y1="${y.toFixed(1)}" x2="${width - right}" y2="${y.toFixed(1)}"></line>
+        <text class="chart-axis-label" x="${left - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end">${escapeHtml(tempText)}</text>
+      `;
+    }).join('');
+
+    const barWidth = Math.max(3, Math.min(16, (plotWidth / Math.max(points.length - 1, 1)) * 0.55));
+    const bars = points.map((point, index) => {
+      if (point.rain == null || point.rain <= 0) return '';
+      const barHeight = Math.max(1.5, (point.rain / 100) * barsHeight);
+      const x = xFor(index) - barWidth / 2;
+      const y = barsBottom - barHeight;
+      const hour = Number(String(point.time).slice(11, 13));
+      const label = index === 0 ? '现在' : `${hour}时`;
+      const cls = index === 0 ? 'chart-bar is-now' : 'chart-bar';
+      return `<rect class="${cls}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${barHeight.toFixed(1)}" rx="2"><title>${escapeHtml(`${label} · 降水概率 ${Math.round(point.rain)}%`)}</title></rect>`;
+    }).join('');
+
+    const dots = tempCoords.map((coord, index) => {
+      const cls = index === 0 ? 'chart-dot is-now' : 'chart-dot';
+      return `<circle class="${cls}" cx="${coord.x.toFixed(1)}" cy="${coord.y.toFixed(1)}" r="${index === 0 ? 3.4 : 2}"></circle>`;
+    }).join('');
+
+    const xLabels = labelIndexes.map((index) => {
+      const point = points[index];
+      const hour = Number(String(point.time).slice(11, 13));
+      const label = index === 0 ? '现在' : `${hour}时`;
+      return `<text class="chart-axis-label" x="${xFor(index).toFixed(1)}" y="${xLabelsY}" text-anchor="middle">${label}</text>`;
+    }).join('');
+
+    const ariaLabel = `未来24小时气温趋势：最高 ${formatTempFull(maxTemp)}，最低 ${formatTempFull(minTemp)}，最大降水概率 ${formatPercent(maxRain)}`;
+
+    els.hourlyChart.innerHTML = `
+      <div class="chart-legend" aria-hidden="true">
+        <span class="chart-legend-item"><span class="legend-line"></span>气温</span>
+        <span class="chart-legend-item"><span class="legend-bar"></span>降水概率</span>
+      </div>
+      <svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(ariaLabel)}">
+        <defs>
+          <linearGradient id="chart-temp-area" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.30"></stop>
+            <stop offset="100%" stop-color="#ffffff" stop-opacity="0"></stop>
+          </linearGradient>
+        </defs>
+        ${grid}
+        <line class="chart-baseline" x1="${left}" y1="${barsBottom}" x2="${width - right}" y2="${barsBottom}"></line>
+        ${bars}
+        ${areaPath ? `<path class="chart-temp-area" d="${areaPath}"></path>` : ''}
+        ${linePath ? `<path class="chart-temp-line" d="${linePath}"></path>` : ''}
+        ${dots}
+        ${xLabels}
+      </svg>
+    `;
+  }
+
+  function setupChartResize() {
+    if (!els.hourlyChart) return;
+
+    if ('ResizeObserver' in window) {
+      chartResizeObserver = new ResizeObserver((entries) => {
+        const entry = entries[0];
+        const width = entry ? Math.round(entry.contentRect.width) : 0;
+        if (!width || width === lastChartWidth) return;
+
+        clearTimeout(chartResizeTimer);
+        chartResizeTimer = setTimeout(() => {
+          if (state.data) renderChart(state.data.forecast);
+        }, 120);
+      });
+      chartResizeObserver.observe(els.hourlyChart);
+      return;
+    }
+
+    window.addEventListener('resize', () => {
+      clearTimeout(chartResizeTimer);
+      chartResizeTimer = setTimeout(() => {
+        if (state.data) renderChart(state.data.forecast);
+      }, 150);
+    });
+  }
+
   function renderHourly(forecast) {
-    const { hourly, current, daily } = forecast;
+    const { hourly, daily } = forecast;
     const times = Array.isArray(hourly.time) ? hourly.time : [];
 
-    const currentHourKey = String(current.time || '').slice(0, 13);
-    let start = times.findIndex((time) => time.slice(0, 13) === currentHourKey);
-    if (start < 0) start = 0;
+    const start = getHourlyStart(forecast);
 
     const end = Math.min(start + 24, times.length);
     const items = [];
@@ -755,6 +1007,7 @@
   function showLoading() {
     els.loading.hidden = false;
     els.errorCard.hidden = true;
+    els.offlineBanner.hidden = true;
     els.weatherContent.hidden = !state.data;
     els.weatherContent.classList.toggle('is-loading', true);
   }
@@ -762,6 +1015,7 @@
   function showContent() {
     els.loading.hidden = true;
     els.errorCard.hidden = true;
+    els.offlineBanner.hidden = true;
     els.weatherContent.hidden = false;
     els.weatherContent.classList.remove('is-loading');
   }
@@ -769,9 +1023,27 @@
   function showError(message) {
     els.loading.hidden = true;
     els.errorCard.hidden = false;
+    els.offlineBanner.hidden = true;
     els.errorMessage.textContent = message;
     els.weatherContent.hidden = true;
     els.weatherContent.classList.remove('is-loading');
+  }
+
+  function showOfflineBanner(savedAt, isOffline) {
+    const timeText = formatSavedAt(savedAt);
+    const modeText = isOffline ? '离线模式' : '更新失败';
+    els.offlineText.textContent = timeText
+      ? `${modeText} · 正在显示 ${timeText} 的缓存数据`
+      : `${modeText} · 正在显示上次缓存数据`;
+    els.offlineBanner.hidden = false;
+  }
+
+  function showCachedContent(savedAt, isOffline) {
+    els.loading.hidden = true;
+    els.errorCard.hidden = true;
+    els.weatherContent.hidden = false;
+    els.weatherContent.classList.remove('is-loading');
+    showOfflineBanner(savedAt, isOffline);
   }
 
   function showToast(message) {
@@ -814,17 +1086,44 @@
       const air = airResult.status === 'fulfilled' ? airResult.value : null;
 
       state.data = { place, forecast, air };
+      state.usingCache = false;
+      state.savedAt = Date.now();
 
+      saveForecastCache(place, forecast, air);
       saveStorage(STORAGE_KEYS.lastPlace, place);
       addToHistory(place);
 
       document.body.dataset.theme = themeFor(forecast.current.weather_code, forecast.current.is_day);
 
-      render();
       showContent();
+      render();
     } catch (error) {
       if (requestId !== state.requestId) return;
+
+      // 有缓存时优先展示缓存数据，让断网或接口异常时仍能看到上次天气
+      const cached = readCachedForecast(place);
+      if (cached) {
+        state.data = {
+          place: cached.place,
+          forecast: cached.forecast,
+          air: cached.air,
+        };
+        state.usingCache = true;
+        state.savedAt = cached.savedAt;
+
+        saveStorage(STORAGE_KEYS.lastPlace, cached.place);
+        addToHistory(cached.place);
+
+        document.body.dataset.theme = themeFor(cached.forecast.current.weather_code, cached.forecast.current.is_day);
+
+        showCachedContent(cached.savedAt, navigator.onLine === false);
+        render();
+        return;
+      }
+
       state.data = null;
+      state.usingCache = false;
+      state.savedAt = null;
       showError(error && error.message ? error.message : '加载天气失败，请稍后重试');
     }
   }
@@ -939,6 +1238,49 @@
      九、事件绑定与初始化
      ============================================================ */
 
+  function retryLastPlace() {
+    const place = state.lastPlace || loadStorage(STORAGE_KEYS.lastPlace, null) || DEFAULT_PLACE;
+    selectPlace(isValidPlace(place) ? place : DEFAULT_PLACE);
+  }
+
+  function setupInstallPrompt() {
+    window.addEventListener('beforeinstallprompt', (event) => {
+      event.preventDefault();
+      state.installPrompt = event;
+      els.installBtn.hidden = false;
+    });
+
+    els.installBtn.addEventListener('click', async () => {
+      if (!state.installPrompt) return;
+
+      const promptEvent = state.installPrompt;
+      state.installPrompt = null;
+      els.installBtn.hidden = true;
+      promptEvent.prompt();
+
+      try {
+        await promptEvent.userChoice;
+      } catch (error) {
+        // 用户关闭安装提示时忽略
+      }
+    });
+
+    window.addEventListener('appinstalled', () => {
+      state.installPrompt = null;
+      els.installBtn.hidden = true;
+      showToast('已安装到桌面');
+    });
+  }
+
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    if (!/^https?:$/.test(window.location.protocol)) return;
+
+    navigator.serviceWorker.register('./sw.js').catch((error) => {
+      // PWA 不可用时静默降级，不影响正常使用
+    });
+  }
+
   function bindEvents() {
     els.form.addEventListener('submit', handleSubmit);
     els.input.addEventListener('input', handleInput);
@@ -949,11 +1291,9 @@
     els.suggestions.addEventListener('click', handleSuggestionClick);
     els.locateBtn.addEventListener('click', handleLocate);
     els.unitBtn.addEventListener('click', toggleUnit);
+    els.offlineRetry.addEventListener('click', retryLastPlace);
 
-    els.retryBtn.addEventListener('click', () => {
-      const place = state.lastPlace || loadStorage(STORAGE_KEYS.lastPlace, null) || DEFAULT_PLACE;
-      selectPlace(isValidPlace(place) ? place : DEFAULT_PLACE);
-    });
+    els.retryBtn.addEventListener('click', retryLastPlace);
 
     els.historyBar.addEventListener('click', (event) => {
       const clearBtn = event.target.closest('[data-action="clear"]');
@@ -978,6 +1318,20 @@
     document.addEventListener('click', (event) => {
       if (!event.target.closest('.search-area')) hideSuggestions();
     });
+
+    // 断网时提示当前展示的是缓存数据；恢复网络后自动刷新最近城市
+    window.addEventListener('offline', () => {
+      if (!state.data) return;
+      state.usingCache = true;
+      if (state.savedAt == null) state.savedAt = Date.now();
+      showOfflineBanner(state.savedAt, true);
+    });
+
+    window.addEventListener('online', () => {
+      if (state.usingCache && state.lastPlace) {
+        selectPlace(state.lastPlace);
+      }
+    });
   }
 
   function init() {
@@ -988,6 +1342,9 @@
     els.unitBtn.title = state.unit === 'F' ? '切换为摄氏度' : '切换为华氏度';
 
     bindEvents();
+    setupChartResize();
+    setupInstallPrompt();
+    registerServiceWorker();
     renderHistory();
 
     // 恢复上次查看的城市，否则使用默认城市
