@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <linearGradient id="hairBack" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#255ab6"/>
+      <stop offset="0.58" stop-color="#3f9fe5"/>
+      <stop offset="1" stop-color="#7fe5ff"/>
+    </linearGradient>
+    <linearGradient id="hairFront" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2e7adc"/>
+      <stop offset="1" stop-color="#7adffd"/>
+    </linearGradient>
+    <radialGradient id="iris" cx="35%" cy="28%" r="80%">
+      <stop offset="0" stop-color="#c2fbff"/>
+      <stop offset="0.42" stop-color="#46b8f3"/>
+      <stop offset="1" stop-color="#1852a7"/>
+    </radialGradient>
+    <linearGradient id="tailGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#73e0f8"/>
+      <stop offset="1" stop-color="#2266bd"/>
+    </linearGradient>
+    <linearGradient id="outfit" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#d7edff"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a8f7ff"/>
+      <stop offset="1" stop-color="#23a3d4"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 鲸鱼尾巴 -->
+  <path d="M132 198 C146 184 156 168 162 150 C156 140 152 128 152 116 C160 126 170 132 184 134 C176 142 170 152 168 164 C168 178 160 192 148 202 Z"
+        fill="url(#tailGrad)" stroke="#143651" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M150 187 C157 176 160 164 159 151 C164 160 170 166 178 169 C167 174 159 181 150 187 Z"
+        fill="#e8fbff" opacity=".55"/>
+
+  <!-- 后层长发 -->
+  <path d="M52 96 C46 62 68 32 100 31 C132 32 154 62 148 96 C162 118 167 146 158 174 C146 164 138 146 140 124 L60 124 C62 146 54 164 42 174 C33 146 38 118 52 96 Z"
+        fill="url(#hairBack)" stroke="#143651" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M70 142 C72 154 70 164 64 172 C66 161 66 152 64 142 Z" fill="#b8f7ff" opacity=".35"/>
+  <path d="M130 142 C128 154 130 164 136 172 C134 161 134 152 136 142 Z" fill="#b8f7ff" opacity=".35"/>
+
+  <!-- 脖子 -->
+  <path d="M90 145 L110 145 L113 166 L87 166 Z" fill="#f6c8b6" stroke="#143651" stroke-width="2.4"/>
+
+  <!-- 衣服 -->
+  <path d="M63 202 C67 179 81 162 100 160 C119 162 133 179 137 202 Z"
+        fill="url(#outfit)" stroke="#143651" stroke-width="3" stroke-linejoin="round"/>
+
+  <!-- 水手领 -->
+  <path d="M69 173 C78 162 89 159 100 159 C111 159 122 162 131 173 L120 179 C113 171 107 168 100 168 C93 168 87 171 80 179 Z"
+        fill="#1c4b89" stroke="#143651" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M76 173 C82 166 90 163 100 163 C110 163 118 166 124 173" fill="none" stroke="#7fe8ff" stroke-width="2" stroke-linecap="round" opacity=".85"/>
+
+  <!-- 蝴蝶结 -->
+  <g>
+    <path d="M100 185 C92 176 80 175 77 184 C80 194 92 193 100 185 Z" fill="url(#ribbon)" stroke="#143651" stroke-width="2.3" stroke-linejoin="round"/>
+    <path d="M100 185 C108 176 120 175 123 184 C120 194 108 193 100 185 Z" fill="url(#ribbon)" stroke="#143651" stroke-width="2.3" stroke-linejoin="round"/>
+    <path d="M95 190 C93 197 94 202 98 207 L103 199 Z" fill="url(#ribbon)" stroke="#143651" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M105 190 C107 197 106 202 102 207 L97 199 Z" fill="url(#ribbon)" stroke="#143651" stroke-width="2.2" stroke-linejoin="round"/>
+    <circle cx="100" cy="185" r="4.6" fill="#ffe08c" stroke="#143651" stroke-width="2"/>
+  </g>
+
+  <!-- 脸 -->
+  <path d="M100 68 C72 68 58 88 58 112 C58 136 78 152 100 152 C122 152 142 136 142 112 C142 88 128 68 100 68 Z"
+        fill="#ffe6d8" stroke="#143651" stroke-width="3" stroke-linejoin="round"/>
+
+  <!-- 腮红 -->
+  <ellipse cx="70" cy="128" rx="9" ry="4.5" fill="#ff91ad" opacity=".55"/>
+  <ellipse cx="130" cy="128" rx="9" ry="4.5" fill="#ff91ad" opacity=".55"/>
+
+  <!-- 眼睛 -->
+  <g>
+    <ellipse cx="80" cy="111" rx="12.5" ry="15" fill="#ffffff" stroke="#143651" stroke-width="2.4"/>
+    <ellipse cx="120" cy="111" rx="12.5" ry="15" fill="#ffffff" stroke="#143651" stroke-width="2.4"/>
+    <ellipse cx="81.5" cy="113" rx="7.8" ry="10.7" fill="url(#iris)"/>
+    <ellipse cx="118.5" cy="113" rx="7.8" ry="10.7" fill="url(#iris)"/>
+    <ellipse cx="81.5" cy="114.5" rx="3.8" ry="6.8" fill="#0e2d50"/>
+    <ellipse cx="118.5" cy="114.5" rx="3.8" ry="6.8" fill="#0e2d50"/>
+    <circle cx="77.5" cy="106" r="2.8" fill="#ffffff"/>
+    <circle cx="114.5" cy="106" r="2.8" fill="#ffffff"/>
+    <circle cx="85" cy="118" r="1.6" fill="#d8fbff"/>
+    <circle cx="122" cy="118" r="1.6" fill="#d8fbff"/>
+    <path d="M67 102 C72 95 87 94 93 101" fill="none" stroke="#143651" stroke-width="3" stroke-linecap="round"/>
+    <path d="M107 101 C113 94 128 95 133 102" fill="none" stroke="#143651" stroke-width="3" stroke-linecap="round"/>
+  </g>
+
+  <!-- 眉毛 -->
+  <path d="M68 88 C74 83 84 83 90 87" fill="none" stroke="#3464b8" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M132 88 C126 83 116 83 110 87" fill="none" stroke="#3464b8" stroke-width="2.4" stroke-linecap="round"/>
+
+  <!-- 嘴巴 -->
+  <path d="M92 132 C96 138 104 138 108 132 C104 144 96 144 92 132 Z" fill="#ff8fa9" stroke="#143651" stroke-width="2.2" stroke-linejoin="round"/>
+
+  <!-- 刘海 -->
+  <path d="M58 93 C56 65 74 42 100 42 C126 42 144 65 142 93 C136 86 130 82 124 83 C119 92 112 95 106 89 C102 84 98 84 94 89 C88 95 81 92 76 83 C69 82 63 86 58 93 Z"
+        fill="url(#hairFront)" stroke="#143651" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M72 58 C82 50 94 48 106 50" fill="none" stroke="#bdf8ff" stroke-width="3.2" stroke-linecap="round" opacity=".55"/>
+  <path d="M112 52 C120 54 126 58 131 64" fill="none" stroke="#bdf8ff" stroke-width="2.6" stroke-linecap="round" opacity=".45"/>
+
+  <!-- 侧发 -->
+  <path d="M58 88 C48 104 44 124 48 146 C50 158 54 166 60 174 C58 158 60 140 66 128 C62 114 60 102 64 90 Z"
+        fill="url(#hairFront)" stroke="#143651" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M142 88 C152 104 156 124 152 146 C150 158 146 166 140 174 C142 158 140 140 134 128 C138 114 140 102 136 90 Z"
+        fill="url(#hairFront)" stroke="#143651" stroke-width="3" stroke-linejoin="round"/>
+
+  <!-- 呆毛 -->
+  <path d="M103 40 C105 27 114 19 125 22 C117 25 113 33 113 43 Z"
+        fill="url(#hairFront)" stroke="#143651" stroke-width="2.4" stroke-linejoin="round"/>
+
+  <!-- 鲸鱼尾发饰 -->
+  <path d="M150 78 C160 70 170 70 178 76 C170 79 164 84 160 92 C157 86 153 81 146 80 Z"
+        fill="url(#tailGrad)" stroke="#143651" stroke-width="2.2" stroke-linejoin="round"/>
+  <circle cx="150" cy="80" r="4.2" fill="#ffffff" stroke="#143651" stroke-width="2"/>
+
+  <!-- 水泡 -->
+  <circle cx="31" cy="66" r="5.5" fill="#cbffff" opacity=".38"/>
+  <circle cx="40" cy="107" r="3" fill="#cbffff" opacity=".34"/>
+  <circle cx="168" cy="32" r="4" fill="#cbffff" opacity=".34"/>
+  <circle cx="180" cy="58" r="2.5" fill="#cbffff" opacity=".3"/>
+</svg>

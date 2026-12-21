@@ -34,6 +34,10 @@ test('首页可以进入与鱼对弈，初始状态正确', async ({ page }) => 
   await expect(page.locator('#mode-select')).toHaveValue('easy');
   await expect(page.locator('#undo-btn')).toBeDisabled();
   await expect(page.locator('#board')).toBeVisible();
+  await expect(page.locator('.fish-svg')).toHaveAttribute('src', 'assets/whale-girl.svg');
+  await expect
+    .poll(async () => page.locator('.fish-svg').evaluate((image) => image.naturalWidth))
+    .toBeGreaterThan(0);
 
   const size = await page.locator('#board').evaluate((canvas) => ({
     width: canvas.width,

@@ -6,7 +6,7 @@
   <title>与鱼对弈 · 跟大肥鱼下五子棋</title>
   <meta name="description" content="一个纯前端的五子棋小游戏：你执黑先手，和 AI「大肥鱼」对弈。">
   <meta name="theme-color" content="#0a2422">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%90%9F%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%90%B3%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -54,40 +54,7 @@
       <aside class="sidebar">
         <section class="fish-card" id="fish-card" aria-label="对手大肥鱼">
           <div class="fish-stage" aria-hidden="true">
-            <svg class="fish-svg" viewBox="0 0 170 140" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <radialGradient id="fishBody" cx="35%" cy="28%" r="82%">
-                  <stop offset="0" stop-color="#e2fbff"/>
-                  <stop offset="0.42" stop-color="#8de3f7"/>
-                  <stop offset="1" stop-color="#3ba7ca"/>
-                </radialGradient>
-                <linearGradient id="fishFin" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stop-color="#b4f4ff"/>
-                  <stop offset="1" stop-color="#2f96b7"/>
-                </linearGradient>
-                <radialGradient id="fishBelly" cx="50%" cy="50%" r="50%">
-                  <stop offset="0" stop-color="#f4fdff" stop-opacity=".85"/>
-                  <stop offset="1" stop-color="#f4fdff" stop-opacity="0"/>
-                </radialGradient>
-              </defs>
-              <path d="M122 74 C136 50 152 42 164 40 C154 58 154 90 164 108 C150 106 136 96 124 82 Z" fill="url(#fishFin)" stroke="#1d687e" stroke-width="3" stroke-linejoin="round"/>
-              <path d="M62 42 C70 18 94 18 104 42 Z" fill="url(#fishFin)" stroke="#1d687e" stroke-width="3" stroke-linejoin="round"/>
-              <ellipse cx="78" cy="76" rx="52" ry="38" fill="url(#fishBody)" stroke="#1d687e" stroke-width="3"/>
-              <ellipse cx="72" cy="92" rx="34" ry="16" fill="url(#fishBelly)"/>
-              <path d="M74 111 C80 124 96 124 102 111 Z" fill="#5bbfd8" stroke="#1d687e" stroke-width="3" stroke-linejoin="round"/>
-              <path d="M96 78 C106 72 114 78 112 90 C104 92 98 88 96 78 Z" fill="#6ccbe2" stroke="#1d687e" stroke-width="2" opacity=".9"/>
-              <circle cx="50" cy="68" r="10" fill="#fff"/>
-              <circle cx="74" cy="63" r="10" fill="#fff"/>
-              <circle cx="52" cy="69" r="5" fill="#123a44"/>
-              <circle cx="76" cy="64" r="5" fill="#123a44"/>
-              <circle cx="50" cy="67" r="1.8" fill="#fff"/>
-              <circle cx="74" cy="62" r="1.8" fill="#fff"/>
-              <path d="M55 86 Q64 95 75 84" fill="none" stroke="#12505f" stroke-width="3" stroke-linecap="round"/>
-              <ellipse cx="42" cy="84" rx="7" ry="4" fill="#ffafc1" opacity=".7"/>
-              <ellipse cx="84" cy="80" rx="7" ry="4" fill="#ffafc1" opacity=".65"/>
-              <circle cx="136" cy="30" r="4" fill="#bff4ff" opacity=".5"/>
-              <circle cx="146" cy="18" r="2.5" fill="#bff4ff" opacity=".35"/>
-            </svg>
+            <img class="fish-svg" src="assets/whale-girl.svg" alt="" width="200" height="200" draggable="false">
           </div>
           <div class="fish-info">
             <div class="fish-name-row">

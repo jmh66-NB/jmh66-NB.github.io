@@ -337,7 +337,7 @@ h1 {
 .fish-card {
   position: relative;
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
+  grid-template-columns: 124px minmax(0, 1fr);
   gap: 14px;
   align-items: center;
   overflow: hidden;
@@ -352,8 +352,8 @@ h1 {
   position: relative;
   display: grid;
   place-items: center;
-  width: 112px;
-  height: 112px;
+  width: 124px;
+  height: 124px;
   border: 1px solid rgba(164, 238, 250, 0.25);
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, rgba(166, 242, 255, 0.36), rgba(24, 88, 91, 0.22) 55%, rgba(5, 27, 25, 0.1) 75%);
@@ -591,13 +591,13 @@ h1 {
   }
 
   .fish-card {
-    grid-template-columns: 92px minmax(0, 1fr);
+    grid-template-columns: 100px minmax(0, 1fr);
     padding: 14px;
   }
 
   .fish-stage {
-    width: 92px;
-    height: 92px;
+    width: 100px;
+    height: 100px;
   }
 }
 
