@@ -19,11 +19,15 @@
   const STORAGE_KEYS = {
     lastPlace: 'weather-app:last-place',
     history: 'weather-app:history',
+    favorites: 'weather-app:favorites',
     unit: 'weather-app:unit',
     forecastCache: 'weather-app:forecast-cache',
+    session: 'weather-app:session',
   };
 
   const MAX_HISTORY = 6;
+  const MAX_USER_HISTORY = 20;
+  const MAX_FAVORITES = 20;
   const MAX_FORECAST_CACHE = 6;
 
   // 首次访问且没有历史记录时默认展示的城市
@@ -141,9 +145,12 @@
   const els = {
     form: $('#search-form'),
     input: $('#search-input'),
+    accountBtn: $('#account-btn'),
+    accountLabel: $('#account-label'),
     suggestions: $('#suggestions'),
     locateBtn: $('#locate-btn'),
     unitBtn: $('#unit-btn'),
+    favoritesBar: $('#favorites-bar'),
     historyBar: $('#history-bar'),
     loading: $('#loading'),
     errorCard: $('#error-card'),
@@ -160,11 +167,28 @@
     offlineText: $('#offline-text'),
     offlineRetry: $('#offline-retry'),
     installBtn: $('#install-btn'),
+    authDialog: $('#auth-dialog'),
+    authClose: $('#auth-close'),
+    authGuestView: $('#auth-guest-view'),
+    authUserView: $('#auth-user-view'),
+    authTitle: $('#auth-title'),
+    authTabLogin: $('#auth-tab-login'),
+    authTabRegister: $('#auth-tab-register'),
+    authForm: $('#auth-form'),
+    authEmail: $('#auth-email'),
+    authPassword: $('#auth-password'),
+    authConfirmField: $('#auth-confirm-field'),
+    authConfirm: $('#auth-confirm'),
+    authError: $('#auth-error'),
+    authSubmit: $('#auth-submit'),
+    authUserEmail: $('#auth-user-email'),
+    authLogout: $('#auth-logout'),
     toast: $('#toast'),
   };
 
   // 定位按钮的原始图标（定位中会临时替换成加载动画）
   const locateIconHtml = els.locateBtn.innerHTML;
+  const WeatherApi = window.WeatherApi || null;
 
   const state = {
     unit: 'C',                 // 'C' 或 'F'
@@ -177,6 +201,13 @@
     installPrompt: null,       // beforeinstallprompt 事件对象
     usingCache: false,         // 当前是否在展示缓存数据
     savedAt: null,             // 当前数据写入缓存的时间
+    favorites: [],             // 当前生效的收藏列表（游客本地或云端）
+    history: [],               // 当前生效的最近查看列表
+    user: null,                // 已登录用户
+    token: null,               // 会话令牌
+    authMode: 'login',         // 'login' 或 'register'
+    authPending: false,        // 登录/注册请求进行中
+    favoritePending: false,    // 收藏同步请求进行中
   };
 
   let toastTimer = null;
@@ -303,7 +334,7 @@
 
   function placeKey(place) {
     return [
-      place.name,
+      String(place.name).trim(),
       Number(place.latitude).toFixed(2),
       Number(place.longitude).toFixed(2),
     ].join('|');
@@ -495,26 +526,132 @@
   }
 
   /* ============================================================
-     五、最近查看记录（localStorage）
+     五、收藏与最近查看（游客本地 / 登录后云端）
      ============================================================ */
 
-  function getHistory() {
-    const list = loadStorage(STORAGE_KEYS.history, []);
-    return Array.isArray(list) ? list.filter(isValidPlace).slice(0, MAX_HISTORY) : [];
+  function getUserCacheKey(userId, type) {
+    return `weather-app:user:${userId}:${type}`;
   }
 
-  function addToHistory(place) {
-    const list = getHistory().filter((item) => placeKey(item) !== placeKey(place));
-    list.unshift({
-      name: place.name,
+  function normalizeStoredPlace(place) {
+    return {
+      name: String(place.name).trim(),
       admin1: place.admin1 || '',
       admin2: place.admin2 || '',
       country: place.country || '',
-      latitude: place.latitude,
-      longitude: place.longitude,
+      latitude: Number(place.latitude),
+      longitude: Number(place.longitude),
       timezone: place.timezone || 'auto',
-    });
-    saveStorage(STORAGE_KEYS.history, list.slice(0, MAX_HISTORY));
+    };
+  }
+
+  function sanitizePlaceList(list, limit) {
+    if (!Array.isArray(list)) return [];
+    const seen = new Set();
+    const result = [];
+
+    for (const item of list) {
+      if (!isValidPlace(item)) continue;
+      const place = normalizeStoredPlace(item);
+      const key = placeKey(place);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result.push(place);
+      if (result.length >= limit) break;
+    }
+
+    return result;
+  }
+
+  function loadGuestFavorites() {
+    return sanitizePlaceList(loadStorage(STORAGE_KEYS.favorites, []), MAX_FAVORITES);
+  }
+
+  function loadGuestHistory() {
+    return sanitizePlaceList(loadStorage(STORAGE_KEYS.history, []), MAX_HISTORY);
+  }
+
+  function getHistory() {
+    return state.history.slice(0, MAX_HISTORY);
+  }
+
+  function getFavorites() {
+    return state.favorites.slice(0, MAX_FAVORITES);
+  }
+
+  function addToHistory(place) {
+    if (!isValidPlace(place)) return;
+
+    const stored = normalizeStoredPlace(place);
+    const key = placeKey(stored);
+    const next = [stored, ...state.history.filter((item) => placeKey(item) !== key)];
+    const limit = state.user ? MAX_USER_HISTORY : MAX_HISTORY;
+    state.history = next.slice(0, limit);
+
+    if (state.user) {
+      saveStorage(getUserCacheKey(state.user.id, 'history'), state.history);
+      if (WeatherApi && WeatherApi.isConfigured && state.token && navigator.onLine !== false) {
+        WeatherApi.addHistory(state.token, stored).catch((error) => {
+          if (error && error.status === 401) handleAuthExpired();
+        });
+      }
+    } else {
+      saveStorage(STORAGE_KEYS.history, state.history);
+    }
+  }
+
+  function isFavorite(place) {
+    if (!isValidPlace(place)) return false;
+    const key = placeKey(place);
+    return state.favorites.some((item) => placeKey(item) === key);
+  }
+
+  function favoriteButtonHtml(place) {
+    const active = isFavorite(place);
+    const label = active ? '取消收藏当前城市' : '收藏当前城市';
+    return `<button type="button" id="favorite-btn" class="favorite-btn${active ? ' is-active' : ''}" aria-pressed="${active}" aria-label="${label}" title="${active ? '取消收藏' : '收藏城市'}">${active ? '★' : '☆'}</button>`;
+  }
+
+  function updateFavoriteButton() {
+    if (!state.data) return;
+    const button = els.hero.querySelector('#favorite-btn');
+    if (!button) return;
+
+    const active = isFavorite(state.data.place);
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', String(active));
+    button.setAttribute('aria-label', active ? '取消收藏当前城市' : '收藏当前城市');
+    button.title = active ? '取消收藏' : '收藏城市';
+    button.textContent = active ? '★' : '☆';
+  }
+
+  function persistFavorites() {
+    const list = state.favorites.slice(0, MAX_FAVORITES);
+    if (state.user) {
+      saveStorage(getUserCacheKey(state.user.id, 'favorites'), list);
+    } else {
+      saveStorage(STORAGE_KEYS.favorites, list);
+    }
+  }
+
+  function renderFavorites() {
+    const list = getFavorites();
+    if (!list.length) {
+      els.favoritesBar.hidden = true;
+      els.favoritesBar.innerHTML = '';
+      return;
+    }
+
+    els.favoritesBar.hidden = false;
+    els.favoritesBar.innerHTML = `
+      <span class="history-label">我的收藏</span>
+      ${list.map((place, index) => `
+        <span class="favorite-item">
+          <button type="button" class="history-chip" data-index="${index}" title="${escapeHtml(placeSubtitle(place))}">${escapeHtml(place.name)}</button>
+          <button type="button" class="favorite-remove" data-remove-index="${index}" title="取消收藏" aria-label="取消收藏${escapeHtml(place.name)}">✕</button>
+        </span>
+      `).join('')}
+    `;
   }
 
   function renderHistory() {
@@ -550,6 +687,7 @@
     renderChart(forecast);
     renderHourly(forecast);
     renderDaily(daily);
+    renderFavorites();
     renderHistory();
 
     document.title = `${place.name}天气 · 知天气`;
@@ -570,7 +708,10 @@
     els.hero.innerHTML = `
       <div class="hero-top">
         <div>
-          <h1 class="hero-name">${escapeHtml(place.name)}</h1>
+          <div class="hero-name-row">
+            <h1 class="hero-name">${escapeHtml(place.name)}</h1>
+            ${favoriteButtonHtml(place)}
+          </div>
           <p class="hero-sub">${escapeHtml(placeSubtitle(place))}</p>
         </div>
         ${updatedText ? `<span class="hero-updated">当地时间 ${escapeHtml(updatedText)}</span>` : ''}
@@ -1235,6 +1376,442 @@
   }
 
   /* ============================================================
+     十、账户、收藏与云端同步
+     ============================================================ */
+
+  function isValidEmailClient(value) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+  }
+
+  function updateAuthUi() {
+    const configured = Boolean(WeatherApi && WeatherApi.isConfigured);
+    els.accountBtn.hidden = !configured;
+
+    if (!configured) {
+      els.authGuestView.hidden = false;
+      els.authUserView.hidden = true;
+      return;
+    }
+
+    const loggedIn = Boolean(state.user);
+    els.accountLabel.textContent = loggedIn ? '账户' : '登录';
+    els.accountBtn.title = loggedIn
+      ? `已登录：${state.user.email || state.user.displayName || ''}`
+      : '登录 / 注册';
+    els.accountBtn.setAttribute('aria-label', loggedIn ? '打开账户' : '登录或注册');
+    els.accountBtn.classList.toggle('is-logged-in', loggedIn);
+    els.authGuestView.hidden = loggedIn;
+    els.authUserView.hidden = !loggedIn;
+
+    if (loggedIn) {
+      els.authUserEmail.textContent = state.user.email || state.user.displayName || '';
+    }
+  }
+
+  function showAuthError(message) {
+    els.authError.textContent = message;
+    els.authError.hidden = false;
+  }
+
+  function hideAuthError() {
+    els.authError.hidden = true;
+    els.authError.textContent = '';
+  }
+
+  function setAuthBusy(busy) {
+    els.authSubmit.disabled = busy;
+    els.authLogout.disabled = busy;
+    els.authSubmit.textContent = busy
+      ? '请稍候…'
+      : (state.authMode === 'register' ? '注册并登录' : '登录');
+  }
+
+  function setAuthMode(mode) {
+    state.authMode = mode === 'register' ? 'register' : 'login';
+    const register = state.authMode === 'register';
+
+    els.authTitle.textContent = register ? '注册知天气' : '登录知天气';
+    els.authTabLogin.classList.toggle('is-active', !register);
+    els.authTabRegister.classList.toggle('is-active', register);
+    els.authTabLogin.setAttribute('aria-selected', String(!register));
+    els.authTabRegister.setAttribute('aria-selected', String(register));
+    els.authConfirmField.hidden = !register;
+    els.authConfirm.required = register;
+    els.authPassword.autocomplete = register ? 'new-password' : 'current-password';
+
+    if (!state.authPending) {
+      els.authSubmit.textContent = register ? '注册并登录' : '登录';
+    }
+    hideAuthError();
+  }
+
+  function resetAuthForm() {
+    els.authForm.reset();
+    setAuthMode('login');
+  }
+
+  function openAuthDialog() {
+    if (!WeatherApi || !WeatherApi.isConfigured) return;
+
+    updateAuthUi();
+    if (!state.user) resetAuthForm();
+
+    if (typeof els.authDialog.showModal === 'function') {
+      els.authDialog.showModal();
+    } else {
+      els.authDialog.setAttribute('open', '');
+    }
+
+    if (state.user) {
+      els.authLogout.focus();
+    } else {
+      els.authEmail.focus();
+    }
+  }
+
+  function closeAuthDialog() {
+    if (els.authDialog.open) {
+      els.authDialog.close();
+    }
+  }
+
+  function applySession(result) {
+    state.token = result.token;
+    state.user = result.user;
+    saveStorage(STORAGE_KEYS.session, { token: result.token, user: result.user });
+  }
+
+  function loadUserListsFromCache(userId) {
+    state.favorites = sanitizePlaceList(
+      loadStorage(getUserCacheKey(userId, 'favorites'), []),
+      MAX_FAVORITES
+    );
+    state.history = sanitizePlaceList(
+      loadStorage(getUserCacheKey(userId, 'history'), []),
+      MAX_USER_HISTORY
+    );
+  }
+
+  function saveUserLists() {
+    if (!state.user) return;
+    saveStorage(
+      getUserCacheKey(state.user.id, 'favorites'),
+      state.favorites.slice(0, MAX_FAVORITES)
+    );
+    saveStorage(
+      getUserCacheKey(state.user.id, 'history'),
+      state.history.slice(0, MAX_USER_HISTORY)
+    );
+  }
+
+  function setUserLists(data) {
+    state.favorites = sanitizePlaceList(data && data.favorites, MAX_FAVORITES);
+    state.history = sanitizePlaceList(data && data.history, MAX_USER_HISTORY);
+    saveUserLists();
+    renderHistory();
+    renderFavorites();
+    updateFavoriteButton();
+  }
+
+  function clearSessionState() {
+    const userId = state.user && state.user.id;
+    state.user = null;
+    state.token = null;
+
+    try {
+      localStorage.removeItem(STORAGE_KEYS.session);
+      if (userId) {
+        localStorage.removeItem(getUserCacheKey(userId, 'favorites'));
+        localStorage.removeItem(getUserCacheKey(userId, 'history'));
+      }
+    } catch (error) {
+      // 忽略本地存储异常
+    }
+
+    state.favorites = loadGuestFavorites();
+    state.history = loadGuestHistory();
+    updateAuthUi();
+    renderHistory();
+    renderFavorites();
+    updateFavoriteButton();
+  }
+
+  function handleAuthExpired() {
+    const hadUser = Boolean(state.user || state.token);
+    clearSessionState();
+    if (hadUser) {
+      showToast('登录已过期，请重新登录');
+    }
+  }
+
+  async function handleAuthSuccess(result) {
+    applySession(result);
+    updateAuthUi();
+
+    const guestFavorites = loadGuestFavorites();
+    const guestHistory = loadGuestHistory();
+    let synced = false;
+
+    try {
+      const data = await WeatherApi.sync(state.token, {
+        favorites: guestFavorites,
+        history: guestHistory,
+      });
+      setUserLists(data);
+      saveStorage(STORAGE_KEYS.favorites, []);
+      saveStorage(STORAGE_KEYS.history, []);
+      synced = true;
+    } catch (error) {
+      if (error && error.status === 401) {
+        handleAuthExpired();
+        throw error;
+      }
+
+      try {
+        const data = await WeatherApi.getData(state.token);
+        setUserLists(data);
+      } catch (fetchError) {
+        if (fetchError && fetchError.status === 401) {
+          handleAuthExpired();
+          throw fetchError;
+        }
+        state.favorites = [];
+        state.history = [];
+        saveUserLists();
+        renderHistory();
+        renderFavorites();
+        updateFavoriteButton();
+      }
+    }
+
+    updateAuthUi();
+    renderHistory();
+    renderFavorites();
+    updateFavoriteButton();
+
+    if (state.user) {
+      resetAuthForm();
+      closeAuthDialog();
+      showToast(
+        synced
+          ? '登录成功，已同步收藏与最近查看'
+          : '登录成功，但访客数据同步失败，请稍后重试'
+      );
+    }
+  }
+
+  async function handleAuthSubmit(event) {
+    event.preventDefault();
+    if (state.authPending) return;
+    hideAuthError();
+
+    const email = els.authEmail.value.trim();
+    const password = els.authPassword.value;
+
+    if (!isValidEmailClient(email)) {
+      showAuthError('请输入有效的邮箱地址');
+      els.authEmail.focus();
+      return;
+    }
+    if (password.length < 8 || password.length > 128) {
+      showAuthError('密码长度需为 8–128 位');
+      els.authPassword.focus();
+      return;
+    }
+    if (state.authMode === 'register' && els.authConfirm.value !== password) {
+      showAuthError('两次输入的密码不一致');
+      els.authConfirm.focus();
+      return;
+    }
+    if (!WeatherApi || !WeatherApi.isConfigured) {
+      showAuthError('云端服务尚未配置，请稍后再试');
+      return;
+    }
+
+    state.authPending = true;
+    setAuthBusy(true);
+
+    try {
+      const result = state.authMode === 'register'
+        ? await WeatherApi.register(email, password)
+        : await WeatherApi.login(email, password);
+      await handleAuthSuccess(result);
+    } catch (error) {
+      showAuthError(error && error.message ? error.message : '操作失败，请稍后重试');
+    } finally {
+      state.authPending = false;
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleLogout() {
+    if (state.authPending) return;
+    const token = state.token;
+
+    state.authPending = true;
+    setAuthBusy(true);
+    try {
+      if (token && WeatherApi && WeatherApi.isConfigured) {
+        try {
+          await WeatherApi.logout(token);
+        } catch (error) {
+          // 网络异常也继续本地退出
+        }
+      }
+      clearSessionState();
+      resetAuthForm();
+      closeAuthDialog();
+      showToast('已退出登录');
+    } finally {
+      state.authPending = false;
+      setAuthBusy(false);
+    }
+  }
+
+  async function restoreSession() {
+    if (!WeatherApi || !WeatherApi.isConfigured) {
+      updateAuthUi();
+      return;
+    }
+
+    const session = loadStorage(STORAGE_KEYS.session, null);
+    if (
+      !session ||
+      typeof session !== 'object' ||
+      typeof session.token !== 'string' ||
+      !session.user ||
+      typeof session.user !== 'object' ||
+      session.user.id == null
+    ) {
+      updateAuthUi();
+      return;
+    }
+
+    state.token = session.token;
+    state.user = session.user;
+    loadUserListsFromCache(state.user.id);
+    updateAuthUi();
+    renderHistory();
+    renderFavorites();
+    updateFavoriteButton();
+
+    try {
+      const meResult = await WeatherApi.me(state.token);
+      state.user = meResult.user;
+      saveStorage(STORAGE_KEYS.session, { token: state.token, user: state.user });
+      updateAuthUi();
+
+      const data = await WeatherApi.getData(state.token);
+      setUserLists(data);
+    } catch (error) {
+      if (error && error.status === 401) {
+        handleAuthExpired();
+      } else {
+        showToast('云端暂时无法连接，已显示本地缓存');
+      }
+      // 网络异常时保留本地缓存的登录视图
+    }
+  }
+
+  async function toggleFavorite(place) {
+    if (!isValidPlace(place)) return;
+
+    const stored = normalizeStoredPlace(place);
+    const key = placeKey(stored);
+    const exists = state.favorites.some((item) => placeKey(item) === key);
+    const cloudUser = Boolean(state.user && WeatherApi && WeatherApi.isConfigured);
+
+    if (!exists && state.favorites.length >= MAX_FAVORITES) {
+      showToast(`最多只能收藏 ${MAX_FAVORITES} 个城市`);
+      return;
+    }
+
+    if (!cloudUser) {
+      if (exists) {
+        state.favorites = state.favorites.filter((item) => placeKey(item) !== key);
+      } else {
+        state.favorites = [stored, ...state.favorites].slice(0, MAX_FAVORITES);
+      }
+      persistFavorites();
+      renderFavorites();
+      updateFavoriteButton();
+      return;
+    }
+
+    if (state.favoritePending) return;
+    if (navigator.onLine === false) {
+      showToast('离线状态下无法同步收藏');
+      return;
+    }
+
+    state.favoritePending = true;
+    const previous = state.favorites.slice();
+
+    if (exists) {
+      state.favorites = state.favorites.filter((item) => placeKey(item) !== key);
+    } else {
+      state.favorites = [stored, ...state.favorites].slice(0, MAX_FAVORITES);
+    }
+    persistFavorites();
+    renderFavorites();
+    updateFavoriteButton();
+
+    try {
+      if (exists) {
+        await WeatherApi.removeFavorite(state.token, key);
+      } else {
+        await WeatherApi.addFavorite(state.token, stored);
+      }
+    } catch (error) {
+      if (error && error.status === 401) {
+        handleAuthExpired();
+      } else {
+        state.favorites = previous;
+        persistFavorites();
+        renderFavorites();
+        updateFavoriteButton();
+        showToast(error && error.message ? error.message : '收藏同步失败，请稍后重试');
+      }
+    } finally {
+      state.favoritePending = false;
+    }
+  }
+
+  async function handleFavoriteClick() {
+    if (!state.data || !isValidPlace(state.data.place)) return;
+    await toggleFavorite(state.data.place);
+  }
+
+  async function handleClearHistory() {
+    if (state.user) {
+      if (!WeatherApi || !WeatherApi.isConfigured || navigator.onLine === false) {
+        showToast('离线状态下无法清空云端记录');
+        return;
+      }
+
+      try {
+        await WeatherApi.clearHistory(state.token);
+      } catch (error) {
+        if (error && error.status === 401) {
+          handleAuthExpired();
+        } else {
+          showToast(error && error.message ? error.message : '清空失败，请稍后重试');
+        }
+        return;
+      }
+
+      state.history = [];
+      saveStorage(getUserCacheKey(state.user.id, 'history'), []);
+    } else {
+      state.history = [];
+      saveStorage(STORAGE_KEYS.history, []);
+    }
+
+    renderHistory();
+    showToast('已清空搜索记录');
+  }
+
+  /* ============================================================
      九、事件绑定与初始化
      ============================================================ */
 
@@ -1292,15 +1869,48 @@
     els.locateBtn.addEventListener('click', handleLocate);
     els.unitBtn.addEventListener('click', toggleUnit);
     els.offlineRetry.addEventListener('click', retryLastPlace);
+    els.accountBtn.addEventListener('click', openAuthDialog);
+    els.authClose.addEventListener('click', closeAuthDialog);
+    els.authDialog.addEventListener('click', (event) => {
+      if (event.target === els.authDialog) closeAuthDialog();
+    });
+    els.authTabLogin.addEventListener('click', () => {
+      if (!state.authPending) setAuthMode('login');
+    });
+    els.authTabRegister.addEventListener('click', () => {
+      if (!state.authPending) setAuthMode('register');
+    });
+    els.authForm.addEventListener('submit', handleAuthSubmit);
+    els.authLogout.addEventListener('click', handleLogout);
+
+    els.hero.addEventListener('click', (event) => {
+      if (event.target.closest('#favorite-btn')) handleFavoriteClick();
+    });
+
+    els.favoritesBar.addEventListener('click', (event) => {
+      const removeBtn = event.target.closest('[data-remove-index]');
+      if (removeBtn) {
+        const place = getFavorites()[Number(removeBtn.dataset.removeIndex)];
+        if (place) toggleFavorite(place);
+        return;
+      }
+
+      const chip = event.target.closest('.history-chip');
+      if (!chip) return;
+
+      const place = getFavorites()[Number(chip.dataset.index)];
+      if (!place) return;
+
+      els.input.value = place.name;
+      selectPlace(place);
+    });
 
     els.retryBtn.addEventListener('click', retryLastPlace);
 
     els.historyBar.addEventListener('click', (event) => {
       const clearBtn = event.target.closest('[data-action="clear"]');
       if (clearBtn) {
-        saveStorage(STORAGE_KEYS.history, []);
-        renderHistory();
-        showToast('已清空搜索记录');
+        handleClearHistory();
         return;
       }
 
@@ -1341,16 +1951,22 @@
     els.unitBtn.textContent = state.unit === 'F' ? '°F' : '°C';
     els.unitBtn.title = state.unit === 'F' ? '切换为摄氏度' : '切换为华氏度';
 
+    state.favorites = loadGuestFavorites();
+    state.history = loadGuestHistory();
+
     bindEvents();
     setupChartResize();
     setupInstallPrompt();
     registerServiceWorker();
+    renderFavorites();
     renderHistory();
+    updateAuthUi();
 
     // 恢复上次查看的城市，否则使用默认城市
     const savedPlace = loadStorage(STORAGE_KEYS.lastPlace, null);
     const place = isValidPlace(savedPlace) ? savedPlace : DEFAULT_PLACE;
     selectPlace(place);
+    void restoreSession();
   }
 
   init();

@@ -6,17 +6,20 @@
    发布新版本时请递增 CACHE_VERSION
    ============================================================ */
 
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 const CACHE_PREFIX = 'weather-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 
 const SW_SCOPE = new URL('./', self.location.href).href;
 const INDEX_URL = new URL('./index.html', SW_SCOPE).href;
+const CONFIG_URL = new URL('./js/config.js', SW_SCOPE).href;
 
 const APP_SHELL = [
   './',
   './index.html',
   './css/style.css',
+  './js/config.js',
+  './js/api.js',
   './js/app.js',
   './manifest.webmanifest',
   './assets/icons/icon-192.png',
@@ -91,6 +94,22 @@ async function cacheFirst(request) {
   return response;
 }
 
+// 配置文件使用 network-first，确保以后只在 config.js 中填入后端地址时能及时生效
+async function networkFirstConfig(request) {
+  const cache = await caches.open(CACHE_NAME);
+  try {
+    const response = await fetch(request);
+    if (response && response.ok) {
+      cache.put(request, response.clone());
+    }
+    return response;
+  } catch (error) {
+    const cached = (await cache.match(request)) || (await cache.match(CONFIG_URL));
+    if (cached) return cached;
+    throw error;
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
 
@@ -101,8 +120,16 @@ self.addEventListener('fetch', (event) => {
   // 跨域请求（如 Open-Meteo 天气接口）直接交给浏览器处理
   if (url.origin !== self.location.origin) return;
 
+  // 登录会话和个人数据接口一律不缓存（Netlify 镜像上与页面同源时尤其重要）
+  if (url.pathname === '/api' || url.pathname.startsWith('/api/')) return;
+
   if (request.mode === 'navigate') {
     event.respondWith(networkFirstNavigation(request));
+    return;
+  }
+
+  if (url.href === CONFIG_URL) {
+    event.respondWith(networkFirstConfig(request));
     return;
   }
 

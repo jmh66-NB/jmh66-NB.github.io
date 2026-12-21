@@ -1,12 +1,13 @@
 # 我的小项目基地
 
-这是一个纯静态的个人小站，目前已经放入了天气查询、五子棋和鸡你太美三个小项目，同时占一个长期可用的免费 HTTPS 网址。  
+这是一个以纯静态页面为主的个人小站，目前已经放入了天气查询、五子棋和鸡你太美三个小项目，同时占一个长期可用的免费 HTTPS 网址。
+知天气应用还提供了**可选的云端登录**：前端仍由 GitHub Pages 托管，账号与收藏同步由独立的 Netlify Functions + MySQL 提供（未配置时以游客模式运行）。
 托管平台是 **GitHub Pages**，不需要买服务器，也不需要手动申请证书。
 部署后的网址是：`https://jmh66-NB.github.io`
 
 目前包含的项目：
 
-- **知天气**（`weather/`）：纯前端天气查询应用，带 24 小时趋势图和 PWA 离线能力，访问地址 `https://jmh66-NB.github.io/weather/`。页面源文件就在本机的 `site/weather/` 文件夹（旧的 `weather-app/` 仅作历史备份）。
+- **知天气**（`weather/`）：天气查询应用，带 24 小时趋势图、PWA 离线、本地收藏，以及可选的邮箱登录与云端收藏/历史同步；访问地址 `https://jmh66-NB.github.io/weather/`。页面源文件就在本机的 `site/weather/` 文件夹（旧的 `weather-app/` 仅作历史备份）。
 - **与鱼对弈**（`gomoku/`）：纯前端五子棋小游戏，你执黑先手，和 AI「大肥鱼」对弈；访问地址 `https://jmh66-NB.github.io/gomoku/`。
 - **鸡你太美**（`eatkun/`）：EatKun 反应点击挑战小游戏，20 秒内点击出现的「鸡你太美」；访问地址 `https://jmh66-NB.github.io/eatkun/`。玩法和素材来自开源项目，来源与授权说明见 `eatkun/README.md`。
 
@@ -28,9 +29,22 @@ npm install
 npm run check   # JS 语法检查
 npm run serve   # 本地服务：http://127.0.0.1:8139/
 npm test        # Playwright 无头浏览器测试
+npm run test:api  # API 集成测试（需要 MySQL，见下方“知天气云端登录”）
 ```
 
 首次运行测试前如果提示缺少浏览器，执行 `npx playwright install chromium`。推送到 GitHub 后，GitHub Actions 会自动执行同一套检查。PWA 的 Service Worker 只在 HTTPS（线上）或 localhost 下生效；直接双击 `index.html` 仍能查看页面，但不能离线安装。
+
+### 知天气云端登录（可选）
+
+知天气的登录后端是 `netlify/functions/api.mjs`，数据库表结构在 `db/schema.sql`。要启用它，需要：
+
+1. 注册 **Clever Cloud**（或 TiDB Cloud Starter）并创建一个免费 MySQL 实例；
+2. 把 `.env.example` 复制为 `.env`，填入数据库连接信息，执行 `npm run db:init` 初始化表结构；
+3. 用 GitHub 登录 **Netlify** 并导入本仓库，在 Netlify 环境变量中填入同一组 `MYSQL_*` 参数（生产环境 `MYSQL_SSL=true`）；
+4. 把 `weather/js/config.js` 中的 `apiBase` 改成 `https://<你的Netlify站点>.netlify.app/api`；
+5. 提交推送后访问 `https://<你的Netlify站点>.netlify.app/api/health`，返回 `{"ok":true,"db":true}` 即成功。
+
+未完成这些步骤时，`apiBase` 为空，登录入口自动隐藏，天气应用仍以游客模式正常工作。完整说明、接口列表、环境变量与安全注意事项见 [weather/README.md](weather/README.md#启用云端登录需要你注册两个免费账号)。**不要提交 `.env`，也不要把数据库密码写进前端文件。**
 
 ## 一、部署（第一次，大约 5 分钟）
 
@@ -126,7 +140,7 @@ jmh66-NB.github.io/
 
 ## 四、注意事项
 
-- GitHub Pages 只支持静态文件，不能直接跑后端、数据库或登录。
+- GitHub Pages 只支持静态文件，不能直接跑后端、数据库或登录；知天气的账号与同步功能由独立的 Netlify Functions + 外部 MySQL 提供，需要额外完成部署配置才会启用。
 - 免费额度：站点约 1 GB、带宽约 100 GB/月，个人小项目够用。
 - GitHub Pages 不允许用于商业交易类网站，个人项目、作品集、文档没有问题。
 - 中国大陆访问 `*.github.io` 可能较慢或不稳定；如果项目要认真面向大陆用户，按上面的升级路线处理。
@@ -144,6 +158,8 @@ jmh66-NB.github.io/
 - [ ] 天气页面可以正常搜索城市并显示天气
 - [ ] 天气页面的 24 小时趋势图正常显示，手机端无横向溢出
 - [ ] 天气页面可安装为 PWA，断网时仍能显示上次缓存的天气
+- [ ] （可选）已完成 Netlify + MySQL 配置，注册/登录、刷新保持、收藏同步与退出正常
+- [ ] （可选）`/api/health` 返回数据库正常，且未登录用户无法读写他人数据
 - [ ] 首页“与鱼对弈”卡片可以跳转到 `https://jmh66-NB.github.io/gomoku/`
 - [ ] 五子棋页面可以落子、悔棋、重开，并能看到大肥鱼回应
 - [ ] 五子棋页面在手机端无横向溢出，胜利时高亮连珠
