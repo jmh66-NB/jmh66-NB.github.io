@@ -2,9 +2,9 @@
   "name": "jmh66-nb-site",
   "version": "1.0.0",
   "private": true,
-  "description": "我的小项目基地：个人静态站点与知天气 PWA",
+  "description": "我的小项目基地：个人静态站点、知天气 PWA 与五子棋小游戏",
   "scripts": {
-    "check": "node --check weather/js/app.js && node --check weather/sw.js",
+    "check": "node --check weather/js/app.js && node --check weather/sw.js && node --check gomoku/js/ai.js && node --check gomoku/js/game.js",
     "serve": "http-server . -p 8139 -c-1",
     "test": "playwright test"
   },
