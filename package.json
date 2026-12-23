@@ -4,7 +4,7 @@
   "private": true,
   "description": "我的小项目基地：个人静态站点、知天气 PWA、五子棋与鸡你太美小游戏",
   "scripts": {
-    "check": "node --check weather/js/config.js && node --check weather/js/api.js && node --check weather/js/app.js && node --check weather/sw.js && node --check gomoku/js/ai.js && node --check gomoku/js/game.js && node --check eatkun/static/index.js && node --check netlify/functions/api.mjs && node --check netlify/lib/auth.mjs && node --check netlify/lib/db.mjs && node --check netlify/lib/http.mjs && node --check netlify/lib/validation.mjs && node --check api/index.mjs && node --check scripts/db-init.mjs && node --check tests/auth-mock.js && node --check tests/auth.spec.js && node --check tests/location.spec.js",
+    "check": "node --check weather/js/config.js && node --check weather/js/api.js && node --check weather/js/app.js && node --check weather/sw.js && node --check gomoku/js/ai.js && node --check gomoku/js/game.js && node --check eatkun/static/index.js && node --check netlify/functions/api.mjs && node --check netlify/lib/auth.mjs && node --check netlify/lib/db.mjs && node --check netlify/lib/http.mjs && node --check netlify/lib/validation.mjs && node --check api/index.mjs && node --check scripts/db-init.mjs && node --check tests/auth-mock.js && node --check tests/auth.spec.js",
     "db:init": "node scripts/db-init.mjs",
     "serve": "http-server . -p 8139 -c-1",
     "test": "playwright test",

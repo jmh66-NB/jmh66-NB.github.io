@@ -14,7 +14,6 @@
   const GEO_API = 'https://geocoding-api.open-meteo.com/v1/search';
   const FORECAST_API = 'https://api.open-meteo.com/v1/forecast';
   const AIR_API = 'https://air-quality-api.open-meteo.com/v1/air-quality';
-  const REVERSE_API = 'https://api.bigdatacloud.net/data/reverse-geocode-client';
 
   const STORAGE_KEYS = {
     lastPlace: 'weather-app:last-place',
@@ -148,7 +147,6 @@
     accountBtn: $('#account-btn'),
     accountLabel: $('#account-label'),
     suggestions: $('#suggestions'),
-    locateBtn: $('#locate-btn'),
     unitBtn: $('#unit-btn'),
     favoritesBar: $('#favorites-bar'),
     historyBar: $('#history-bar'),
@@ -186,8 +184,6 @@
     toast: $('#toast'),
   };
 
-  // 定位按钮的原始图标（定位中会临时替换成加载动画）
-  const locateIconHtml = els.locateBtn.innerHTML;
   const WeatherApi = window.WeatherApi || null;
 
   const state = {
@@ -1200,7 +1196,7 @@
      八、主要流程
      ============================================================ */
 
-  // 加载某个城市的天气（搜索、联想、历史、定位都走这里）
+  // 加载某个城市的天气（搜索、联想、历史都走这里）
   async function selectPlace(place) {
     if (!isValidPlace(place)) {
       showToast('城市信息无效，请重新搜索');
@@ -1306,134 +1302,6 @@
     els.unitBtn.title = state.unit === 'F' ? '切换为摄氏度' : '切换为华氏度';
     if (state.data) render();
     showToast(state.unit === 'F' ? '已切换为华氏度 (°F)' : '已切换为摄氏度 (°C)');
-  }
-
-  // 浏览器定位不可用时，用 BigDataCloud 基于 IP 的粗略位置兜底（不需要位置权限）
-  async function locateByNetworkPlace() {
-    const url = new URL(REVERSE_API);
-    url.searchParams.set('localityLanguage', 'zh');
-    const info = await fetchJson(url);
-    const latitude = Number(info && info.latitude);
-    const longitude = Number(info && info.longitude);
-    const city = info && (info.city || info.locality || info.principalSubdivision);
-
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || !city) {
-      throw new Error('网络定位没有返回可用城市');
-    }
-
-    return {
-      name: city,
-      admin1: info.principalSubdivision || '',
-      country: info.countryName || '',
-      latitude,
-      longitude,
-      timezone: 'auto',
-    };
-  }
-
-  async function getGeolocationPermissionState() {
-    try {
-      if (navigator.permissions && typeof navigator.permissions.query === 'function') {
-        const result = await navigator.permissions.query({ name: 'geolocation' });
-        return result.state;
-      }
-    } catch (error) {
-      // 部分浏览器不支持查询 geolocation 权限，继续走浏览器定位
-    }
-    return 'unknown';
-  }
-
-  async function handleLocate() {
-    if (!('geolocation' in navigator)) {
-      showToast('当前浏览器不支持定位功能');
-      return;
-    }
-
-    const setLocating = (locating) => {
-      els.locateBtn.disabled = locating;
-      els.locateBtn.innerHTML = locating
-        ? '<span class="spinner" aria-hidden="true"></span>'
-        : locateIconHtml;
-    };
-
-    setLocating(true);
-
-    const finishWithNetwork = async (message, failureMessage) => {
-      try {
-        const place = await locateByNetworkPlace();
-        els.input.value = place.name;
-        setLocating(false);
-        showToast(message, 5000);
-        await selectPlace(place);
-      } catch (error) {
-        setLocating(false);
-        showToast(failureMessage || '无法获取位置，请稍后重试；可直接搜索城市');
-      }
-    };
-
-    // 浏览器没有授权时直接走网络位置，避免每次进入都弹权限框
-    const permissionState = await getGeolocationPermissionState();
-    if (permissionState === 'prompt' || permissionState === 'denied') {
-      await finishWithNetwork(
-        permissionState === 'denied'
-          ? '浏览器未允许定位，已使用网络位置（城市级）'
-          : '已使用网络位置（城市级）；如需精确定位，请在浏览器网站权限中允许位置'
-      );
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const { latitude, longitude } = position.coords;
-
-        let place = {
-          name: '我的位置',
-          admin1: '',
-          country: '',
-          latitude,
-          longitude,
-          timezone: 'auto',
-        };
-
-        // 反向地理编码：坐标 → 城市名；失败时沿用“我的位置”
-        try {
-          const url = new URL(REVERSE_API);
-          url.searchParams.set('latitude', String(latitude));
-          url.searchParams.set('longitude', String(longitude));
-          url.searchParams.set('localityLanguage', 'zh');
-          const info = await fetchJson(url);
-          const city = info.city || info.locality || info.principalSubdivision;
-          if (city) {
-            place = {
-              name: city,
-              admin1: info.principalSubdivision || '',
-              country: info.countryName || '',
-              latitude,
-              longitude,
-              timezone: 'auto',
-            };
-          }
-        } catch (error) {
-          // 使用“我的位置”兜底
-        }
-
-        setLocating(false);
-        els.input.value = place.name;
-        await selectPlace(place);
-      },
-      async (error) => {
-        const messages = {
-          1: '定位失败：你拒绝了位置权限',
-          2: '定位失败：无法获取位置信息',
-          3: '定位失败：定位超时',
-        };
-        await finishWithNetwork(
-          '定位权限不可用，已改用网络位置（城市级）',
-          `${messages[error.code] || '定位失败，请稍后重试'}；可直接搜索城市`
-        );
-      },
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
-    );
   }
 
   /* ============================================================
@@ -1933,7 +1801,6 @@
     });
 
     els.suggestions.addEventListener('click', handleSuggestionClick);
-    els.locateBtn.addEventListener('click', handleLocate);
     els.unitBtn.addEventListener('click', toggleUnit);
     els.offlineRetry.addEventListener('click', retryLastPlace);
     els.accountBtn.addEventListener('click', openAuthDialog);
