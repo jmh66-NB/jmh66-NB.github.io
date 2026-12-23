@@ -44,7 +44,7 @@ test('manifest 与 service worker 正常，断网可显示缓存天气', async (
   });
   expect(swState.scope).toMatch(/\/weather\/$/);
   expect(swState.active).toBeTruthy();
-  expect(swState.caches).toContain('weather-shell-v2');
+  expect(swState.caches).toContain('weather-shell-v3');
 
   // 断网：接口请求全部失败，但应用外壳 + localStorage 缓存仍能渲染
   await unrouteWeatherApis(page);

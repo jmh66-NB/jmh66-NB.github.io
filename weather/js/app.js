@@ -1187,13 +1187,13 @@
     showOfflineBanner(savedAt, isOffline);
   }
 
-  function showToast(message) {
+  function showToast(message, duration = 3000) {
     els.toast.textContent = message;
     els.toast.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       els.toast.classList.remove('show');
-    }, 3000);
+    }, duration);
   }
 
   /* ============================================================
@@ -1308,7 +1308,42 @@
     showToast(state.unit === 'F' ? '已切换为华氏度 (°F)' : '已切换为摄氏度 (°C)');
   }
 
-  function handleLocate() {
+  // 浏览器定位不可用时，用 BigDataCloud 基于 IP 的粗略位置兜底（不需要位置权限）
+  async function locateByNetworkPlace() {
+    const url = new URL(REVERSE_API);
+    url.searchParams.set('localityLanguage', 'zh');
+    const info = await fetchJson(url);
+    const latitude = Number(info && info.latitude);
+    const longitude = Number(info && info.longitude);
+    const city = info && (info.city || info.locality || info.principalSubdivision);
+
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || !city) {
+      throw new Error('网络定位没有返回可用城市');
+    }
+
+    return {
+      name: city,
+      admin1: info.principalSubdivision || '',
+      country: info.countryName || '',
+      latitude,
+      longitude,
+      timezone: 'auto',
+    };
+  }
+
+  async function getGeolocationPermissionState() {
+    try {
+      if (navigator.permissions && typeof navigator.permissions.query === 'function') {
+        const result = await navigator.permissions.query({ name: 'geolocation' });
+        return result.state;
+      }
+    } catch (error) {
+      // 部分浏览器不支持查询 geolocation 权限，继续走浏览器定位
+    }
+    return 'unknown';
+  }
+
+  async function handleLocate() {
     if (!('geolocation' in navigator)) {
       showToast('当前浏览器不支持定位功能');
       return;
@@ -1322,6 +1357,30 @@
     };
 
     setLocating(true);
+
+    const finishWithNetwork = async (message, failureMessage) => {
+      try {
+        const place = await locateByNetworkPlace();
+        els.input.value = place.name;
+        setLocating(false);
+        showToast(message, 5000);
+        await selectPlace(place);
+      } catch (error) {
+        setLocating(false);
+        showToast(failureMessage || '无法获取位置，请稍后重试；可直接搜索城市');
+      }
+    };
+
+    // 浏览器没有授权时直接走网络位置，避免每次进入都弹权限框
+    const permissionState = await getGeolocationPermissionState();
+    if (permissionState === 'prompt' || permissionState === 'denied') {
+      await finishWithNetwork(
+        permissionState === 'denied'
+          ? '浏览器未允许定位，已使用网络位置（城市级）'
+          : '已使用网络位置（城市级）；如需精确定位，请在浏览器网站权限中允许位置'
+      );
+      return;
+    }
 
     navigator.geolocation.getCurrentPosition(
       async (position) => {
@@ -1362,14 +1421,16 @@
         els.input.value = place.name;
         await selectPlace(place);
       },
-      (error) => {
-        setLocating(false);
+      async (error) => {
         const messages = {
           1: '定位失败：你拒绝了位置权限',
           2: '定位失败：无法获取位置信息',
           3: '定位失败：定位超时',
         };
-        showToast(messages[error.code] || '定位失败，请稍后重试');
+        await finishWithNetwork(
+          '定位权限不可用，已改用网络位置（城市级）',
+          `${messages[error.code] || '定位失败，请稍后重试'}；可直接搜索城市`
+        );
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
     );
