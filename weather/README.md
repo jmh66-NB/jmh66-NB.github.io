@@ -2,7 +2,7 @@
 
 一个以原生前端为主的城市天气查询应用。输入城市名即可查看实时天气、未来 24 小时逐小时预报和 7 日预报，配有原生 SVG 趋势图，支持离线使用、可安装为 PWA，界面背景会随天气与昼夜变化，适配手机端。
 
-前端不依赖后端也能以游客模式完整使用；配置 Vercel Functions + MySQL 后，可额外启用**邮箱登录、收藏城市和最近查看的跨设备云端同步**。本项目适合作为 Web 前端／全栈课程期末作品：无需注册天气 API 密钥、无需前端构建工具。
+前端不依赖后端也能以游客模式完整使用；当前线上已接入 **Netlify Functions + TiDB Cloud**，启用**邮箱登录、收藏城市和最近查看的跨设备云端同步**。本项目适合作为 Web 前端／全栈课程期末作品：无需注册天气 API 密钥、无需前端构建工具。
 
 ## 界面预览
 
@@ -12,7 +12,7 @@
 
 <p align="center"><img src="docs/preview-mobile.png" alt="知天气手机端预览" width="300"></p>
 
-> 预览图为游客模式界面；配置后端并填写 API 地址后，顶栏会额外显示“登录”入口。
+> 预览图为早期游客模式截图；线上 `apiBase` 已配置，顶栏会显示“登录”入口。
 
 ## 功能特性
 
@@ -22,7 +22,7 @@
 - **未来 24 小时**：原生 SVG 趋势图（气温曲线 + 降水概率柱状图），加上逐小时天气图标与温度列表，横向滚动查看。
 - **7 日预报**：天气图标、降水概率、最高/最低气温，用温度区间条对比冷暖。
 - **收藏城市**：Hero 星标和“我的收藏”栏（最多 20 个）；游客收藏保存本地，登录后同步云端。
-- **邮箱登录与云端同步（可选）**：邮箱 + 密码注册/登录；注册或登录时自动合并游客收藏与最近查看；支持退出、刷新保持登录与跨设备同步。
+- **邮箱登录与云端同步**：邮箱 + 密码注册/登录；注册或登录时自动合并游客收藏与最近查看；支持退出、刷新保持登录与跨设备同步。
 - **PWA 与离线模式**：可安装到桌面；断网后仍能打开应用外壳并显示上次缓存的天气，并提示缓存时间；恢复网络后自动刷新。
 - **定位当前城市**：调用浏览器定位，再通过反向地理编码显示城市名；失败时给出提示。
 - **°C / °F 切换**：一键单位换算，全部显示与趋势图同步更新，并记住偏好。
@@ -41,9 +41,10 @@
 - Service Worker + Web App Manifest：PWA 安装与离线缓存
 - `fetch` + `Promise.allSettled`、`localStorage`、`Geolocation API`
 
-### 后端（可选，启用登录时使用）
+### 后端（登录与云同步）
 
-- **Vercel Functions**（Node.js 运行时，Web 标准 Request / Response；`api/index.mjs` 入口，`vercel.json` 路由 `/api/*`）
+- **Netlify Functions**（当前部署；`netlify/functions/api.mjs`，路径 `/api/*`）
+- **Vercel Functions**（备用入口 `api/index.mjs` + `vercel.json`；`vercel.app` 默认域名在当前网络不可访问，当前未使用）
 - **MySQL**（mysql2 连接池；可启用 TLS）
 - Node 内置 `crypto.scrypt` 密码哈希、随机会话令牌（数据库只存 SHA-256 哈希）
 - 无服务器鉴权依赖；`Authorization: Bearer` 令牌，不使用跨站 Cookie
@@ -57,21 +58,21 @@ site/                                     # 站点仓库根目录
 │  ├─ index.html                          # 页面结构（含登录弹窗、收藏栏）
 │  ├─ manifest.webmanifest / sw.js        # PWA（缓存版本 v2，不缓存 /api）
 │  ├─ css/style.css                       # 样式、主题、图表、弹窗
-│  ├─ js/config.js                        # 公共配置：apiBase（默认留空=游客模式）
+│  ├─ js/config.js                        # 公共配置：apiBase（当前指向 Netlify 后端）
 │  ├─ js/api.js                           # 云端 API 客户端
 │  ├─ js/app.js                           # 天气、图表、登录、收藏、同步、PWA
 │  ├─ assets/icons/                       # PWA 图标
 │  └─ docs/                               # 预览图
-├─ api/index.mjs                          # Vercel Function 入口（复用下方同一份业务逻辑）
+├─ api/index.mjs                          # Vercel 备用入口（复用同一份业务逻辑）
 ├─ vercel.json                            # Vercel 配置：把 /api/* 重写到单一函数
-├─ netlify/functions/api.mjs              # 共享 API 实现，同时也是 Netlify 入口（备选）
+├─ netlify/functions/api.mjs              # 共享 API 实现，当前 Netlify 入口
 ├─ netlify/lib/                           # db / auth / http / validation 模块
 ├─ db/schema.sql                          # MySQL 表结构
 ├─ scripts/db-init.mjs                    # 数据库初始化脚本（可读取 .env）
 ├─ api-tests/api.test.mjs                 # Node 测试运行器的 API 集成测试
 ├─ tests/                                 # Playwright 测试与模拟数据
 ├─ .env.example                           # 后端环境变量示例
-├─ netlify.toml                           # Netlify 兼容配置（备选，不需要同时部署）
+├─ netlify.toml                           # Netlify 配置（当前使用）
 ├─ package.json / playwright.config.js
 └─ .github/workflows/ci.yml               # GitHub Actions（前端测试 + API 测试）
 ```
@@ -80,7 +81,7 @@ site/                                     # 站点仓库根目录
 
 ## 运行方式
 
-### 仅前端（游客模式）
+### 本地运行前端
 
 ```bash
 npm install
@@ -89,39 +90,31 @@ npm run serve
 
 浏览器访问 <http://127.0.0.1:8139/weather/>（站点首页为 <http://127.0.0.1:8139/>）。
 
-`weather/js/config.js` 的 `apiBase` 留空时，登录入口自动隐藏，天气、收藏（本地）、PWA 等全部可用。
+当前 `weather/js/config.js` 已指向线上 Netlify 后端，所以本地打开也能注册登录。如果把 `apiBase` 留空，登录入口会自动隐藏，天气、收藏（本地）、PWA 等仍可正常使用。
 
-### 启用云端登录（Vercel + MySQL）
+### 云端登录部署（当前：Netlify Functions + TiDB Cloud）
 
-> 当前代码里的 `apiBase` 默认为空，所以线上站点暂时只显示游客功能。登录功能本身已经实现并通过本地真实 MySQL 联调；按下面步骤完成后才会启用。
+当前线上已启用：
 
-1. **准备 MySQL**：推荐 [TiDB Cloud Starter](https://tidbcloud.com/)（免费额度，无需信用卡，MySQL 兼容）；创建实例时选 MySQL-compatible、Starter 方案，记下 Host、Port、用户名、密码、数据库名。用户名形如 `<前缀>.root`，端口通常是 4000，连接信息可在实例的 **Connect** 页面获取。
-   - 也可以使用 Clever Cloud DEV MySQL（免费、共享资源、没有备份）；当前推荐 TiDB Cloud Starter。
-   - TiDB 的 Host、用户名里的前缀和密码请直接从 Connect 页面复制，尤其注意字母 `O` 和数字 `0` 不一样。
-2. **初始化数据库**：在 `site/` 下把 `.env.example` 复制为 `.env`（不要提交！），填入 MySQL 参数，然后执行：
-   ```bash
-   npm run db:init
-   ```
-   脚本会执行 `db/schema.sql`，创建 `users`、`local_credentials`、`oauth_accounts`、`sessions`、`favorites`、`city_history` 六张表。
-3. **部署后端**：用 GitHub 登录 [Vercel](https://vercel.com/)，**Add New → Project → Import Git Repository**，选择仓库 `jmh66-NB/jmh66-NB.github.io`。项目根目录保持默认，不需要填写构建命令；`vercel.json` 已把 `/api/*` 重写到 `api/index.mjs`，该入口复用 `netlify/functions/api.mjs` 的同一套业务处理逻辑。
-4. **配置环境变量**（Vercel → Project Settings → Environment Variables，Production / Preview / Development 都加上）：
-   - `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER`、`MYSQL_PASSWORD`、`MYSQL_DATABASE`
-   - `MYSQL_SSL`（Clever Cloud/TiDB 生产环境填 `true`；本地/CI 临时测试为 `false`）
-   - `MYSQL_SSL_CA`（可选，若数据库要求自定义 CA，可填 PEM 内容，用 `\n` 表示换行）
-   - `ALLOWED_ORIGINS`（可选，默认已包含 `https://jmh66-nb.github.io` 与本地调试地址）
-5. **填写 API 地址**：把 `weather/js/config.js` 的 `apiBase` 改为 Vercel 项目地址加 `/api`，例如：
-   ```js
-   window.WEATHER_CONFIG = Object.freeze({
-     apiBase: 'https://your-project.vercel.app/api',
-   });
-   ```
-   提交并推送后，GitHub Pages 前端即可调用 Vercel Functions；登录入口也会显示。部署后先访问 `https://your-project.vercel.app/api/health`，返回 `{"ok":true,"db":true}` 即表示后端与数据库连通。
+- API：<https://jmh66-weather.netlify.app/api>
+- 健康检查：<https://jmh66-weather.netlify.app/api/health>（返回 `{"ok":true,"db":true}`）
+- Netlify 站点名：`jmh66-weather`
+- `weather/js/config.js` 的 `apiBase`：`https://jmh66-weather.netlify.app/api`
+- 数据库：TiDB Cloud Starter（MySQL 兼容）；表结构在 `db/schema.sql`
 
-> 仓库里保留了 Netlify 入口（`netlify.toml` 与 `netlify/functions/api.mjs`）作为备选；Vercel 与 Netlify 共用同一份业务逻辑，只需部署其中一个。
+后端是用 **Netlify CLI 从本机手动部署**的（站点没有连接 GitHub 自动构建）。在 `site/` 下修改后端后，执行下面的命令即可重新发布：
+
+```bash
+npx netlify-cli deploy --prod --site jmh66-weather --no-build
+```
+
+站点环境变量中已配置 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER`、`MYSQL_PASSWORD`、`MYSQL_DATABASE`、`MYSQL_SSL`；本地 `.env` 只用于初始化数据库和运行测试，**不要提交**。
+
+> 仓库同时保留了 Vercel 入口（`api/index.mjs` + `vercel.json`），并且重写逻辑有 API 测试覆盖；但 `vercel.app` 默认域名在当前网络不可访问，所以当前实际使用 Netlify。
 
 #### 环境变量示例
 
-见仓库根目录 `.env.example`。任何真实密码、数据库账号和 `MYSQL_SSL_CA` 都只应放在本地 `.env` 或 Vercel 环境变量中，不要写进前端或提交到 GitHub。
+见仓库根目录 `.env.example`。任何真实密码、数据库账号和 `MYSQL_SSL_CA` 都只应放在本地 `.env` 或 Netlify 环境变量中，不要写进前端或提交到 GitHub。
 
 #### 已实现的 API
 
@@ -221,14 +214,14 @@ API 集成测试直接调用共享 API handler 和真实 MySQL（CI 中使用 `m
 6. **离线数据兜底**：天气数据单独缓存到 `localStorage`，断网或接口失败时展示缓存与时间戳；通过 `online`/`offline` 事件自动恢复刷新。
 7. **登录认证**：Node `crypto.scrypt` 加盐哈希密码；登录生成 32 字节随机 token，数据库只保存 SHA-256 哈希；每个请求通过 `Authorization: Bearer` 校验会话。MySQL 没有 RLS，因此权限隔离由 API 的所有查询强制带上 `user_id` 实现，并用集成测试覆盖跨用户访问。
 8. **游客数据合并**：游客收藏和历史先存本地，注册/登录后通过一次 `POST /api/sync` 事务合并；成功后才清理本地游客数据；使用 `city_key` 去重，收藏上限 20、服务端历史裁剪为 20 条。
-9. **前后端分离与 CORS**：前端仍在 GitHub Pages，后端独立部署在 Vercel Functions（同一入口也兼容 Netlify Functions）；用令牌而不是 Cookie，避免跨站 Cookie 限制；CORS 只对白名单来源开放。
+9. **前后端分离与 CORS**：前端仍在 GitHub Pages，后端独立部署在 Netlify Functions（仓库也保留了 Vercel 备用入口）；用令牌而不是 Cookie，避免跨站 Cookie 限制；CORS 只对白名单来源开放。
 10. **天气主题与温度区间条**：`themeFor(code, isDay)` 切换 8 套渐变背景；7 日温度条按整体最低/最高温计算百分比位置，切换 °F 后图形不错位。
 11. **安全细节**：接口文本经过 `escapeHtml` 或 `textContent` 输出；SQL 参数化；错误响应不暴露 SQL 或堆栈；密钥只在服务端环境变量。
 
 ## 常见问题
 
-- **为什么首页/线上没有登录按钮？** 需要先完成 Vercel + MySQL 部署并把 `weather/js/config.js` 的 `apiBase` 填成后端地址；留空时自动进入游客模式并隐藏登录入口。
-- **后端需要一直付费吗？** 目前设计为 Vercel 免费版 + TiDB Cloud Starter 免费 MySQL；免费层有额度、性能和备份限制，个人课程项目足够。
+- **为什么首页/线上没有登录按钮？** 当前线上已启用；如果以后把 `weather/js/config.js` 的 `apiBase` 留空，登录入口会自动隐藏并进入游客模式。
+- **后端需要一直付费吗？** 目前使用 Netlify 免费版 + TiDB Cloud Starter 免费 MySQL；免费层有额度、性能和备份限制，个人课程项目足够。
 - **QQ 登录呢？** 本轮没有实现。QQ 互联网站应用需要自有域名、QQ 互联开发者与网站应用审核（标准流程还要求 ICP 备案），后续有资质时可在 `oauth_accounts` 基础上新增 OAuth 接口。
 - **忘记密码怎么办？** 当前版本没有找回密码/邮箱验证；这是课程项目的简化点，正式上线前应补充。
 - **搜索没有结果？** 尝试完整城市名，例如“成都”“London”“Tokyo”。
