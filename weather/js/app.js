@@ -1687,7 +1687,8 @@
       return;
     }
 
-    state.token = session.token;
+    const restoredToken = session.token;
+    state.token = restoredToken;
     state.user = session.user;
     loadUserListsFromCache(state.user.id);
     updateAuthUi();
@@ -1696,14 +1697,19 @@
     updateFavoriteButton();
 
     try {
-      const meResult = await WeatherApi.me(state.token);
+      const meResult = await WeatherApi.me(restoredToken);
+      // 请求期间用户可能已退出或切换账号，旧请求不能把登录状态又写回来
+      if (state.token !== restoredToken) return;
+
       state.user = meResult.user;
-      saveStorage(STORAGE_KEYS.session, { token: state.token, user: state.user });
+      saveStorage(STORAGE_KEYS.session, { token: restoredToken, user: state.user });
       updateAuthUi();
 
-      const data = await WeatherApi.getData(state.token);
+      const data = await WeatherApi.getData(restoredToken);
+      if (state.token !== restoredToken) return;
       setUserLists(data);
     } catch (error) {
+      if (state.token !== restoredToken) return;
       if (error && error.status === 401) {
         handleAuthExpired();
       } else {
