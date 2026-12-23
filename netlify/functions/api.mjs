@@ -346,9 +346,19 @@ const ROUTES = {
   'POST /sync': sync,
 };
 
-function routePath(pathname) {
-  const path = pathname.replace(/\/+$/, '') || '/';
-  if (path === '/api' || path === '/.netlify/functions/api') return '/';
+const VERCEL_PATH_PARAM = '__weather_path';
+
+function routePath(url) {
+  let path = url.pathname.replace(/\/+$/, '') || '/';
+  if (path === '/api' || path === '/.netlify/functions/api') {
+    // Vercel：/api/* 通过 vercel.json 重写到单一入口，原始子路径放在查询参数里
+    const internalPath = url.searchParams.get(VERCEL_PATH_PARAM);
+    if (internalPath) {
+      path = `/api/${internalPath.replace(/^\/+/, '')}`;
+    } else {
+      return '/';
+    }
+  }
   if (path.startsWith('/api/')) return path.slice('/api'.length);
   if (path.startsWith('/.netlify/functions/api/')) {
     return path.slice('/.netlify/functions/api'.length);
@@ -363,7 +373,7 @@ export default async function handler(request) {
     }
 
     const url = new URL(request.url);
-    const path = routePath(url.pathname);
+    const path = routePath(url);
     const route = ROUTES[`${request.method.toUpperCase()} ${path}`];
     if (!route) {
       throw new ApiError(404, 'NOT_FOUND', '接口不存在');

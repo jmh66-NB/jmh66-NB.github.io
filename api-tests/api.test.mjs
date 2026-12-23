@@ -2,7 +2,7 @@ import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import mysql from 'mysql2/promise';
 import handler, { config } from '../netlify/functions/api.mjs';
-import { closePool } from '../netlify/lib/db.mjs';
+import { closePool, getConnectionOptions } from '../netlify/lib/db.mjs';
 import { formatUtcDateTime } from '../netlify/lib/auth.mjs';
 
 // 本地测试默认值（Docker MySQL）；CI 会通过环境变量覆盖
@@ -18,14 +18,8 @@ const ALLOWED_ORIGIN = 'https://jmh66-nb.github.io';
 let admin;
 
 function mysqlEnv() {
-  return {
-    host: process.env.MYSQL_HOST,
-    port: Number(process.env.MYSQL_PORT),
-    user: process.env.MYSQL_USER,
-    password: process.env.MYSQL_PASSWORD,
-    database: process.env.MYSQL_DATABASE,
-    allowPublicKeyRetrieval: true,
-  };
+  // 与管理 API 使用同一份连接配置（包括 SSL），因此也能直接对 TiDB Cloud 跑测试
+  return getConnectionOptions();
 }
 
 async function call(path, { method = 'GET', body, token, origin = ALLOWED_ORIGIN } = {}) {
@@ -112,6 +106,15 @@ test('健康检查、CORS 预检和来源白名单', async () => {
   assert.deepEqual(health.json, { ok: true, db: true });
   assert.equal(health.headers.get('access-control-allow-origin'), ALLOWED_ORIGIN);
   assert.equal(health.headers.get('cache-control'), 'no-store');
+
+  // 模拟 Vercel 的重写：/api/health -> /api?__weather_path=health
+  const vercelHealth = await handler(
+    new Request('https://api.example.test/api?__weather_path=health', {
+      headers: { origin: ALLOWED_ORIGIN },
+    })
+  );
+  assert.equal(vercelHealth.status, 200);
+  assert.deepEqual(await vercelHealth.json(), { ok: true, db: true });
 
   const preflight = await call('/auth/login', { method: 'OPTIONS' });
   assert.equal(preflight.status, 204);
