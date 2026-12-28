@@ -249,6 +249,38 @@
     }
   }
 
+  // 登录会话可能在 localStorage（记住我）或 sessionStorage（仅本次浏览器会话）
+  function readStoredSession() {
+    try {
+      const rawLocal = localStorage.getItem(STORAGE_KEYS.session);
+      if (rawLocal) return { session: JSON.parse(rawLocal), remember: true };
+      const rawTab = sessionStorage.getItem(STORAGE_KEYS.session);
+      if (rawTab) return { session: JSON.parse(rawTab), remember: false };
+    } catch (error) {
+      // 存储内容损坏时按未登录处理
+    }
+    return { session: null, remember: true };
+  }
+
+  function writeStoredSession(value, remember) {
+    try {
+      localStorage.removeItem(STORAGE_KEYS.session);
+      sessionStorage.removeItem(STORAGE_KEYS.session);
+      (remember ? localStorage : sessionStorage).setItem(STORAGE_KEYS.session, JSON.stringify(value));
+    } catch (error) {
+      // 忽略本地存储异常，当前页面内存中的会话仍可继续使用
+    }
+  }
+
+  function removeStoredSession() {
+    try {
+      localStorage.removeItem(STORAGE_KEYS.session);
+      sessionStorage.removeItem(STORAGE_KEYS.session);
+    } catch (error) {
+      // 忽略本地存储异常
+    }
+  }
+
   /* ---------- 天气数据离线缓存 ---------- */
 
   function readForecastCache() {
@@ -1325,8 +1357,8 @@
     state.user = null;
     state.token = null;
 
+    removeStoredSession();
     try {
-      localStorage.removeItem(STORAGE_KEYS.session);
       if (userId) {
         localStorage.removeItem(getUserCacheKey(userId, 'favorites'));
         localStorage.removeItem(getUserCacheKey(userId, 'history'));
@@ -1353,7 +1385,7 @@
   async function restoreSession() {
     if (!WeatherApi || !WeatherApi.isConfigured) return;
 
-    const session = loadStorage(STORAGE_KEYS.session, null);
+    const { session, remember } = readStoredSession();
     if (
       !session ||
       typeof session !== 'object' ||
@@ -1379,7 +1411,7 @@
       if (state.token !== restoredToken) return;
 
       state.user = meResult.user;
-      saveStorage(STORAGE_KEYS.session, { token: restoredToken, user: state.user });
+      writeStoredSession({ token: restoredToken, user: state.user }, remember);
 
       const guestFavorites = loadGuestFavorites();
       const guestHistory = loadGuestHistory();

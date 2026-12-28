@@ -91,13 +91,31 @@ function keyOf(value) {
 
 function latestVerificationEmail(email) {
   const normalized = String(email).trim().toLowerCase();
-  return [...getCapturedEmails()].reverse().find((mail) => mail.to === normalized) || null;
+  return [...getCapturedEmails()]
+    .reverse()
+    .find((mail) => mail.to === normalized && typeof mail.verifyUrl === 'string') || null;
+}
+
+function latestPasswordResetEmail(email) {
+  const normalized = String(email).trim().toLowerCase();
+  return [...getCapturedEmails()]
+    .reverse()
+    .find((mail) => mail.to === normalized && typeof mail.resetUrl === 'string') || null;
 }
 
 function tokenFromEmail(mail) {
   if (!mail) return null;
   try {
     return new URL(mail.verifyUrl).searchParams.get('token');
+  } catch (error) {
+    return null;
+  }
+}
+
+function tokenFromResetEmail(mail) {
+  if (!mail) return null;
+  try {
+    return new URL(mail.resetUrl).searchParams.get('token');
   } catch (error) {
     return null;
   }
@@ -145,6 +163,7 @@ before(async () => {
 beforeEach(async () => {
   await admin.query('SET FOREIGN_KEY_CHECKS = 0');
   for (const table of [
+    'password_reset_tokens',
     'email_verifications',
     'sessions',
     'favorites',
@@ -792,4 +811,191 @@ test('过期会话和非法令牌返回 401', async () => {
     })
   );
   assert.equal(malformed.status, 401);
+});
+
+test('忘记密码：通用响应、重置后新密码生效且旧会话全部失效', async () => {
+  const alice = await register('reset@example.com', 'password123');
+  const firstToken = alice.token;
+  const secondLogin = await call('/auth/login', {
+    method: 'POST',
+    body: { email: 'reset@example.com', password: 'password123' },
+  });
+  assert.equal(secondLogin.status, 200);
+  const secondToken = secondLogin.json.token;
+
+  const forgot = await call('/auth/forgot-password', {
+    method: 'POST',
+    body: { email: 'reset@example.com' },
+    ip: '203.0.113.40',
+  });
+  assert.equal(forgot.status, 200, forgot.text);
+  assert.equal(forgot.json.ok, true);
+
+  const mail = latestPasswordResetEmail('reset@example.com');
+  assert.ok(mail, '应捕获到重置密码邮件');
+  assert.match(mail.subject, /重置/);
+  assert.match(mail.resetUrl, /^https:\/\/jmh66-nb\.github\.io\/reset-password\.html\?token=/);
+  const resetToken = tokenFromResetEmail(mail);
+  assert.ok(resetToken && resetToken.length > 30);
+  const [resetRows] = await admin.query(
+    'SELECT token_hash FROM password_reset_tokens WHERE email = ?',
+    ['reset@example.com']
+  );
+  assert.equal(resetRows.length, 1);
+  assert.equal(resetRows[0].token_hash, hashToken(resetToken));
+  assert.notEqual(resetRows[0].token_hash, resetToken);
+
+  const unknownForgot = await call('/auth/forgot-password', {
+    method: 'POST',
+    body: { email: 'ghost@example.com' },
+    ip: '203.0.113.41',
+  });
+  assert.equal(unknownForgot.status, 200);
+  assert.deepEqual(unknownForgot.json, forgot.json);
+  assert.equal(latestPasswordResetEmail('ghost@example.com'), null);
+
+  const capturedBefore = getCapturedEmails().length;
+  const immediate = await call('/auth/forgot-password', {
+    method: 'POST',
+    body: { email: 'reset@example.com' },
+    ip: '203.0.113.40',
+  });
+  assert.equal(immediate.status, 200);
+  assert.equal(getCapturedEmails().length, capturedBefore, '60 秒冷却内不应再发邮件');
+
+  const weak = await call('/auth/reset-password', {
+    method: 'POST',
+    body: { token: resetToken, newPassword: 'abcdefgh' },
+  });
+  assert.equal(weak.status, 400);
+  assert.equal(weak.json.error.code, 'INVALID_PASSWORD');
+
+  const same = await call('/auth/reset-password', {
+    method: 'POST',
+    body: { token: resetToken, newPassword: 'password123' },
+  });
+  assert.equal(same.status, 400);
+  assert.equal(same.json.error.code, 'INVALID_PASSWORD');
+
+  const reset = await call('/auth/reset-password', {
+    method: 'POST',
+    body: { token: resetToken, newPassword: 'ResetPass2026!' },
+  });
+  assert.equal(reset.status, 200, reset.text);
+  assert.equal(reset.json.ok, true);
+
+  const oldLogin = await call('/auth/login', {
+    method: 'POST',
+    body: { email: 'reset@example.com', password: 'password123' },
+  });
+  assert.equal(oldLogin.status, 401);
+  assert.equal(oldLogin.json.error.code, 'INVALID_CREDENTIALS');
+
+  const newLogin = await call('/auth/login', {
+    method: 'POST',
+    body: { email: 'reset@example.com', password: 'ResetPass2026!' },
+  });
+  assert.equal(newLogin.status, 200, newLogin.text);
+
+  const firstMe = await call('/auth/me', { token: firstToken });
+  assert.equal(firstMe.status, 401);
+  const secondMe = await call('/auth/me', { token: secondToken });
+  assert.equal(secondMe.status, 401);
+
+  const reused = await call('/auth/reset-password', {
+    method: 'POST',
+    body: { token: resetToken, newPassword: 'ResetPass2027!' },
+  });
+  assert.equal(reused.status, 400);
+  assert.equal(reused.json.error.code, 'INVALID_RESET_TOKEN');
+});
+
+test('重置令牌过期/伪造/重发失效，未验证账号重置后可直接登录', async () => {
+  await registerUnverified('unverified-reset@example.com', 'password123', {
+    ip: '203.0.113.42',
+  });
+  const forgot = await call('/auth/forgot-password', {
+    method: 'POST',
+    body: { email: 'unverified-reset@example.com' },
+    ip: '203.0.113.42',
+  });
+  assert.equal(forgot.status, 200, forgot.text);
+
+  const firstMail = latestPasswordResetEmail('unverified-reset@example.com');
+  const firstToken = tokenFromResetEmail(firstMail);
+  assert.ok(firstToken);
+
+  const forged = await call('/auth/reset-password', {
+    method: 'POST',
+    body: { token: 'not-a-real-token', newPassword: 'ResetPass2026!' },
+  });
+  assert.equal(forged.status, 400);
+  assert.equal(forged.json.error.code, 'INVALID_RESET_TOKEN');
+
+  const twoMinutesAgo = formatUtcDateTime(new Date(Date.now() - 2 * 60 * 1000));
+  await admin.execute(
+    'UPDATE password_reset_tokens SET created_at = ? WHERE email = ?',
+    [twoMinutesAgo, 'unverified-reset@example.com']
+  );
+  const capturedBefore = getCapturedEmails().length;
+  const resend = await call('/auth/forgot-password', {
+    method: 'POST',
+    body: { email: 'unverified-reset@example.com' },
+    ip: '203.0.113.43',
+  });
+  assert.equal(resend.status, 200);
+  assert.equal(getCapturedEmails().length, capturedBefore + 1);
+  const secondToken = tokenFromResetEmail(latestPasswordResetEmail('unverified-reset@example.com'));
+  assert.ok(secondToken);
+  assert.notEqual(secondToken, firstToken);
+
+  const oldToken = await call('/auth/reset-password', {
+    method: 'POST',
+    body: { token: firstToken, newPassword: 'ResetPass2026!' },
+  });
+  assert.equal(oldToken.status, 400);
+  assert.equal(oldToken.json.error.code, 'INVALID_RESET_TOKEN');
+
+  await admin.execute(
+    'UPDATE password_reset_tokens SET expires_at = ? WHERE token_hash = ?',
+    [formatUtcDateTime(new Date(Date.now() - 60 * 1000)), hashToken(secondToken)]
+  );
+  const expired = await call('/auth/reset-password', {
+    method: 'POST',
+    body: { token: secondToken, newPassword: 'ResetPass2026!' },
+  });
+  assert.equal(expired.status, 400);
+  assert.equal(expired.json.error.code, 'INVALID_RESET_TOKEN');
+  assert.match(expired.json.error.message, /过期/);
+
+  // 清掉冷却/过期记录后申请一个全新的令牌
+  await admin.execute('DELETE FROM password_reset_tokens WHERE email = ?', [
+    'unverified-reset@example.com',
+  ]);
+  const freshForgot = await call('/auth/forgot-password', {
+    method: 'POST',
+    body: { email: 'unverified-reset@example.com' },
+    ip: '203.0.113.44',
+  });
+  assert.equal(freshForgot.status, 200);
+  const freshToken = tokenFromResetEmail(latestPasswordResetEmail('unverified-reset@example.com'));
+  assert.ok(freshToken);
+
+  const reset = await call('/auth/reset-password', {
+    method: 'POST',
+    body: { token: freshToken, newPassword: 'ResetPass2026!' },
+  });
+  assert.equal(reset.status, 200, reset.text);
+  assert.equal(reset.json.ok, true);
+
+  const login = await call('/auth/login', {
+    method: 'POST',
+    body: { email: 'unverified-reset@example.com', password: 'ResetPass2026!' },
+  });
+  assert.equal(login.status, 200, login.text);
+  const [userRows] = await admin.query(
+    'SELECT email_verified_at FROM users WHERE email = ?',
+    ['unverified-reset@example.com']
+  );
+  assert.ok(userRows[0].email_verified_at);
 });

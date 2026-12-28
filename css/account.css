@@ -225,6 +225,98 @@
   border-radius: 10px;
 }
 
+.auth-check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  cursor: pointer;
+  user-select: none;
+}
+
+.auth-check input {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.auth-link-btn {
+  align-self: center;
+  padding: 4px 8px;
+  margin-top: -2px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+}
+
+.auth-link-btn:hover {
+  background: var(--accent-soft);
+  text-decoration: underline;
+}
+
+.auth-link-btn:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.password-field {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.password-field input {
+  width: 100%;
+  padding-right: 3.7rem;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  padding: 4px 7px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  transform: translateY(-50%);
+}
+
+.password-toggle:hover {
+  background: var(--accent-soft);
+}
+
+/* ---------- 重置密码页 ---------- */
+
+.reset-card {
+  text-align: left;
+}
+
+.reset-card .verify-brand {
+  display: flex;
+  justify-content: center;
+}
+
+.reset-card .verify-state {
+  text-align: center;
+}
+
+.reset-back-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
 /* ---------- 邮箱验证页 ---------- */
 
 .verify-page {
@@ -347,4 +439,9 @@
 .toast.show {
   opacity: 1;
   transform: translate(-50%, 0);
+}
+
+/* 重置密码表单左对齐；成功/失败状态仍居中 */
+.verify-card.reset-card {
+  text-align: left;
 }

@@ -339,3 +339,147 @@ test('云端收藏失败时回滚并提示', async ({ page }) => {
   await expect(page.locator('#favorites-bar')).not.toContainText('北京');
   await expect(page.locator('#toast')).toContainText('收藏同步失败');
 });
+
+test('密码显示切换；取消记住我后只在当前标签页保持登录并继续同步天气', async ({ page, context }) => {
+  const fakeApi = createFakeApi();
+  const user = fakeApi.seedUser('remember@example.com', 'password123');
+  fakeApi.seedFavorites(user, [makePlace('成都', 30.66667, 104.06667)]);
+  await mockConfig(page, '/__test_api');
+  await mockWeatherApis(page);
+  await fakeApi.install(page);
+
+  await page.goto('/');
+  await page.click('#account-btn');
+
+  // 显示 / 隐藏密码
+  await expect(page.locator('#auth-password')).toHaveAttribute('type', 'password');
+  await page.fill('#auth-password', 'password123');
+  await expect(page.locator('#toggle-auth-password')).toHaveText('显示');
+  await page.click('#toggle-auth-password');
+  await expect(page.locator('#auth-password')).toHaveAttribute('type', 'text');
+  await expect(page.locator('#auth-password')).toHaveValue('password123');
+  await expect(page.locator('#toggle-auth-password')).toHaveText('隐藏');
+  await expect(page.locator('#toggle-auth-password')).toHaveAttribute('aria-label', '隐藏密码');
+  await page.click('#toggle-auth-password');
+  await expect(page.locator('#auth-password')).toHaveAttribute('type', 'password');
+  await expect(page.locator('#toggle-auth-password')).toHaveAttribute('aria-label', '显示密码');
+
+  // 记住我只在登录模式显示，默认勾选
+  await expect(page.locator('#auth-remember-field')).toBeVisible();
+  await expect(page.locator('#auth-remember')).toBeChecked();
+  await expect(page.locator('#auth-forgot')).toBeVisible();
+  await page.click('#auth-tab-register');
+  await expect(page.locator('#auth-remember-field')).toBeHidden();
+  await expect(page.locator('#auth-forgot')).toBeHidden();
+  await page.click('#auth-tab-login');
+  await expect(page.locator('#auth-remember-field')).toBeVisible();
+  await expect(page.locator('#auth-forgot')).toBeVisible();
+
+  // 取消记住我后登录
+  await page.fill('#auth-email', user.email);
+  await page.uncheck('#auth-remember');
+  await page.click('#auth-submit');
+  await expect(page.locator('#auth-dialog')).toBeHidden();
+  await expect(page.locator('#account-label')).toHaveText('账户');
+  expect(await page.evaluate(() => localStorage.getItem('weather-app:session'))).toBeNull();
+  expect(await page.evaluate(() => sessionStorage.getItem('weather-app:session'))).not.toBeNull();
+
+  // 同一标签页刷新仍然登录
+  await page.reload();
+  await expect(page.locator('#account-label')).toHaveText('账户');
+
+  // 同一标签页打开天气页：读取 sessionStorage 并继续云同步
+  await page.goto('/weather/');
+  await expect(page.locator('.hero-name')).toHaveText('北京');
+  await expect(page.locator('#favorites-bar')).toContainText('成都');
+  expect(await page.evaluate(() => localStorage.getItem('weather-app:session'))).toBeNull();
+  expect(await page.evaluate(() => sessionStorage.getItem('weather-app:session'))).not.toBeNull();
+
+  // 新标签页没有这次标签页专属的登录状态
+  const secondPage = await context.newPage();
+  await mockConfig(secondPage, '/__test_api');
+  await secondPage.goto('/');
+  await expect(secondPage.locator('#account-label')).toHaveText('登录');
+  expect(await secondPage.evaluate(() => sessionStorage.getItem('weather-app:session'))).toBeNull();
+  expect(await secondPage.evaluate(() => localStorage.getItem('weather-app:session'))).toBeNull();
+  await secondPage.close();
+});
+
+test('忘记密码：从登录弹窗申请，重置页设置新密码后旧密码失效', async ({ page }) => {
+  const fakeApi = createFakeApi();
+  const user = fakeApi.seedUser('forgot@example.com', 'password123');
+  await mockConfig(page, '/__test_api');
+  await fakeApi.install(page);
+
+  await page.goto('/');
+  await page.click('#account-btn');
+  await page.fill('#auth-email', user.email);
+  await page.click('#auth-forgot');
+
+  await expect(page.locator('#auth-reset-view')).toBeVisible();
+  await expect(page.locator('#auth-reset-email')).toHaveValue(user.email);
+  await page.click('#auth-reset-submit');
+  await expect(page.locator('#auth-reset-message')).toContainText('如果该邮箱已注册');
+  await expect(page.locator('#auth-reset-submit')).toBeDisabled();
+  await expect(page.locator('#auth-reset-submit')).toContainText('秒后可重发');
+
+  const resetEmail = fakeApi.latestEmail(user.email, 'reset');
+  expect(resetEmail).toBeTruthy();
+  await page.click('#auth-reset-back');
+  await expect(page.locator('#auth-form-view')).toBeVisible();
+  await expect(page.locator('#auth-email')).toHaveValue(user.email);
+
+  await page.goto(`/reset-password.html?token=${encodeURIComponent(resetEmail.token)}`);
+  await expect(page.locator('#reset-form-view')).toBeVisible();
+
+  // 重置页同样可以显示/隐藏密码
+  await expect(page.locator('#reset-password')).toHaveAttribute('type', 'password');
+  await page.click('#toggle-reset-password');
+  await expect(page.locator('#reset-password')).toHaveAttribute('type', 'text');
+  await page.click('#toggle-reset-password');
+  await expect(page.locator('#reset-password')).toHaveAttribute('type', 'password');
+
+  // 前端先拦下弱密码
+  await page.fill('#reset-password', 'abcdefgh');
+  await page.fill('#reset-password-confirm', 'abcdefgh');
+  await page.click('#reset-submit');
+  await expect(page.locator('#reset-error')).toContainText('至少包含一个字母和一个数字');
+
+  await page.fill('#reset-password', 'ResetUi2026!');
+  await page.fill('#reset-password-confirm', 'ResetUi2026!');
+  await page.click('#reset-submit');
+  await expect(page.locator('#reset-success')).toBeVisible();
+  await expect(page.locator('#reset-success')).toContainText('密码已重置');
+  expect(new URL(page.url()).search).toBe('');
+  expect(fakeApi.state.users.get(user.email).password).toBe('ResetUi2026!');
+
+  // 首页用旧密码失败、用新密码成功
+  await page.goto('/');
+  await page.click('#account-btn');
+  await page.fill('#auth-email', user.email);
+  await page.fill('#auth-password', 'password123');
+  await page.click('#auth-submit');
+  await expect(page.locator('#auth-error')).toContainText('邮箱或密码错误');
+  await page.fill('#auth-password', 'ResetUi2026!');
+  await page.click('#auth-submit');
+  await expect(page.locator('#auth-dialog')).toBeHidden();
+  await expect(page.locator('#account-label')).toHaveText('账户');
+});
+
+test('重置密码页：无效或缺失令牌显示明确提示', async ({ page }) => {
+  const fakeApi = createFakeApi();
+  await mockConfig(page, '/__test_api');
+  await fakeApi.install(page);
+
+  await page.goto('/reset-password.html?token=not-a-real-token');
+  await page.fill('#reset-password', 'ResetUi2026!');
+  await page.fill('#reset-password-confirm', 'ResetUi2026!');
+  await page.click('#reset-submit');
+  await expect(page.locator('#reset-token-error')).toBeVisible();
+  await expect(page.locator('#reset-token-error-text')).toContainText('无效或已过期');
+  await expect(page.locator('#reset-form-view')).toBeHidden();
+
+  await page.goto('/reset-password.html');
+  await expect(page.locator('#reset-token-error')).toBeVisible();
+  await expect(page.locator('#reset-token-error-text')).toContainText('缺少必要参数');
+});

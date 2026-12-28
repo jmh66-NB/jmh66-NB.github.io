@@ -23,7 +23,7 @@
 - **7 日预报**：天气图标、降水概率、最高/最低气温，用温度区间条对比冷暖。
 - **收藏城市**：Hero 星标和“我的收藏”栏（最多 20 个）；游客收藏保存本地，站点账号登录后同步云端（登录入口在首页）。
 - **邮箱验证与云端同步**：站点账号在首页注册/登录，注册需点击 QQ 邮箱验证链接后才能登录；天气页自动读取首页登录状态，在下次打开时合并游客收藏与最近查看，并继续跨设备同步。
-- **账户安全**：注册与修改密码要求 8–128 位且同时包含字母和数字；在首页“我的账户”修改密码后其他设备会话失效；验证邮件 24 小时有效、可重发。
+- **账户安全与登录体验**：注册与修改密码要求 8–128 位且同时包含字母和数字；修改密码后其他设备会话失效；验证邮件 24 小时有效、可重发；登录页支持显示/隐藏密码与“记住我”（不勾选时只在当前浏览器会话保持登录）；忘记密码可通过邮箱重置，链接 30 分钟有效，成功后所有设备退出登录。
 - **PWA 与离线模式**：可安装到桌面；断网后仍能打开应用外壳并显示上次缓存的天气，并提示缓存时间；恢复网络后自动刷新。
 - **°C / °F 切换**：一键单位换算，全部显示与趋势图同步更新，并记住偏好。
 - **最近查看**：游客保留最近 6 条；登录后云端保留最近 20 条、页面展示 6 条；可清空。
@@ -46,8 +46,8 @@
 - **Netlify Functions**（当前部署；`netlify/functions/api.mjs`，路径 `/api/*`）
 - **Vercel Functions**（备用入口 `api/index.mjs` + `vercel.json`；`vercel.app` 默认域名在当前网络不可访问，当前未使用）
 - **MySQL**（mysql2 连接池；可启用 TLS）
-- Node 内置 `crypto.scrypt` 密码哈希、随机会话令牌和邮箱验证令牌（数据库只存 SHA-256 哈希）
-- **邮箱发信**：`nodemailer` + QQ 邮箱 SMTP 发送验证链接（`netlify/lib/mail.mjs`）；测试环境用捕获模式，不真实发信
+- Node 内置 `crypto.scrypt` 密码哈希、随机会话令牌、邮箱验证令牌和密码重置令牌（数据库只存 SHA-256 哈希）
+- **邮箱发信**：`nodemailer` + QQ 邮箱 SMTP 发送验证/密码重置链接（`netlify/lib/mail.mjs`）；测试环境用捕获模式，不真实发信
 - 无服务器鉴权依赖；`Authorization: Bearer` 令牌，不使用跨站 Cookie
 
 ## 目录结构
@@ -56,14 +56,17 @@
 site/                                     # 站点仓库根目录
 ├─ index.html                             # 游戏主站（九宫格游戏位、账号入口、天气预报按钮）
 ├─ verify-email.html                      # 邮箱验证页（站点根目录）
+├─ reset-password.html                     # 重置密码页（站点根目录）
 ├─ css/site.css / account.css             # 主站样式，以及账号弹窗/验证页样式
 ├─ js/config.js                           # 全站共享配置：apiBase（当前指向 Netlify 后端）
 ├─ js/api.js                              # 全站共享云端 API 客户端
-├─ js/account.js                          # 首页登录、注册、邮箱验证、修改密码、退出
+├─ js/account.js                          # 首页登录、注册、邮箱验证、找回密码、修改密码、记住我、退出
+├─ js/password-toggle.js                  # 显示/隐藏密码按钮增强
+├─ js/reset-password.js                   # 重置密码页脚本
 ├─ js/verify-email.js                     # 邮箱验证页脚本
 ├─ weather/                               # 知天气前端（无登录入口）
 │  ├─ index.html                          # 页面结构（搜索、天气、收藏栏）
-│  ├─ manifest.webmanifest / sw.js        # PWA（缓存版本 v6，不缓存 /api）
+│  ├─ manifest.webmanifest / sw.js        # PWA（缓存版本 v7，不缓存 /api）
 │  ├─ css/style.css                       # 天气主题、图表等样式（无账号弹窗样式）
 │  ├─ js/app.js                           # 天气、图表、收藏、静默会话恢复与同步、PWA
 │  ├─ assets/icons/                       # PWA 图标
@@ -75,6 +78,7 @@ site/                                     # 站点仓库根目录
 ├─ db/schema.sql                          # MySQL 表结构
 ├─ scripts/db-init.mjs                    # 数据库初始化脚本（可读取 .env）
 ├─ scripts/migrate-email-verification.mjs # 邮箱验证结构迁移（幂等）
+├─ scripts/migrate-password-reset.mjs     # 密码重置令牌表迁移（幂等）
 ├─ api-tests/api.test.mjs                 # Node 测试运行器的 API 集成测试
 ├─ tests/                                 # Playwright 测试与模拟数据
 ├─ .env.example                           # 后端环境变量示例
@@ -114,7 +118,7 @@ npm run serve
 npx netlify-cli deploy --prod --site jmh66-weather --no-build
 ```
 
-Netlify 站点环境变量中已配置 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER`（只有业务表读写权限的专用账号）、`MYSQL_PASSWORD`、`MYSQL_DATABASE`、`MYSQL_SSL`，以及发信用的 `SMTP_HOST`、`SMTP_PORT`、`SMTP_SECURE`、`SMTP_USER`、`SMTP_PASS`（QQ 邮箱授权码）、`PUBLIC_APP_URL`（站点根地址 `https://jmh66-nb.github.io`，验证页为 `/verify-email.html`）。`MAIL_FROM` 可选，不配置时默认使用 `小项目基地 <SMTP_USER>` 作为发件人显示名。
+Netlify 站点环境变量中已配置 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER`（只有业务表读写权限的专用账号）、`MYSQL_PASSWORD`、`MYSQL_DATABASE`、`MYSQL_SSL`，以及发信用的 `SMTP_HOST`、`SMTP_PORT`、`SMTP_SECURE`、`SMTP_USER`、`SMTP_PASS`（QQ 邮箱授权码）、`PUBLIC_APP_URL`（站点根地址 `https://jmh66-nb.github.io`；验证页为 `/verify-email.html`，重置页为 `/reset-password.html`）。`MAIL_FROM` 可选，不配置时默认使用 `小项目基地 <SMTP_USER>` 作为发件人显示名。
 
 本地 `.env` 用于初始化数据库、迁移和测试，除了应用账号外还保存仅本机使用的 `MYSQL_ADMIN_USER`、`MYSQL_ADMIN_PASSWORD`（迁移、测试清表需要 DDL；**不要配置到 Netlify**）和 `MAIL_TRANSPORT=capture` 等测试变量。**不要提交 `.env`**。
 
@@ -124,7 +128,7 @@ Netlify 站点环境变量中已配置 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER
 
 见仓库根目录 `.env.example`。任何真实密码、数据库账号和 `MYSQL_SSL_CA` 都只应放在本地 `.env` 或 Netlify 环境变量中，不要写进前端或提交到 GitHub。
 
-新环境执行 `npm run db:init` 建表；已有数据库升级到邮箱验证版本时执行 `npm run db:migrate`。迁移会新增 `users.email_verified_at` 与 `email_verifications` 表，并只在首次加列时把已有账号标记为已验证，重复执行不会放行新注册的未验证账号。
+新环境执行 `npm run db:init` 建表；已有数据库升级时执行 `npm run db:migrate`。迁移会新增 `users.email_verified_at`、`email_verifications` 与 `password_reset_tokens` 表，并只在首次加列时把已有账号标记为已验证，重复执行不会放行新注册的未验证账号。
 
 #### 已实现的 API
 
@@ -135,6 +139,8 @@ Netlify 站点环境变量中已配置 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER
 | `POST /api/auth/login` | 否 | 邮箱 + 密码登录；未验证邮箱返回 `403 EMAIL_NOT_VERIFIED` |
 | `POST /api/auth/verify-email` | 否 | 提交邮件中的一次性令牌完成邮箱验证（由验证页以 POST 调用） |
 | `POST /api/auth/resend-verification` | 否 | 重发验证邮件；对未知/已验证邮箱返回相同通用响应，带发送频率限制 |
+| `POST /api/auth/forgot-password` | 否 | 申请重置密码：对已注册邮箱发送 30 分钟有效的一次性链接；对未知/未注册邮箱返回相同通用响应，带发送频率限制 |
+| `POST /api/auth/reset-password` | 否 | 用一次性令牌设置新密码；成功后撤销该账号全部会话，并把邮箱视为已验证 |
 | `POST /api/auth/password` | Bearer | 校验当前密码后修改密码；保留当前会话并撤销其他会话 |
 | `POST /api/auth/logout` | Bearer | 退出并删除当前会话 |
 | `GET /api/auth/me` | Bearer | 获取当前用户 |
@@ -145,7 +151,7 @@ Netlify 站点环境变量中已配置 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER
 | `DELETE /api/history` | Bearer | 清空最近查看 |
 | `POST /api/sync` | Bearer | 合并游客收藏/历史并返回云端列表 |
 
-安全设计：参数化 SQL、每个用户的数据查询都带 `user_id`、密码 scrypt 加盐哈希、会话令牌与邮箱验证令牌只存 SHA-256 哈希、会话 30 天过期、验证令牌 24 小时一次性、改密后撤销其他会话、验证邮件发送限流、CORS 来源白名单、请求体大小限制、`Cache-Control: no-store`。当前版本**仍未实现**找回密码、验证码、登录/改密的暴力破解限流和账号注销；生产环境需要按需继续补充。免费数据库也没有自动备份，重要数据应自行导出或升级套餐。
+安全设计：参数化 SQL、每个用户的数据查询都带 `user_id`、密码 scrypt 加盐哈希、会话令牌与邮箱验证/重置令牌只存 SHA-256 哈希、会话 30 天过期、验证令牌 24 小时一次性、重置令牌 30 分钟一次性、改密后撤销其他会话、重置密码后撤销全部会话、邮件发送限流、CORS 来源白名单、请求体大小限制、`Cache-Control: no-store`。登录会话根据“记住我”存放在 `localStorage`（30 天）或 `sessionStorage`（仅当前浏览器标签页）。当前版本**仍未实现**验证码、登录/改密的暴力破解限流和账号注销；生产环境需要按需继续补充。免费数据库也没有自动备份，重要数据应自行导出或升级套餐。
 
 ## 数据来源
 
@@ -176,7 +182,7 @@ Netlify 站点环境变量中已配置 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER
 - 登录用户的收藏和最近查看会按用户 ID 缓存在本地，用于刷新恢复和离线查看；离线状态下不执行云端写操作。
 - 恢复网络后会监听 `online` 事件并自动刷新天气；也可以用横幅上的“重试”按钮手动刷新。
 - 浏览器支持 `beforeinstallprompt` 时，顶栏会出现“安装到桌面”按钮；iOS Safari 可使用“分享 → 添加到主屏幕”。
-- **发布新版本时**：修改静态资源后请递增 `sw.js` 中的 `CACHE_VERSION`（当前为 v6），这样浏览器才会更新缓存。需要重置本地数据时，可在浏览器开发者工具的 Application 面板清除站点数据。
+- **发布新版本时**：修改静态资源后请递增 `sw.js` 中的 `CACHE_VERSION`（当前为 v7），这样浏览器才会更新缓存。需要重置本地数据时，可在浏览器开发者工具的 Application 面板清除站点数据。
 
 ## 测试与 CI
 
@@ -188,7 +194,7 @@ npm test                          # Playwright 端到端测试（前端 + 模拟
 
 # API 集成测试需要一个 MySQL 数据库（建议用一次性测试库）
 npm run db:init                   # 读取 .env 或环境变量，初始化表结构
-npm run db:migrate                # 已有数据库升级邮箱验证结构（新库可跳过）
+npm run db:migrate                # 已有数据库升级结构（邮箱验证/密码重置，新库可跳过）
 npm run test:api                  # Node 测试运行器，直接调用共享 API handler
 ```
 
@@ -216,9 +222,10 @@ Playwright 测试用模拟数据替换 Open-Meteo 和 `/api`，不依赖真实�
 - 注册后进入待验证状态、验证页成功、未验证登录提示与重发、无效验证链接提示；
 - 首页注册并验证邮箱后返回首页登录，打开天气页时自动合并游客收藏/历史、刷新恢复登录、首页退出后天气页回到游客状态；
 - 前端密码规则校验、账户内修改密码（错误提示、成功、旧密码失效）；
+- 登录显示/隐藏密码、“记住我”（勾选写入 localStorage，取消后只写当前标签页的 sessionStorage 并仍能在同标签页同步天气）、忘记密码申请、重置密码页设新密码与旧密码失效；
 - 首页登录后天气页静默识别账号、读取云端数据、收藏与清空历史同步、云端失败回滚。
 
-API 集成测试直接调用共享 API handler 和真实 MySQL（CI 中使用 `mysql:8` 服务容器），包含模拟 Vercel `__weather_path` 重写，覆盖健康检查与 CORS、注册需邮箱验证、令牌过期/重放/重发失效、验证邮件发送限流与失败回滚、注册密码规则、修改密码及多会话撤销、登录/退出、重复邮箱、错误密码、过期会话、收藏上限与不同用户隔离、历史裁剪与清空、游客数据 sync 合并。
+API 集成测试直接调用共享 API handler 和真实 MySQL（CI 中使用 `mysql:8` 服务容器），包含模拟 Vercel `__weather_path` 重写，覆盖健康检查与 CORS、注册需邮箱验证、令牌过期/重放/重发失效、验证邮件发送限流与失败回滚、注册密码规则、修改密码及多会话撤销、忘记密码通用响应与发送限流、重置令牌过期/伪造/重发失效、重置密码后旧密码与旧会话失效、未验证账号重置后直接登录、登录/退出、重复邮箱、错误密码、过期会话、收藏上限与不同用户隔离、历史裁剪与清空、游客数据 sync 合并。
 
 推送到 `main` 分支后，GitHub Actions 会运行两个 job：`test`（语法检查 + Playwright）和 `api-test`（MySQL 服务 + schema 初始化 + API 测试），见 `.github/workflows/ci.yml`。
 
@@ -230,7 +237,7 @@ API 集成测试直接调用共享 API handler 和真实 MySQL（CI 中使用 `m
 4. **原生 SVG 趋势图**：按当前小时截取未来 24 小时数据，用 Catmull-Rom 转贝塞尔生成平滑曲线，并用 `ResizeObserver` 根据容器宽度重绘坐标；不依赖图表库，切换单位后统一渲染。
 5. **PWA 缓存策略**：区分页面导航、同源静态资源、API 与跨域请求，分别采用 network-first、cache-first、直通策略；缓存名带版本号，激活时清理旧缓存。
 6. **离线数据兜底**：天气数据单独缓存到 `localStorage`，断网或接口失败时展示缓存与时间戳；通过 `online`/`offline` 事件自动恢复刷新。
-7. **登录认证与账户安全**：Node `crypto.scrypt` 加盐哈希密码；登录生成 32 字节随机 token，数据库只保存 SHA-256 哈希；每个请求通过 `Authorization: Bearer` 校验会话。注册要求邮箱验证，验证令牌 24 小时有效且只存哈希；修改密码需要当前密码，并在同一事务中撤销其他会话。MySQL 没有 RLS，因此权限隔离由 API 的所有查询强制带上 `user_id` 实现，并用集成测试覆盖跨用户访问。
+7. **登录认证与账户安全**：Node `crypto.scrypt` 加盐哈希密码；登录生成 32 字节随机 token，数据库只保存 SHA-256 哈希；每个请求通过 `Authorization: Bearer` 校验会话，会话默认 30 天，“记住我”由前端选择 localStorage 或 sessionStorage。注册要求邮箱验证，验证令牌 24 小时有效且只存哈希；修改密码需要当前密码，并在同一事务中撤销其他会话；忘记密码使用 30 分钟一次性重置令牌，申请接口对未知邮箱返回相同响应，重置成功后撤销全部会话并把邮箱标为已验证。MySQL 没有 RLS，因此权限隔离由 API 的所有查询强制带上 `user_id` 实现，并用集成测试覆盖跨用户访问。
 8. **游客数据合并**：游客收藏和历史先存本地；首页登录后，天气页在下次打开时检测到游客数据，通过一次 `POST /api/sync` 事务合并；成功后才清理本地游客数据；使用 `city_key` 去重，收藏上限 20、服务端历史裁剪为 20 条。
 9. **前后端分离与 CORS**：前端仍在 GitHub Pages，后端独立部署在 Netlify Functions（仓库也保留了 Vercel 备用入口）；用令牌而不是 Cookie，避免跨站 Cookie 限制；CORS 只对白名单来源开放。
 10. **天气主题与温度区间条**：`themeFor(code, isDay)` 切换 8 套渐变背景；7 日温度条按整体最低/最高温计算百分比位置，切换 °F 后图形不错位。
@@ -241,7 +248,7 @@ API 集成测试直接调用共享 API handler 和真实 MySQL（CI 中使用 `m
 - **为什么天气页没有登录按钮？** 登录、注册、邮箱验证和修改密码都已经移到站点首页的账号入口；天气页只静默读取首页产生的登录状态。如果以后把根目录 `js/config.js` 的 `apiBase` 留空，首页账号入口会自动隐藏，天气页仍以游客模式使用。
 - **后端需要一直付费吗？** 目前使用 Netlify 免费版 + TiDB Cloud Starter 免费 MySQL；免费层有额度、性能和备份限制，个人课程项目足够。
 - **QQ 登录呢？** 本轮没有实现。QQ 互联网站应用需要自有域名、QQ 互联开发者与网站应用审核（标准流程还要求 ICP 备案），后续有资质时可在 `oauth_accounts` 基础上新增 OAuth 接口。
-- **忘记密码怎么办？** 当前还没有自助找回密码功能。已登录时可以在“我的账户”修改密码；忘记密码暂时无法自助重置，需要后续接入邮件重置流程。
+- **忘记密码怎么办？** 在首页登录窗口点击“忘记密码？”，输入注册邮箱，系统会通过 QQ 邮箱发送重置密码链接；链接 30 分钟内有效且只能使用一次。设置新密码后，原来的所有登录设备都会退出，需要用新密码重新登录。如果没有收到邮件，请检查垃圾邮件箱，或等待 60 秒后重新申请。
 - **为什么注册后还不能登录？** 新账号需要先点击验证邮件中的链接（24 小时内有效）；如果没收到，可以在登录窗口重新发送，也请检查垃圾邮件箱。已有老账号在迁移时已标记为已验证，不会被锁住。
 - **搜索没有结果？** 尝试完整城市名，例如“成都”“London”“Tokyo”。
 - **离线时显示的是旧数据？** 是的，离线模式下显示最近一次成功获取并缓存的数据；横幅上会标注缓存时间，恢复网络后自动刷新。
@@ -249,7 +256,7 @@ API 集成测试直接调用共享 API handler 和真实 MySQL（CI 中使用 `m
 
 ## 可扩展方向
 
-- 接入 OAuth 第三方登录（如 QQ、GitHub），以及找回密码、账号注销流程。
+- 接入 OAuth 第三方登录（如 QQ、GitHub），以及账号注销流程。
 - 增加登录/改密限流与验证码、账号数据导出等安全与隐私功能。
 - 定时采集天气快照，展示历史趋势或预报准确率。
 - 地图选城、未来 14 日预报、逐日切换。

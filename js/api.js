@@ -85,6 +85,15 @@
     resendVerification(email) {
       return request('/auth/resend-verification', { method: 'POST', body: { email } });
     },
+    requestPasswordReset(email) {
+      return request('/auth/forgot-password', { method: 'POST', body: { email } });
+    },
+    resetPassword(token, newPassword) {
+      return request('/auth/reset-password', {
+        method: 'POST',
+        body: { token, newPassword },
+      });
+    },
     me(token) {
       return request('/auth/me', { token });
     },

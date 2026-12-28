@@ -16,11 +16,12 @@ import {
   createSession,
   formatUtcDateTime,
   generateEmailVerificationToken,
+  generatePasswordResetToken,
   hashToken,
   hashPassword,
   verifyPassword,
 } from '../lib/auth.mjs';
-import { sendVerificationEmail } from '../lib/mail.mjs';
+import { sendPasswordResetEmail, sendVerificationEmail } from '../lib/mail.mjs';
 import {
   cityKey,
   MAX_FAVORITES,
@@ -34,6 +35,7 @@ import {
 
 const PLACE_COLUMNS = 'city_key, city_name, admin1, admin2, country, latitude, longitude, timezone';
 const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
+const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
 const EMAIL_SEND_COOLDOWN_MS = 60 * 1000;
 const EMAIL_SENDS_PER_HOUR = 5;
 const IP_SENDS_PER_HOUR = 20;
@@ -172,21 +174,37 @@ function getRequestIp(request) {
   return (forwarded || 'unknown').slice(0, 64);
 }
 
-function getVerificationUrl(token) {
-  const base = String(process.env.PUBLIC_APP_URL || DEFAULT_PUBLIC_APP_URL).trim().replace(/\/+$/, '');
-  return `${base}/verify-email.html?token=${encodeURIComponent(token)}`;
+function getPublicAppUrl() {
+  return String(process.env.PUBLIC_APP_URL || DEFAULT_PUBLIC_APP_URL).trim().replace(/\/+$/, '');
 }
 
-async function countVerificationEmails(executor, column, value, windowMs) {
-  if (column !== 'email' && column !== 'request_ip') {
-    throw new Error('invalid verification rate-limit column');
+function getVerificationUrl(token) {
+  return `${getPublicAppUrl()}/verify-email.html?token=${encodeURIComponent(token)}`;
+}
+
+function getPasswordResetUrl(token) {
+  return `${getPublicAppUrl()}/reset-password.html?token=${encodeURIComponent(token)}`;
+}
+
+async function countRecentTokenEmails(executor, table, column, value, windowMs) {
+  const allowedTables = new Set(['email_verifications', 'password_reset_tokens']);
+  if (!allowedTables.has(table) || (column !== 'email' && column !== 'request_ip')) {
+    throw new Error('invalid email rate-limit target');
   }
   const cutoff = formatUtcDateTime(new Date(Date.now() - windowMs));
   const [rows] = await executor.execute(
-    `SELECT COUNT(*) AS n FROM email_verifications WHERE ${column} = ? AND created_at > ?`,
+    `SELECT COUNT(*) AS n FROM ${table} WHERE ${column} = ? AND created_at > ?`,
     [value, cutoff]
   );
   return Number(rows[0].n);
+}
+
+function countVerificationEmails(executor, column, value, windowMs) {
+  return countRecentTokenEmails(executor, 'email_verifications', column, value, windowMs);
+}
+
+function countPasswordResetEmails(executor, column, value, windowMs) {
+  return countRecentTokenEmails(executor, 'password_reset_tokens', column, value, windowMs);
 }
 
 async function register(request) {
@@ -429,6 +447,141 @@ async function resendVerification(request) {
   );
 }
 
+async function forgotPassword(request) {
+  const body = await readJson(request);
+  const email = normalizeEmail(body.email);
+  const requestIp = getRequestIp(request);
+
+  const [users] = await getPool().execute(
+    `SELECT u.id
+     FROM users u
+     JOIN local_credentials c ON c.user_id = u.id
+     WHERE u.email = ?
+     LIMIT 1`,
+    [email]
+  );
+
+  if (users.length) {
+    const userId = users[0].id;
+    const recentMinute = await countPasswordResetEmails(
+      getPool(),
+      'email',
+      email,
+      EMAIL_SEND_COOLDOWN_MS
+    );
+    const recentHour = await countPasswordResetEmails(
+      getPool(),
+      'email',
+      email,
+      60 * 60 * 1000
+    );
+    const recentFromIp = await countPasswordResetEmails(
+      getPool(),
+      'request_ip',
+      requestIp,
+      60 * 60 * 1000
+    );
+
+    if (
+      recentMinute === 0 &&
+      recentHour < EMAIL_SENDS_PER_HOUR &&
+      recentFromIp < IP_SENDS_PER_HOUR
+    ) {
+      const { token, tokenHash } = generatePasswordResetToken();
+      const expiresAt = formatUtcDateTime(new Date(Date.now() + PASSWORD_RESET_TTL_MS));
+      try {
+        // 先发信成功再写库：发信失败时旧的未使用链接仍保持有效
+        await sendPasswordResetEmail({ to: email, resetUrl: getPasswordResetUrl(token) });
+        await withTransaction(async (connection) => {
+          await connection.execute(
+            'UPDATE password_reset_tokens SET used_at = COALESCE(used_at, UTC_TIMESTAMP(3)) WHERE user_id = ? AND used_at IS NULL',
+            [userId]
+          );
+          await connection.execute(
+            `INSERT INTO password_reset_tokens (user_id, email, token_hash, expires_at, request_ip)
+             VALUES (?, ?, ?, ?, ?)`,
+            [userId, email, tokenHash, expiresAt, requestIp]
+          );
+        });
+      } catch (error) {
+        console.error(
+          '[weather-api] password reset email failed:',
+          error && error.code ? error.code : '',
+          error && error.message ? String(error.message).slice(0, 200) : ''
+        );
+      }
+    }
+  }
+
+  return jsonResponse(
+    { ok: true, message: '如果该邮箱已注册，我们已发送重置密码邮件，请查收' },
+    200,
+    request
+  );
+}
+
+async function resetPassword(request) {
+  const body = await readJson(request);
+  const token = typeof body.token === 'string' ? body.token.trim() : '';
+  if (!token || token.length > 256) {
+    throw new ApiError(400, 'INVALID_RESET_TOKEN', '重置链接无效或已过期');
+  }
+  const newPassword = validateNewPassword(body.newPassword);
+  const tokenHash = hashToken(token);
+  const newPasswordHash = await hashPassword(newPassword);
+
+  await withTransaction(async (connection) => {
+    const [rows] = await connection.execute(
+      `SELECT id, user_id, used_at, (expires_at <= UTC_TIMESTAMP(3)) AS expired
+       FROM password_reset_tokens
+       WHERE token_hash = ?
+       LIMIT 1 FOR UPDATE`,
+      [tokenHash]
+    );
+    if (!rows.length) {
+      throw new ApiError(400, 'INVALID_RESET_TOKEN', '重置链接无效或已过期');
+    }
+    const row = rows[0];
+    if (row.used_at != null) {
+      throw new ApiError(400, 'INVALID_RESET_TOKEN', '重置链接无效或已过期');
+    }
+    if (Number(row.expired)) {
+      throw new ApiError(400, 'INVALID_RESET_TOKEN', '重置链接已过期，请重新申请');
+    }
+
+    const [users] = await connection.execute(
+      'SELECT id FROM users WHERE id = ? LIMIT 1 FOR UPDATE',
+      [row.user_id]
+    );
+    const [credentials] = await connection.execute(
+      'SELECT password_hash FROM local_credentials WHERE user_id = ? LIMIT 1 FOR UPDATE',
+      [row.user_id]
+    );
+    if (!users.length || !credentials.length) {
+      throw new ApiError(400, 'INVALID_RESET_TOKEN', '重置链接无效或已过期');
+    }
+    if (await verifyPassword(newPassword, credentials[0].password_hash)) {
+      throw new ApiError(400, 'INVALID_PASSWORD', '新密码不能与当前密码相同');
+    }
+
+    await connection.execute(
+      'UPDATE local_credentials SET password_hash = ? WHERE user_id = ?',
+      [newPasswordHash, row.user_id]
+    );
+    await connection.execute(
+      'UPDATE users SET email_verified_at = COALESCE(email_verified_at, UTC_TIMESTAMP(3)) WHERE id = ?',
+      [row.user_id]
+    );
+    await connection.execute('DELETE FROM sessions WHERE user_id = ?', [row.user_id]);
+    await connection.execute(
+      'UPDATE password_reset_tokens SET used_at = COALESCE(used_at, UTC_TIMESTAMP(3)) WHERE user_id = ? AND used_at IS NULL',
+      [row.user_id]
+    );
+  });
+
+  return jsonResponse({ ok: true }, 200, request);
+}
+
 async function logout(request) {
   const auth = await authenticate(request);
   await getPool().execute('DELETE FROM sessions WHERE token_hash = ?', [auth.tokenHash]);
@@ -575,6 +728,8 @@ const ROUTES = {
   'POST /auth/login': login,
   'POST /auth/verify-email': verifyEmail,
   'POST /auth/resend-verification': resendVerification,
+  'POST /auth/forgot-password': forgotPassword,
+  'POST /auth/reset-password': resetPassword,
   'POST /auth/password': changePassword,
   'POST /auth/logout': logout,
   'GET /auth/me': me,

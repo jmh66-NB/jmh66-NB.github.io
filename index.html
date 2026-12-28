@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#4f46e5">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A0%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="./css/site.css?v=2">
-  <link rel="stylesheet" href="./css/account.css?v=2">
+  <link rel="stylesheet" href="./css/account.css?v=3">
 </head>
 <body>
   <div class="wrap">
@@ -226,8 +226,13 @@
           <label id="auth-confirm-field" class="auth-field" for="auth-confirm" hidden>确认密码
             <input id="auth-confirm" name="confirm" type="password" autocomplete="new-password" maxlength="128" placeholder="再输入一次密码">
           </label>
+          <label id="auth-remember-field" class="auth-check" for="auth-remember">
+            <input id="auth-remember" name="remember" type="checkbox" checked>
+            <span>记住我（30 天内免登录）</span>
+          </label>
           <p id="auth-error" class="auth-error" role="alert" hidden></p>
           <button id="auth-submit" class="search-btn auth-submit" type="submit">登录</button>
+          <button id="auth-forgot" class="auth-link-btn" type="button" hidden>忘记密码？</button>
         </form>
       </div>
       <div id="auth-verify-view" hidden>
@@ -236,6 +241,19 @@
         <p id="auth-verify-message" class="auth-hint auth-verify-message" role="status" hidden></p>
         <button id="auth-resend" class="search-btn auth-submit" type="button">重新发送验证邮件</button>
         <button id="auth-back-login" class="auth-text-btn" type="button">返回登录</button>
+      </div>
+      <div id="auth-reset-view" hidden>
+        <h2 class="auth-title">找回密码</h2>
+        <p class="auth-hint">输入注册时使用的邮箱，我们会发送一封重置密码的邮件，链接 30 分钟内有效。</p>
+        <form id="auth-reset-form" class="auth-form" novalidate>
+          <label class="auth-field" for="auth-reset-email">邮箱
+            <input id="auth-reset-email" name="reset-email" type="email" autocomplete="email" maxlength="254" placeholder="name@example.com" required>
+          </label>
+          <p id="auth-reset-message" class="auth-hint auth-verify-message" role="status" hidden></p>
+          <p id="auth-reset-error" class="auth-error" role="alert" hidden></p>
+          <button id="auth-reset-submit" class="search-btn auth-submit" type="submit">发送重置邮件</button>
+          <button id="auth-reset-back" class="auth-text-btn" type="button">返回登录</button>
+        </form>
       </div>
     </div>
     <div id="auth-user-view" hidden>
@@ -267,6 +285,7 @@
 
   <script src="./js/config.js"></script>
   <script src="./js/api.js"></script>
+  <script src="./js/password-toggle.js"></script>
   <script src="./js/account.js"></script>
 </body>
 </html>

@@ -29,6 +29,7 @@ function createFakeApi() {
     calls: [],
     emails: [],
     verificationTokens: new Map(),
+    passwordResetTokens: new Map(),
     nextUserId: 1,
     nextToken: 1,
     failNext: null,
@@ -59,7 +60,14 @@ function createFakeApi() {
   function issueVerification(user) {
     const token = `mock-verify-${state.nextToken++}`;
     state.verificationTokens.set(token, { email: user.email, used: false });
-    state.emails.push({ to: user.email, token });
+    state.emails.push({ to: user.email, type: 'verify', token });
+    return token;
+  }
+
+  function issuePasswordReset(user) {
+    const token = `mock-reset-${state.nextToken++}`;
+    state.passwordResetTokens.set(token, { email: user.email, used: false });
+    state.emails.push({ to: user.email, type: 'reset', token });
     return token;
   }
 
@@ -186,6 +194,53 @@ function createFakeApi() {
           ok: true,
           message: '如果该邮箱尚未验证，我们已发送验证邮件，请查收',
         });
+      }
+
+      if (method === 'POST' && path === '/auth/forgot-password') {
+        const email = String(body && body.email ? body.email : '').trim().toLowerCase();
+        const found = state.users.get(email);
+        if (found) issuePasswordReset(found);
+        return respond(200, {
+          ok: true,
+          message: '如果该邮箱已注册，我们已发送重置密码邮件，请查收',
+        });
+      }
+
+      if (method === 'POST' && path === '/auth/reset-password') {
+        const resetToken = String(body && body.token ? body.token : '');
+        const newPassword = String(body && body.newPassword ? body.newPassword : '');
+        const entry = state.passwordResetTokens.get(resetToken);
+        const target = entry ? state.users.get(entry.email) : null;
+        if (!entry || !target || entry.used) {
+          return respond(400, {
+            error: { code: 'INVALID_RESET_TOKEN', message: '重置链接无效或已过期' },
+          });
+        }
+        if (
+          newPassword.length < 8 ||
+          newPassword.length > 128 ||
+          !/[A-Za-z]/.test(newPassword) ||
+          !/[0-9]/.test(newPassword)
+        ) {
+          return respond(400, {
+            error: {
+              code: 'INVALID_PASSWORD',
+              message: '密码需为 8–128 位，且至少包含一个字母和一个数字',
+            },
+          });
+        }
+        if (newPassword === target.password) {
+          return respond(400, {
+            error: { code: 'INVALID_PASSWORD', message: '新密码不能与当前密码相同' },
+          });
+        }
+        target.password = newPassword;
+        target.emailVerified = true;
+        entry.used = true;
+        for (const [sessionToken, userId] of [...state.sessions.entries()]) {
+          if (userId === target.id) state.sessions.delete(sessionToken);
+        }
+        return respond(200, { ok: true });
       }
 
       if (method === 'POST' && path === '/auth/password') {
@@ -324,10 +379,12 @@ function createFakeApi() {
     seedUser,
     seedFavorites,
     seedHistory,
-    latestEmail(email) {
+    latestEmail(email, type) {
       const target = String(email).trim().toLowerCase();
       for (let i = state.emails.length - 1; i >= 0; i -= 1) {
-        if (state.emails[i].to === target) return state.emails[i];
+        if (state.emails[i].to === target && (!type || state.emails[i].type === type)) {
+          return state.emails[i];
+        }
       }
       return null;
     },

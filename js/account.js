@@ -28,6 +28,9 @@
     authPasswordHint: $('#auth-password-hint'),
     authConfirmField: $('#auth-confirm-field'),
     authConfirm: $('#auth-confirm'),
+    authRememberField: $('#auth-remember-field'),
+    authRemember: $('#auth-remember'),
+    authForgot: $('#auth-forgot'),
     authError: $('#auth-error'),
     authSubmit: $('#auth-submit'),
     authVerifyView: $('#auth-verify-view'),
@@ -35,6 +38,13 @@
     authVerifyMessage: $('#auth-verify-message'),
     authResend: $('#auth-resend'),
     authBackLogin: $('#auth-back-login'),
+    authResetView: $('#auth-reset-view'),
+    authResetForm: $('#auth-reset-form'),
+    authResetEmail: $('#auth-reset-email'),
+    authResetMessage: $('#auth-reset-message'),
+    authResetError: $('#auth-reset-error'),
+    authResetSubmit: $('#auth-reset-submit'),
+    authResetBack: $('#auth-reset-back'),
     authUserEmail: $('#auth-user-email'),
     authLogout: $('#auth-logout'),
     authPasswordToggle: $('#auth-password-toggle'),
@@ -57,27 +67,50 @@
     authPending: false,
     pendingVerificationEmail: null,
     resendCooldownUntil: 0,
+    resetCooldownUntil: 0,
     passwordPending: false,
   };
 
   let toastTimer = null;
   let resendCooldownTimer = null;
   let resendPending = false;
+  let resetCooldownTimer = null;
+  let resetPending = false;
 
-  function loadStorage(key, fallback) {
+  function loadRawStorage(storage, key, fallback) {
     try {
-      const raw = localStorage.getItem(key);
+      const raw = storage.getItem(key);
       return raw == null ? fallback : JSON.parse(raw);
     } catch (error) {
       return fallback;
     }
   }
 
-  function saveStorage(key, value) {
+  function readStoredSession() {
+    const local = loadRawStorage(localStorage, STORAGE_KEYS.session, null);
+    if (local) return { session: local, remember: true };
+    const tab = loadRawStorage(sessionStorage, STORAGE_KEYS.session, null);
+    if (tab) return { session: tab, remember: false };
+    return { session: null, remember: true };
+  }
+
+  function writeStoredSession(value, remember) {
     try {
-      localStorage.setItem(key, JSON.stringify(value));
+      localStorage.removeItem(STORAGE_KEYS.session);
+      sessionStorage.removeItem(STORAGE_KEYS.session);
+      const storage = remember ? localStorage : sessionStorage;
+      storage.setItem(STORAGE_KEYS.session, JSON.stringify(value));
     } catch (error) {
-      // 隐私模式或存储空间不足时静默失败
+      // 隐私模式或存储空间不足时仍保留当前页面内存中的登录状态
+    }
+  }
+
+  function removeStoredSession() {
+    try {
+      localStorage.removeItem(STORAGE_KEYS.session);
+      sessionStorage.removeItem(STORAGE_KEYS.session);
+    } catch (error) {
+      // 忽略本地存储异常
     }
   }
 
@@ -159,6 +192,8 @@
     els.authConfirmField.hidden = !register;
     els.authConfirm.required = register;
     els.authPasswordHint.hidden = !register;
+    els.authRememberField.hidden = register;
+    els.authForgot.hidden = register;
     els.authPassword.placeholder = register ? '8–128 位，含字母和数字' : '输入密码';
     els.authPassword.autocomplete = register ? 'new-password' : 'current-password';
 
@@ -224,6 +259,7 @@
     hideAuthError();
     els.authFormView.hidden = true;
     els.authVerifyView.hidden = false;
+    els.authResetView.hidden = true;
     els.authVerifyEmail.textContent = email;
     showVerifyMessage(message);
     updateResendButton();
@@ -233,9 +269,83 @@
     state.pendingVerificationEmail = null;
     resetResendCooldown();
     els.authVerifyView.hidden = true;
+    els.authResetView.hidden = true;
     els.authFormView.hidden = false;
     showVerifyMessage('');
     updateResendButton();
+  }
+
+  function updateResetButton() {
+    const remaining = Math.max(0, Math.ceil((state.resetCooldownUntil - Date.now()) / 1000));
+    if (resetPending) {
+      els.authResetSubmit.disabled = true;
+      els.authResetSubmit.textContent = '发送中…';
+      return;
+    }
+    if (remaining > 0) {
+      els.authResetSubmit.disabled = true;
+      els.authResetSubmit.textContent = `已发送，${remaining} 秒后可重发`;
+      return;
+    }
+    els.authResetSubmit.disabled = false;
+    els.authResetSubmit.textContent = '发送重置邮件';
+  }
+
+  function stopResetCooldownTimer() {
+    if (resetCooldownTimer) {
+      clearInterval(resetCooldownTimer);
+      resetCooldownTimer = null;
+    }
+  }
+
+  function resetResetCooldown() {
+    stopResetCooldownTimer();
+    state.resetCooldownUntil = 0;
+  }
+
+  function startResetCooldown() {
+    state.resetCooldownUntil = Date.now() + 60 * 1000;
+    stopResetCooldownTimer();
+    updateResetButton();
+    resetCooldownTimer = setInterval(() => {
+      updateResetButton();
+      if (Date.now() >= state.resetCooldownUntil) {
+        stopResetCooldownTimer();
+        updateResetButton();
+      }
+    }, 1000);
+  }
+
+  function showResetMessage(message) {
+    els.authResetMessage.textContent = message || '';
+    els.authResetMessage.hidden = !message;
+  }
+
+  function showResetError(message) {
+    els.authResetError.textContent = message;
+    els.authResetError.hidden = false;
+  }
+
+  function hideResetError() {
+    els.authResetError.hidden = true;
+    els.authResetError.textContent = '';
+  }
+
+  function showResetRequestView() {
+    hideAuthError();
+    els.authFormView.hidden = true;
+    els.authVerifyView.hidden = true;
+    els.authResetView.hidden = false;
+    updateResetButton();
+    els.authResetEmail.focus();
+  }
+
+  function resetResetState() {
+    els.authResetForm.reset();
+    showResetMessage('');
+    hideResetError();
+    resetResetCooldown();
+    updateResetButton();
   }
 
   function showPasswordError(message) {
@@ -268,6 +378,7 @@
 
   function resetAuthForm() {
     els.authForm.reset();
+    resetResetState();
     showAuthFormView();
     hidePasswordForm();
     setAuthMode('login');
@@ -300,10 +411,10 @@
     }
   }
 
-  function applySession(result) {
+  function applySession(result, remember = true) {
     state.token = result.token;
     state.user = result.user;
-    saveStorage(STORAGE_KEYS.session, { token: result.token, user: result.user });
+    writeStoredSession({ token: result.token, user: result.user }, remember);
   }
 
   function clearSessionState() {
@@ -311,8 +422,8 @@
     state.user = null;
     state.token = null;
 
+    removeStoredSession();
     try {
-      localStorage.removeItem(STORAGE_KEYS.session);
       if (userId) {
         // 与旧的天气页退出逻辑保持一致：清掉该账号的天气用户缓存，保留游客收藏/历史
         localStorage.removeItem(`weather-app:user:${userId}:favorites`);
@@ -333,8 +444,8 @@
     }
   }
 
-  function handleAuthSuccess(result) {
-    applySession(result);
+  function handleAuthSuccess(result, remember = true) {
+    applySession(result, remember);
     updateAuthUi();
     resetAuthForm();
     closeAuthDialog();
@@ -349,6 +460,7 @@
     const email = els.authEmail.value.trim();
     const password = els.authPassword.value;
     const register = state.authMode === 'register';
+    const remember = els.authRemember.checked;
 
     if (!isValidEmailClient(email)) {
       showAuthError('请输入有效的邮箱地址');
@@ -389,7 +501,7 @@
       if (!result || !result.token || !result.user) {
         throw new Error('服务器返回的登录信息不完整，请刷新页面后重试');
       }
-      handleAuthSuccess(result);
+      handleAuthSuccess(result, remember);
     } catch (error) {
       if (error && error.code === 'EMAIL_NOT_VERIFIED') {
         showVerifyView(email, '这个邮箱还没有完成验证，请查收验证邮件，或点击下方重新发送。');
@@ -440,6 +552,65 @@
     setAuthMode('login');
     hideAuthError();
     els.authEmail.focus();
+  }
+
+  function handleForgotPasswordClick() {
+    if (state.authPending) return;
+    hideResetError();
+    showResetMessage('');
+    const loginEmail = els.authEmail.value.trim();
+    if (isValidEmailClient(loginEmail)) {
+      els.authResetEmail.value = loginEmail;
+    }
+    showResetRequestView();
+  }
+
+  function handleResetRequestBack() {
+    if (resetPending) return;
+    const resetEmail = els.authResetEmail.value.trim();
+    if (isValidEmailClient(resetEmail)) {
+      els.authEmail.value = resetEmail;
+    }
+    hideResetError();
+    showResetMessage('');
+    showAuthFormView();
+    setAuthMode('login');
+    els.authEmail.focus();
+  }
+
+  async function handleResetRequestSubmit(event) {
+    event.preventDefault();
+    if (resetPending) return;
+    hideResetError();
+
+    const email = els.authResetEmail.value.trim();
+    if (!isValidEmailClient(email)) {
+      showResetError('请输入有效的邮箱地址');
+      els.authResetEmail.focus();
+      return;
+    }
+    if (state.resetCooldownUntil > Date.now()) return;
+    if (!WeatherApi || !WeatherApi.isConfigured) {
+      showResetError('云端服务尚未配置，请稍后再试');
+      return;
+    }
+
+    resetPending = true;
+    updateResetButton();
+    try {
+      const result = await WeatherApi.requestPasswordReset(email);
+      showResetMessage(
+        result && result.message
+          ? result.message
+          : '如果该邮箱已注册，我们已发送重置密码邮件，请查收'
+      );
+      startResetCooldown();
+    } catch (error) {
+      showResetError(error && error.message ? error.message : '发送失败，请稍后重试');
+    } finally {
+      resetPending = false;
+      updateResetButton();
+    }
   }
 
   function handleTogglePasswordForm() {
@@ -536,7 +707,7 @@
       return;
     }
 
-    const session = loadStorage(STORAGE_KEYS.session, null);
+    const { session, remember } = readStoredSession();
     if (
       !session ||
       typeof session !== 'object' ||
@@ -559,7 +730,7 @@
       // 请求期间用户可能已退出或切换账号，旧请求不能把登录状态又写回来
       if (state.token !== restoredToken) return;
       state.user = meResult.user;
-      saveStorage(STORAGE_KEYS.session, { token: restoredToken, user: state.user });
+      writeStoredSession({ token: restoredToken, user: state.user }, remember);
       updateAuthUi();
     } catch (error) {
       if (state.token !== restoredToken) return;
@@ -586,6 +757,9 @@
     els.authLogout.addEventListener('click', handleLogout);
     els.authResend.addEventListener('click', handleResendVerification);
     els.authBackLogin.addEventListener('click', handleBackToLogin);
+    els.authForgot.addEventListener('click', handleForgotPasswordClick);
+    els.authResetForm.addEventListener('submit', handleResetRequestSubmit);
+    els.authResetBack.addEventListener('click', handleResetRequestBack);
     els.authPasswordToggle.addEventListener('click', handleTogglePasswordForm);
     els.authPasswordForm.addEventListener('submit', handlePasswordSubmit);
     els.authPasswordCancel.addEventListener('click', () => {
@@ -597,6 +771,9 @@
   }
 
   function init() {
+    if (typeof window.enhancePasswordFields === 'function') {
+      window.enhancePasswordFields(document);
+    }
     updateAuthUi();
     bindEvents();
     void restoreSession();
