@@ -1,7 +1,7 @@
 # 我的小项目基地
 
 这是一个以纯静态页面为主的个人小站，现在的主页是一个**前端小游戏合集**：首页预留了 9 个游戏位，已经上线五子棋和鸡你太美；天气查询作为独立功能放在首页右上角的“天气预报”按钮里。
-站点账号与知天气的收藏同步由独立的 Netlify Functions + TiDB Cloud（MySQL 兼容）提供，页面由 GitHub Pages 托管。
+五子棋联机、站点账号与知天气的收藏同步由独立的 Netlify Functions + TiDB Cloud（MySQL 兼容）提供，页面由 GitHub Pages 托管。
 托管平台是 **GitHub Pages**，不需要买服务器，也不需要手动申请证书。
 部署后的网址是：`https://jmh66-NB.github.io`
 
@@ -9,7 +9,7 @@
 
 - **游戏主站**（首页 `index.html`）：9 个游戏位（五子棋、鸡你太美 + 7 个空位）；右上角有“天气预报”按钮和账号登录入口。登录、注册、邮箱验证、找回密码与修改密码都在首页完成。
 - **知天气**（`weather/`）：天气查询应用，带 24 小时趋势图、PWA 离线、本地收藏；页面不再显示登录入口，但会自动读取首页的登录状态并同步收藏/历史。访问地址 `https://jmh66-NB.github.io/weather/`。页面源文件就在本机的 `site/weather/` 文件夹（旧的 `weather-app/` 仅作历史备份）。
-- **与鱼对弈**（`gomoku/`）：纯前端五子棋小游戏，你执黑先手，和 AI「大肥鱼」对弈；访问地址 `https://jmh66-NB.github.io/gomoku/`。
+- **与鱼对弈**（`gomoku/`）：五子棋支持与 AI「大肥鱼」对弈，也可以邀请好友双人联机；访问地址 `https://jmh66-NB.github.io/gomoku/`。
 - **鸡你太美**（`eatkun/`）：EatKun 反应点击挑战小游戏，20 秒内点击出现的「鸡你太美」；访问地址 `https://jmh66-NB.github.io/eatkun/`。玩法和素材来自开源项目，来源与授权说明见 `eatkun/README.md`。
 
 ## 本地开发与测试
@@ -34,6 +34,22 @@ npm run test:api  # API 集成测试（需要 MySQL，见下方“站点账号�
 ```
 
 首次运行测试前如果提示缺少浏览器，执行 `npx playwright install chromium`。推送到 GitHub 后，GitHub Actions 会自动执行同一套检查。PWA 的 Service Worker 只在 HTTPS（线上）或 localhost 下生效；直接双击 `index.html` 仍能查看页面，但不能离线安装。
+
+### 五子棋双人联机
+
+在项目根目录运行 `npm ci` 和 `npm run demo:gomoku`，用普通窗口和隐私窗口分别打开 [本机试玩页](http://127.0.0.1:8140/gomoku/)。选择「双人联机」，一方建房，另一方打开邀请链接后点「加入房间」，也可以输入六位房间号。试玩服务仅监听回环地址，共用正式版规则。房间保存在内存，停止进程后清空。
+
+- 默认人机对战，保留难度、悔棋和重开。进入联机时暂停人机局，切回可继续。刷新后只恢复联机局。
+- 无需站点账号。第一个加入的好友获得空位，请私下分享房号。席位凭据保存在当前标签页的 sessionStorage，邀请链接只含房号。关闭标签、清除存储或更换浏览器后可能无法恢复席位。
+- 房主先执黑。联机无悔棋，双方同意再战后换色。对局中确认离开视为认输。断网自动重试，关闭窗口不会立刻判负。连续两小时没有改变房间状态则过期，后续建房时批量清理。
+- 页面通过 `POST /api/gomoku` 提交操作，服务端校验玩家、回合、落点与胜负，按版本号更新。等待好友或对方落子时约每 1.2 秒查询一次，己方回合和结算时约每 4 秒查询一次，页面隐藏时暂停。大规模使用前需评估云函数和数据库用量。
+
+#### 部署联机功能
+
+1. 在目标测试库执行 `db/schema.sql` 末尾的 `CREATE TABLE IF NOT EXISTS gomoku_rooms`。新建数据库可用 `npm run db:init` 初始化全部表。给应用账号授予该表的 SELECT、INSERT、UPDATE、DELETE 权限。
+2. 部署包含 `netlify/functions/api.mjs`、`netlify/lib/gomoku*.mjs` 与 `gomoku/js/ai.js` 的同一版后端。确认 `ALLOWED_ORIGINS` 包含所用的前端来源，添加预览域名时保留原有来源。
+3. 确认前端 `js/config.js` 的 `apiBase` 指向该后端的 `/api`，再发布静态站。上线前请用两台设备验证入房、落子、刷新及再战。
+4. 浏览器回归测试使用 `npm test`，请留出本机 8139 和 8140 端口。数据库集成测试 `npm run test:api` 会清空业务表，只能对独立测试库运行。
 
 ### 站点账号与知天气云端登录
 

@@ -163,6 +163,7 @@ before(async () => {
 beforeEach(async () => {
   await admin.query('SET FOREIGN_KEY_CHECKS = 0');
   for (const table of [
+    'gomoku_rooms',
     'password_reset_tokens',
     'email_verifications',
     'sessions',
@@ -998,4 +999,59 @@ test('重置令牌过期/伪造/重发失效，未验证账号重置后可直接
     ['unverified-reset@example.com']
   );
   assert.ok(userRows[0].email_verified_at);
+});
+
+test('gomoku: seats, competing joins and moves, win, rematch, resignation and expiry', async () => {
+  const a = 'a'.repeat(64);
+  const b = 'b'.repeat(64);
+  const c = 'c'.repeat(64);
+  let code;
+  function act(token, action, version, data = {}) {
+    return call('/gomoku', { method: 'POST', token, body: { action, version, code, ...data } });
+  }
+
+  assert.equal((await act(null, 'create')).status, 401);
+  const created = await act(a, 'create');
+  assert.equal(created.status, 201);
+  code = created.json.code;
+  assert.match(code, /^[1-9]\d{5}$/);
+  assert.equal(created.json.color, 1);
+  assert.equal(created.json.waiting, true);
+  assert.ok(!created.text.includes(hashToken('gomoku:' + a)));
+  assert.equal((await act(a, 'move', 1, { row: 0, col: 0 })).status, 409);
+  const joined = await Promise.all([act(b, 'join'), act(c, 'join')]);
+  assert.deepEqual(joined.map(x => x.status).sort(), [200, 409]);
+  const [white, outsider] = joined[0].status === 200 ? [b, c] : [c, b];
+  assert.equal((await act(white, 'join')).json.color, 2);
+  assert.equal((await act(outsider, 'state')).status, 403);
+  assert.equal((await act(outsider, 'move', 2, { row: 0, col: 0 })).status, 403);
+  assert.equal((await act(a, 'close', 2)).status, 409);
+  assert.equal((await act(white, 'move', 2, { row: 0, col: 0 })).status, 409);
+  assert.equal((await act(a, 'move', 2, { row: 15, col: 1 })).status, 400);
+  const move = () => act(a, 'move', 2, { row: 0, col: 0, player: 2 });
+  const duplicate = await Promise.all([move(), move()]);
+  assert.deepEqual(duplicate.map(x => x.status).sort(), [200, 409]);
+  assert.equal((await act(white, 'move', 3, { row: 0, col: 0 })).status, 409);
+  for (let i = 1; i < 9; i++) {
+    const response = await act(i % 2 ? white : a, 'move', 2 + i,
+      { row: i % 2, col: Math.floor(i / 2) });
+    assert.equal(response.status, 200);
+  }
+  const end = (await act(white, 'state')).json;
+  assert.equal(end.winner, 1);
+  assert.equal(end.moves.length, 9);
+  assert.equal(end.reason, 'five');
+  assert.equal((await act(white, 'move', 11, { row: 1, col: 4 })).status, 409);
+  assert.equal((await act(a, 'again', 11)).json.again, 1);
+  const next = (await act(white, 'again', 12)).json;
+  assert.equal(next.color, 1);
+  assert.equal(next.round, 2);
+  assert.equal(next.moves.length, 0);
+  assert.equal((await act(white, 'resign', 13)).json.winner, 2);
+  assert.equal((await act(a, 'close', 14)).status, 200);
+  assert.equal((await act(white, 'state')).status, 404);
+  code = (await act(a, 'create')).json.code;
+  await admin.execute('UPDATE gomoku_rooms SET expires_ms = 0 WHERE code = ?', [code]);
+  assert.equal((await act(a, 'state')).status, 404);
+  assert.equal((await act(b, 'join')).status, 404);
 });

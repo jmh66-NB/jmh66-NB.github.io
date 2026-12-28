@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>与鱼对弈 · 跟大肥鱼下五子棋</title>
-  <meta name="description" content="一个纯前端的五子棋小游戏：你执黑先手，和 AI「大肥鱼」对弈。">
+  <title>与鱼对弈 · 人机与双人五子棋</title>
+  <meta name="description" content="和 AI「大肥鱼」下五子棋，或邀请好友联机对弈。">
   <meta name="theme-color" content="#0a2422">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%90%B3%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/style.css">
@@ -19,12 +19,32 @@
           <h1>与鱼对弈</h1>
           <p class="subtitle">跟「大肥鱼」下五子棋，你执黑先手。</p>
         </div>
+        <div class="mode-switch" role="group" aria-label="对战模式">
+          <button type="button" id="local-mode" aria-pressed="true">人机对战</button>
+          <button type="button" id="online-mode" aria-pressed="false">双人联机</button>
+        </div>
       </div>
     </header>
 
+    <section id="lobby" class="board-card" aria-label="双人联机" hidden>
+      <h2>邀请好友对弈</h2>
+      <p>无需登录。房主执黑先手，好友执白。</p>
+      <button type="button" class="btn primary" id="create-room">创建房间</button>
+      <form id="join-form">
+        <input id="code" aria-label="六位房间号" placeholder="六位房间号" type="text" maxlength="6" inputmode="numeric" pattern="[1-9][0-9]{5}" autocomplete="off" required>
+        <button class="btn" id="join-room" type="submit">加入房间</button>
+      </form>
+      <p role="status" id="lobby-note"></p>
+    </section>
+
     <main class="game-layout">
       <section class="board-card" aria-label="五子棋对局">
+        <div id="room-bar" hidden>
+          <strong id="room-code"></strong>
+          <button type="button" class="btn" id="invite">复制邀请链接</button>
+        </div>
         <div class="hud">
+          <span id="my-color" class="turn-pill" hidden></span>
           <label class="mode-field">
             <span class="sr-only">难度</span>
             <select id="mode-select" class="mode-select" aria-label="难度">
@@ -42,7 +62,11 @@
 
         <p class="tips" id="tips">你执黑先手，点击棋盘交叉点落子，先连成五子获胜。</p>
 
-        <div class="controls">
+        <div id="online-controls" class="controls" hidden>
+          <button type="button" class="btn" id="leave-room">退出房间</button>
+          <button type="button" class="btn primary" id="room-action">认输</button>
+        </div>
+        <div class="controls" id="ai-controls">
           <div class="control-buttons">
             <button id="undo-btn" class="btn" type="button" disabled>悔棋</button>
             <button id="restart-btn" class="btn" type="button">重开</button>
@@ -52,6 +76,15 @@
       </section>
 
       <aside class="sidebar">
+        <section id="room-help" class="howto-card" hidden>
+          <h2>好友对局</h2>
+          <ul>
+            <li>将房间号或链接私发给好友，先加入的人执白。</li>
+            <li>横、竖、斜任一方向连成五子即胜。联机不支持悔棋。</li>
+            <li>网络中断后会自动重试，也可刷新本页继续。请保留此标签页。</li>
+            <li>双方同意再来一局后交换黑白。房间连续两小时无操作会过期。</li>
+          </ul>
+        </section>
         <section class="fish-card" id="fish-card" aria-label="对手大肥鱼">
           <div class="fish-stage" aria-hidden="true">
             <img class="fish-svg" src="assets/whale-girl.svg" alt="" width="200" height="200" draggable="false">
@@ -81,10 +114,12 @@
       </aside>
     </main>
 
-    <footer class="page-foot">项目二 · 与鱼对弈 · 纯前端小游戏 · GitHub Pages 托管</footer>
+    <footer class="page-foot">项目二 · 与鱼对弈 · 人机对战 · 好友联机</footer>
   </div>
 
   <script src="js/ai.js"></script>
+  <script src="../js/config.js"></script>
+  <script src="js/online.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>
