@@ -114,7 +114,7 @@ npm run serve
 npx netlify-cli deploy --prod --site jmh66-weather --no-build
 ```
 
-Netlify 站点环境变量中已配置 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER`（只有业务表读写权限的专用账号）、`MYSQL_PASSWORD`、`MYSQL_DATABASE`、`MYSQL_SSL`，以及发信用的 `SMTP_HOST`、`SMTP_PORT`、`SMTP_SECURE`、`SMTP_USER`、`SMTP_PASS`（QQ 邮箱授权码）、`MAIL_FROM`、`PUBLIC_APP_URL`（站点根地址 `https://jmh66-nb.github.io`，验证页为 `/verify-email.html`）。
+Netlify 站点环境变量中已配置 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER`（只有业务表读写权限的专用账号）、`MYSQL_PASSWORD`、`MYSQL_DATABASE`、`MYSQL_SSL`，以及发信用的 `SMTP_HOST`、`SMTP_PORT`、`SMTP_SECURE`、`SMTP_USER`、`SMTP_PASS`（QQ 邮箱授权码）、`PUBLIC_APP_URL`（站点根地址 `https://jmh66-nb.github.io`，验证页为 `/verify-email.html`）。`MAIL_FROM` 可选，不配置时默认使用 `小项目基地 <SMTP_USER>` 作为发件人显示名。
 
 本地 `.env` 用于初始化数据库、迁移和测试，除了应用账号外还保存仅本机使用的 `MYSQL_ADMIN_USER`、`MYSQL_ADMIN_PASSWORD`（迁移、测试清表需要 DDL；**不要配置到 Netlify**）和 `MAIL_TRANSPORT=capture` 等测试变量。**不要提交 `.env`**。
 
