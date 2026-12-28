@@ -5,17 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>我的小项目基地 · 小游戏合集</title>
   <meta name="description" content="我的前端小游戏合集：五子棋、鸡你太美以及更多陆续加入的小游戏。">
-  <meta name="theme-color" content="#0f766e">
+  <meta name="theme-color" content="#4f46e5">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A0%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./css/site.css">
-  <link rel="stylesheet" href="./css/account.css">
+  <link rel="stylesheet" href="./css/site.css?v=2">
+  <link rel="stylesheet" href="./css/account.css?v=2">
 </head>
 <body>
   <div class="wrap">
     <header class="site-header">
       <a class="site-brand" href="./" aria-label="我的小项目基地首页">
         <span class="site-brand-mark" aria-hidden="true">🎮</span>
-        <span>我的小项目基地</span>
+        <span class="site-brand-text">
+          <span>我的小项目基地</span>
+          <small>PLAYGROUND</small>
+        </span>
       </a>
       <div class="header-actions">
         <button id="account-btn" class="account-btn" type="button" title="登录" aria-label="登录或注册" hidden>
@@ -34,79 +37,161 @@
 
     <main>
       <section class="hero">
-        <p class="badge">前端小游戏 · 持续更新中</p>
-        <h1>我的小项目基地</h1>
-        <p class="lead">这里是我的前端小游戏合集：已经上线五子棋和鸡你太美，其他位置会陆续填满。右上角的“天气预报”可以随时直达知天气。</p>
-        <p class="status"><span class="dot" aria-hidden="true"></span>站点已上线，HTTPS 已开启</p>
+        <div class="hero-copy">
+          <p class="badge"><span class="badge-star" aria-hidden="true">✦</span> 前端小游戏 · 持续更新中</p>
+          <h1>我的小项目基地</h1>
+          <p class="lead">这里是我的前端小游戏合集：已经上线五子棋和鸡你太美，其他位置会陆续填满。右上角的“天气预报”可以随时直达知天气。</p>
+          <p class="status"><span class="dot" aria-hidden="true"></span>站点已上线，HTTPS 已开启</p>
+        </div>
+        <aside class="hero-panel" aria-label="游戏大厅状态">
+          <div class="hero-panel-head">
+            <span class="hero-panel-kicker">GAME HUB</span>
+            <span class="hero-panel-live"><span class="live-dot" aria-hidden="true"></span>ONLINE</span>
+          </div>
+          <div class="hero-stats">
+            <div class="hero-stat"><strong>2</strong><span>已上线</span></div>
+            <div class="hero-stat"><strong>9</strong><span>游戏位</span></div>
+            <div class="hero-stat"><strong>7</strong><span>待解锁</span></div>
+          </div>
+          <p class="hero-panel-note">新游戏会陆续填进空位，敬请期待。</p>
+        </aside>
       </section>
 
-      <section class="panel" id="games" aria-labelledby="games-title">
+      <section class="panel games-panel" id="games" aria-labelledby="games-title">
         <div class="panel-head">
-          <h2 id="games-title">小游戏</h2>
-          <span class="hint">九个位置，持续填坑中</span>
+          <div>
+            <span class="section-kicker">GAME LIBRARY</span>
+            <h2 id="games-title">小游戏</h2>
+          </div>
+          <span class="hint-pill">九个位置 · 持续填坑中</span>
         </div>
         <div class="game-grid" id="game-grid">
-          <article class="card game-slot">
-            <div><span class="tag">五子棋 · 小游戏</span></div>
-            <h3>与鱼对弈</h3>
-            <p>和 AI「大肥鱼」下五子棋，你执黑先手，先连成五子获胜。</p>
-            <a class="card-link" href="./gomoku/">进入游戏 →</a>
+          <article class="card game-slot game-card game-card-teal">
+            <div class="game-cover" aria-hidden="true">
+              <span class="game-emoji">🐟</span>
+            </div>
+            <div class="game-body">
+              <div class="game-meta">
+                <span class="tag">五子棋</span>
+                <span class="game-type">策略对弈</span>
+              </div>
+              <h3>与鱼对弈</h3>
+              <p>和 AI「大肥鱼」下五子棋，你执黑先手，先连成五子获胜。</p>
+              <a class="card-link" href="./gomoku/">进入游戏 <span class="card-arrow" aria-hidden="true">→</span></a>
+            </div>
           </article>
-          <article class="card game-slot">
-            <div><span class="tag">反应 · 小游戏</span></div>
-            <h3>鸡你太美</h3>
-            <p>20 秒点击挑战：从最底下的「鸡你太美」开始，看看你能拿多少分。</p>
-            <a class="card-link" href="./eatkun/">进入游戏 →</a>
+
+          <article class="card game-slot game-card game-card-warm">
+            <div class="game-cover" aria-hidden="true">
+              <span class="game-emoji">🐔</span>
+            </div>
+            <div class="game-body">
+              <div class="game-meta">
+                <span class="tag">反应挑战</span>
+                <span class="game-type">眼疾手快</span>
+              </div>
+              <h3>鸡你太美</h3>
+              <p>20 秒点击挑战：从最底下的「鸡你太美」开始，看看你能拿多少分。</p>
+              <a class="card-link" href="./eatkun/">进入游戏 <span class="card-arrow" aria-hidden="true">→</span></a>
+            </div>
           </article>
+
           <article class="card game-slot game-placeholder" aria-disabled="true">
-            <div><span class="tag">虚位以待</span></div>
-            <h3>游戏位 03</h3>
-            <p>这里还空着，等一个新游戏来填坑。</p>
+            <div class="placeholder-head">
+              <span class="placeholder-number" aria-hidden="true">03</span>
+              <span class="tag">虚位以待</span>
+            </div>
+            <div class="placeholder-body">
+              <h3>待解锁的游戏位</h3>
+              <p>这里还空着，等一个新游戏来填坑。</p>
+            </div>
             <span class="card-link disabled">敬请期待</span>
           </article>
+
           <article class="card game-slot game-placeholder" aria-disabled="true">
-            <div><span class="tag">虚位以待</span></div>
-            <h3>游戏位 04</h3>
-            <p>这里还空着，等一个新游戏来填坑。</p>
+            <div class="placeholder-head">
+              <span class="placeholder-number" aria-hidden="true">04</span>
+              <span class="tag">虚位以待</span>
+            </div>
+            <div class="placeholder-body">
+              <h3>待解锁的游戏位</h3>
+              <p>这里还空着，等一个新游戏来填坑。</p>
+            </div>
             <span class="card-link disabled">敬请期待</span>
           </article>
+
           <article class="card game-slot game-placeholder" aria-disabled="true">
-            <div><span class="tag">虚位以待</span></div>
-            <h3>游戏位 05</h3>
-            <p>这里还空着，等一个新游戏来填坑。</p>
+            <div class="placeholder-head">
+              <span class="placeholder-number" aria-hidden="true">05</span>
+              <span class="tag">虚位以待</span>
+            </div>
+            <div class="placeholder-body">
+              <h3>待解锁的游戏位</h3>
+              <p>这里还空着，等一个新游戏来填坑。</p>
+            </div>
             <span class="card-link disabled">敬请期待</span>
           </article>
+
           <article class="card game-slot game-placeholder" aria-disabled="true">
-            <div><span class="tag">虚位以待</span></div>
-            <h3>游戏位 06</h3>
-            <p>这里还空着，等一个新游戏来填坑。</p>
+            <div class="placeholder-head">
+              <span class="placeholder-number" aria-hidden="true">06</span>
+              <span class="tag">虚位以待</span>
+            </div>
+            <div class="placeholder-body">
+              <h3>待解锁的游戏位</h3>
+              <p>这里还空着，等一个新游戏来填坑。</p>
+            </div>
             <span class="card-link disabled">敬请期待</span>
           </article>
+
           <article class="card game-slot game-placeholder" aria-disabled="true">
-            <div><span class="tag">虚位以待</span></div>
-            <h3>游戏位 07</h3>
-            <p>这里还空着，等一个新游戏来填坑。</p>
+            <div class="placeholder-head">
+              <span class="placeholder-number" aria-hidden="true">07</span>
+              <span class="tag">虚位以待</span>
+            </div>
+            <div class="placeholder-body">
+              <h3>待解锁的游戏位</h3>
+              <p>这里还空着，等一个新游戏来填坑。</p>
+            </div>
             <span class="card-link disabled">敬请期待</span>
           </article>
+
           <article class="card game-slot game-placeholder" aria-disabled="true">
-            <div><span class="tag">虚位以待</span></div>
-            <h3>游戏位 08</h3>
-            <p>这里还空着，等一个新游戏来填坑。</p>
+            <div class="placeholder-head">
+              <span class="placeholder-number" aria-hidden="true">08</span>
+              <span class="tag">虚位以待</span>
+            </div>
+            <div class="placeholder-body">
+              <h3>待解锁的游戏位</h3>
+              <p>这里还空着，等一个新游戏来填坑。</p>
+            </div>
             <span class="card-link disabled">敬请期待</span>
           </article>
+
           <article class="card game-slot game-placeholder" aria-disabled="true">
-            <div><span class="tag">虚位以待</span></div>
-            <h3>游戏位 09</h3>
-            <p>这里还空着，等一个新游戏来填坑。</p>
+            <div class="placeholder-head">
+              <span class="placeholder-number" aria-hidden="true">09</span>
+              <span class="tag">虚位以待</span>
+            </div>
+            <div class="placeholder-body">
+              <h3>待解锁的游戏位</h3>
+              <p>这里还空着，等一个新游戏来填坑。</p>
+            </div>
             <span class="card-link disabled">敬请期待</span>
           </article>
         </div>
       </section>
 
-      <section class="panel" aria-labelledby="about-title">
-        <h2 id="about-title">关于这个站点</h2>
+      <section class="panel about-panel" aria-labelledby="about-title">
+        <div class="panel-head">
+          <div>
+            <span class="section-kicker">ABOUT</span>
+            <h2 id="about-title">关于这个站点</h2>
+          </div>
+          <span class="hint-pill">纯前端 · 免费托管</span>
+        </div>
         <p>这个站点完全免费托管在 GitHub Pages 上，所有小游戏都是纯前端页面，打开就能玩。</p>
-        <ul>
+        <ul class="about-list">
           <li>免费托管：GitHub Pages，不花服务器钱</li>
           <li>自动 HTTPS：证书由平台自动签发和续期，不需要手动申请</li>
           <li>长期地址：<code>https://jmh66-NB.github.io</code></li>

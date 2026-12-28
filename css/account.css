@@ -7,9 +7,9 @@
   padding: 10px 20px;
   font-size: 15px;
   font-weight: 650;
-  color: var(--accent-contrast);
+  color: #ffffff;
   text-decoration: none;
-  background: var(--accent);
+  background: var(--brand-gradient);
   border: none;
   border-radius: 999px;
   transition: transform 0.15s, filter 0.15s, box-shadow 0.15s;
@@ -17,7 +17,7 @@
 
 .search-btn:hover {
   filter: brightness(1.04);
-  box-shadow: 0 8px 18px rgba(15, 118, 110, 0.2);
+  box-shadow: 0 10px 24px rgba(79, 70, 229, 0.26);
   transform: translateY(-1px);
 }
 
@@ -35,10 +35,12 @@
   padding: 28px 26px 24px;
   overflow-y: auto;
   color: var(--text);
-  background: var(--panel);
+  background: var(--panel-solid);
   border: 1px solid var(--line);
   border-radius: 24px;
   box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
 }
 
 .auth-dialog::backdrop {
@@ -103,7 +105,7 @@
 .auth-tab.is-active {
   color: var(--accent);
   font-weight: 650;
-  background: var(--panel);
+  background: var(--panel-solid);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
 }
 
@@ -139,7 +141,7 @@
 }
 
 .auth-field input:focus {
-  background: var(--panel);
+  background: var(--panel-solid);
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
@@ -237,7 +239,7 @@
   padding: 34px 28px 30px;
   color: var(--text);
   text-align: center;
-  background: var(--panel);
+  background: var(--panel-solid);
   border: 1px solid var(--line);
   border-radius: 1.1rem;
   box-shadow: var(--shadow);
