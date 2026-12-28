@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <title>验证邮箱 · 知天气</title>
+  <meta name="description" content="验证知天气账号的邮箱地址。">
+  <meta name="theme-color" content="#1565c0">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9B%85%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-theme="clear-day">
+  <main class="verify-page">
+    <section class="verify-card">
+      <a class="verify-brand" href="./" aria-label="返回知天气">⛅ 知天气</a>
+
+      <div id="verify-loading" class="verify-state">
+        <span class="spinner" aria-hidden="true"></span>
+        <h1>正在验证邮箱…</h1>
+        <p>请稍候。</p>
+      </div>
+
+      <div id="verify-success" class="verify-state" hidden>
+        <div class="verify-icon verify-icon-success" aria-hidden="true">✓</div>
+        <h1>邮箱验证成功</h1>
+        <p id="verify-success-text">现在可以返回知天气登录了。</p>
+        <a class="search-btn verify-action" href="./">返回知天气登录</a>
+      </div>
+
+      <div id="verify-error" class="verify-state" hidden>
+        <div class="verify-icon verify-icon-error" aria-hidden="true">!</div>
+        <h1>验证失败</h1>
+        <p id="verify-error-text" role="alert">验证链接无效或已过期。</p>
+        <p class="verify-tip">请返回知天气的登录窗口，输入邮箱后重新发送验证邮件。</p>
+        <a class="search-btn verify-action" href="./">返回知天气</a>
+      </div>
+    </section>
+  </main>
+
+  <script src="./js/config.js"></script>
+  <script src="./js/api.js"></script>
+  <script src="./js/verify-email.js"></script>
+</body>
+</html>

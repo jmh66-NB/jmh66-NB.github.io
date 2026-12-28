@@ -27,6 +27,8 @@ function createFakeApi() {
     favorites: new Map(),
     history: new Map(),
     calls: [],
+    emails: [],
+    verificationTokens: new Map(),
     nextUserId: 1,
     nextToken: 1,
     failNext: null,
@@ -54,12 +56,20 @@ function createFakeApi() {
     return map.get(userId);
   }
 
-  function seedUser(email, password = 'password123') {
+  function issueVerification(user) {
+    const token = `mock-verify-${state.nextToken++}`;
+    state.verificationTokens.set(token, { email: user.email, used: false });
+    state.emails.push({ to: user.email, token });
+    return token;
+  }
+
+  function seedUser(email, password = 'password123', { verified = true } = {}) {
     const user = {
       id: state.nextUserId++,
       email: email.trim().toLowerCase(),
       displayName: email.split('@')[0],
       password,
+      emailVerified: verified,
     };
     state.users.set(user.email, user);
     ensureList(state.favorites, user.id);
@@ -123,8 +133,9 @@ function createFakeApi() {
         if (state.users.has(email)) {
           return respond(409, { error: { code: 'EMAIL_TAKEN', message: '这个邮箱已经注册过了' } });
         }
-        const newUser = seedUser(email, password);
-        return respond(201, { token: issueToken(newUser), user: publicUser(newUser) });
+        const newUser = seedUser(email, password, { verified: false });
+        issueVerification(newUser);
+        return respond(201, { verificationRequired: true, email });
       }
 
       if (method === 'POST' && path === '/auth/login') {
@@ -134,7 +145,87 @@ function createFakeApi() {
         if (!found || found.password !== password) {
           return respond(401, { error: { code: 'INVALID_CREDENTIALS', message: '邮箱或密码错误' } });
         }
+        if (!found.emailVerified) {
+          return respond(403, {
+            error: {
+              code: 'EMAIL_NOT_VERIFIED',
+              message: '邮箱尚未验证，请先查收验证邮件，或重新发送验证邮件',
+            },
+          });
+        }
         return respond(200, { token: issueToken(found), user: publicUser(found) });
+      }
+
+      if (method === 'POST' && path === '/auth/verify-email') {
+        const verifyToken = String(body && body.token ? body.token : '');
+        const entry = state.verificationTokens.get(verifyToken);
+        const target = entry ? state.users.get(entry.email) : null;
+        if (!entry || !target) {
+          return respond(400, {
+            error: { code: 'INVALID_VERIFICATION_TOKEN', message: '验证链接无效或已过期' },
+          });
+        }
+        if (entry.used) {
+          if (target.emailVerified) {
+            return respond(200, { ok: true, verified: true, alreadyVerified: true });
+          }
+          return respond(400, {
+            error: { code: 'INVALID_VERIFICATION_TOKEN', message: '验证链接无效或已过期' },
+          });
+        }
+        entry.used = true;
+        target.emailVerified = true;
+        return respond(200, { ok: true, verified: true, alreadyVerified: false });
+      }
+
+      if (method === 'POST' && path === '/auth/resend-verification') {
+        const email = String(body && body.email ? body.email : '').trim().toLowerCase();
+        const found = state.users.get(email);
+        if (found && !found.emailVerified) issueVerification(found);
+        return respond(200, {
+          ok: true,
+          message: '如果该邮箱尚未验证，我们已发送验证邮件，请查收',
+        });
+      }
+
+      if (method === 'POST' && path === '/auth/password') {
+        if (!user) {
+          return respond(401, { error: { code: 'UNAUTHORIZED', message: '登录已过期，请重新登录' } });
+        }
+        const currentPassword = String(body && body.currentPassword ? body.currentPassword : '');
+        const newPassword = String(body && body.newPassword ? body.newPassword : '');
+        if (user.password !== currentPassword) {
+          return respond(400, {
+            error: { code: 'INVALID_CURRENT_PASSWORD', message: '当前密码不正确' },
+          });
+        }
+        if (
+          newPassword.length < 8 ||
+          newPassword.length > 128 ||
+          !/[A-Za-z]/.test(newPassword) ||
+          !/[0-9]/.test(newPassword)
+        ) {
+          return respond(400, {
+            error: {
+              code: 'INVALID_PASSWORD',
+              message: '密码需为 8–128 位，且至少包含一个字母和一个数字',
+            },
+          });
+        }
+        if (newPassword === currentPassword) {
+          return respond(400, {
+            error: { code: 'INVALID_PASSWORD', message: '新密码不能与当前密码相同' },
+          });
+        }
+        user.password = newPassword;
+        let revokedSessions = 0;
+        for (const [sessionToken, userId] of [...state.sessions.entries()]) {
+          if (userId === user.id && sessionToken !== token) {
+            state.sessions.delete(sessionToken);
+            revokedSessions += 1;
+          }
+        }
+        return respond(200, { ok: true, revokedSessions });
       }
 
       if (method === 'POST' && path === '/auth/logout') {
@@ -233,6 +324,13 @@ function createFakeApi() {
     seedUser,
     seedFavorites,
     seedHistory,
+    latestEmail(email) {
+      const target = String(email).trim().toLowerCase();
+      for (let i = state.emails.length - 1; i >= 0; i -= 1) {
+        if (state.emails[i].to === target) return state.emails[i];
+      }
+      return null;
+    },
   };
 }
 

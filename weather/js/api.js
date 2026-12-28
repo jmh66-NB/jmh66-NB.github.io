@@ -72,6 +72,19 @@
     logout(token) {
       return request('/auth/logout', { method: 'POST', token });
     },
+    changePassword(token, currentPassword, newPassword) {
+      return request('/auth/password', {
+        method: 'POST',
+        token,
+        body: { currentPassword, newPassword },
+      });
+    },
+    verifyEmail(token) {
+      return request('/auth/verify-email', { method: 'POST', body: { token } });
+    },
+    resendVerification(email) {
+      return request('/auth/resend-verification', { method: 'POST', body: { email } });
+    },
     me(token) {
       return request('/auth/me', { token });
     },

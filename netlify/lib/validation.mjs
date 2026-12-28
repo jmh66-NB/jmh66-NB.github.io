@@ -16,9 +16,15 @@ export function normalizeEmail(value) {
   return email;
 }
 
-export function validatePasswordForRegister(value) {
-  if (typeof value !== 'string' || value.length < 8 || value.length > 128) {
-    throw new ApiError(400, 'INVALID_PASSWORD', '密码长度需为 8–128 位');
+export function validateNewPassword(value) {
+  if (
+    typeof value !== 'string' ||
+    value.length < 8 ||
+    value.length > 128 ||
+    !/[A-Za-z]/.test(value) ||
+    !/[0-9]/.test(value)
+  ) {
+    throw new ApiError(400, 'INVALID_PASSWORD', '密码需为 8–128 位，且至少包含一个字母和一个数字');
   }
   return value;
 }

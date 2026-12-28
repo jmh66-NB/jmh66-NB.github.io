@@ -29,7 +29,7 @@ test('未配置 API 时隐藏登录，游客收藏保存在本地', async ({ pag
   await expect(page.locator('#favorites-bar')).toBeHidden();
 });
 
-test('游客收藏与历史在注册后合并，刷新保持登录并可退出', async ({ page }) => {
+test('游客收藏与历史在注册并验证邮箱后合并，刷新保持登录并可退出', async ({ page }) => {
   const fakeApi = createFakeApi();
   await mockConfig(page, '/__test_api');
   await mockWeatherApis(page);
@@ -46,9 +46,37 @@ test('游客收藏与历史在注册后合并，刷新保持登录并可退出',
   await expect(page.locator('#auth-dialog')).toBeVisible();
   await page.click('#auth-tab-register');
   await expect(page.locator('#auth-confirm-field')).toBeVisible();
+  await expect(page.locator('#auth-password-hint')).toBeVisible();
   await page.fill('#auth-email', 'newuser@example.com');
   await page.fill('#auth-password', 'password123');
   await page.fill('#auth-confirm', 'password123');
+  await page.click('#auth-submit');
+
+  await expect(page.locator('#auth-verify-view')).toBeVisible();
+  await expect(page.locator('#auth-verify-email')).toHaveText('newuser@example.com');
+  await expect(page.locator('#auth-verify-message')).toContainText('验证邮件已发送');
+  await expect(page.locator('#auth-dialog')).toBeVisible();
+  await expect(page.locator('#account-label')).toHaveText('登录');
+
+  const email = fakeApi.latestEmail('newuser@example.com');
+  expect(email).toBeTruthy();
+  const sessionBeforeVerify = await page.evaluate(() => localStorage.getItem('weather-app:session'));
+  expect(sessionBeforeVerify).toBeNull();
+  expect(
+    fakeApi.state.calls.find((call) => call.method === 'POST' && call.path === '/sync')
+  ).toBeUndefined();
+
+  await page.goto(`/weather/verify-email.html?token=${encodeURIComponent(email.token)}`);
+  await expect(page.locator('#verify-success')).toBeVisible();
+  await expect(page.locator('#verify-success-text')).toContainText('返回知天气登录');
+  expect(new URL(page.url()).search).toBe('');
+
+  await page.goto('/weather/');
+  await expect(page.locator('.hero-name')).toHaveText('北京');
+  await page.click('#account-btn');
+  await expect(page.locator('#auth-dialog')).toBeVisible();
+  await page.fill('#auth-email', 'newuser@example.com');
+  await page.fill('#auth-password', 'password123');
   await page.click('#auth-submit');
 
   await expect(page.locator('#auth-dialog')).toBeHidden();
@@ -83,6 +111,123 @@ test('游客收藏与历史在注册后合并，刷新保持登录并可退出',
   await expect(page.locator('#favorites-bar')).toBeHidden();
   const sessionAfterLogout = await page.evaluate(() => localStorage.getItem('weather-app:session'));
   expect(sessionAfterLogout).toBeNull();
+});
+
+test('注册前端校验新密码规则，弱密码不会发送注册请求', async ({ page }) => {
+  const fakeApi = createFakeApi();
+  await mockConfig(page, '/__test_api');
+  await mockWeatherApis(page);
+  await fakeApi.install(page);
+
+  await page.goto('/weather/');
+  await page.click('#account-btn');
+  await page.click('#auth-tab-register');
+
+  await page.fill('#auth-email', 'weak@example.com');
+  await page.fill('#auth-password', 'abcdefgh');
+  await page.fill('#auth-confirm', 'abcdefgh');
+  await page.click('#auth-submit');
+  await expect(page.locator('#auth-error')).toContainText('至少包含一个字母和一个数字');
+  await expect(page.locator('#auth-verify-view')).toBeHidden();
+  expect(fakeApi.state.calls.some((call) => call.path === '/auth/register')).toBe(false);
+
+  await page.fill('#auth-password', '12345678');
+  await page.fill('#auth-confirm', '12345678');
+  await page.click('#auth-submit');
+  await expect(page.locator('#auth-error')).toContainText('至少包含一个字母和一个数字');
+  expect(fakeApi.state.calls.some((call) => call.path === '/auth/register')).toBe(false);
+});
+
+test('未验证账号登录后提示验证并可重发，无效验证链接有明确提示', async ({ page }) => {
+  const fakeApi = createFakeApi();
+  fakeApi.seedUser('pending@example.com', 'password123', { verified: false });
+  await mockConfig(page, '/__test_api');
+  await mockWeatherApis(page);
+  await fakeApi.install(page);
+
+  await page.goto('/weather/');
+  await page.click('#account-btn');
+  await page.fill('#auth-email', 'pending@example.com');
+  await page.fill('#auth-password', 'password123');
+  await page.click('#auth-submit');
+
+  await expect(page.locator('#auth-verify-view')).toBeVisible();
+  await expect(page.locator('#auth-verify-email')).toHaveText('pending@example.com');
+  await expect(page.locator('#auth-verify-message')).toContainText('还没有完成验证');
+  await expect(page.locator('#account-label')).toHaveText('登录');
+  expect(fakeApi.latestEmail('pending@example.com')).toBeNull();
+
+  await page.click('#auth-resend');
+  await expect(page.locator('#auth-verify-message')).toContainText('如果该邮箱尚未验证');
+  expect(fakeApi.latestEmail('pending@example.com')).toBeTruthy();
+  await expect(page.locator('#auth-resend')).toBeDisabled();
+  await expect(page.locator('#auth-resend')).toContainText('秒后可重发');
+
+  await page.click('#auth-back-login');
+  await expect(page.locator('#auth-form-view')).toBeVisible();
+  await expect(page.locator('#auth-verify-view')).toBeHidden();
+  await expect(page.locator('#auth-email')).toHaveValue('pending@example.com');
+
+  await page.goto('/weather/verify-email.html?token=not-a-real-token');
+  await expect(page.locator('#verify-error')).toBeVisible();
+  await expect(page.locator('#verify-error-text')).toContainText('验证链接无效或已过期');
+
+  await page.goto('/weather/verify-email.html');
+  await expect(page.locator('#verify-error')).toBeVisible();
+  await expect(page.locator('#verify-error-text')).toContainText('缺少必要参数');
+});
+
+test('账户内修改密码：错误提示在表单内显示，成功后旧密码无法登录', async ({ page }) => {
+  const fakeApi = createFakeApi();
+  const user = fakeApi.seedUser('changepw@example.com', 'password123');
+  fakeApi.state.sessions.set('other-device-token', user.id);
+  await mockConfig(page, '/__test_api');
+  await mockWeatherApis(page);
+  await fakeApi.install(page);
+
+  await page.goto('/weather/');
+  await page.click('#account-btn');
+  await page.fill('#auth-email', user.email);
+  await page.fill('#auth-password', 'password123');
+  await page.click('#auth-submit');
+  await expect(page.locator('#auth-dialog')).toBeHidden();
+
+  await page.click('#account-btn');
+  await expect(page.locator('#auth-user-view')).toBeVisible();
+  await page.click('#auth-password-toggle');
+  await expect(page.locator('#auth-password-form')).toBeVisible();
+
+  await page.fill('#auth-current-password', 'wrong-password');
+  await page.fill('#auth-new-password', 'Weather2026!');
+  await page.fill('#auth-new-password-confirm', 'Weather2026!');
+  await page.click('#auth-password-submit');
+  await expect(page.locator('#auth-password-error')).toHaveText('当前密码不正确');
+  await expect(page.locator('#auth-password-form')).toBeVisible();
+
+  await page.fill('#auth-current-password', 'password123');
+  await page.fill('#auth-new-password', 'Weather2026!');
+  await page.fill('#auth-new-password-confirm', 'Weather2026!');
+  await page.click('#auth-password-submit');
+  await expect(page.locator('#toast')).toContainText('密码已修改，其他设备已退出登录');
+  await expect(page.locator('#auth-password-form')).toBeHidden();
+  expect(fakeApi.state.users.get('changepw@example.com').password).toBe('Weather2026!');
+  expect(fakeApi.state.sessions.has('other-device-token')).toBe(false);
+  const session = await page.evaluate(() => JSON.parse(localStorage.getItem('weather-app:session') || 'null'));
+  expect(session).toBeTruthy();
+  expect(fakeApi.state.sessions.has(session.token)).toBe(true);
+
+  await page.click('#auth-logout');
+  await expect(page.locator('#account-label')).toHaveText('登录');
+  await page.click('#account-btn');
+  await page.fill('#auth-email', user.email);
+  await page.fill('#auth-password', 'password123');
+  await page.click('#auth-submit');
+  await expect(page.locator('#auth-error')).toContainText('邮箱或密码错误');
+
+  await page.fill('#auth-password', 'Weather2026!');
+  await page.click('#auth-submit');
+  await expect(page.locator('#auth-dialog')).toBeHidden();
+  await expect(page.locator('#account-label')).toHaveText('账户');
 });
 
 test('登录已有账号读取云端数据，收藏和清空历史同步到后端', async ({ page }) => {

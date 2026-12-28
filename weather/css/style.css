@@ -1313,6 +1313,148 @@ body[data-theme="fog"] {
   overflow-wrap: anywhere;
 }
 
+.auth-text-btn {
+  width: 100%;
+  padding: 8px 12px;
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--text-dim);
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  transition: background 0.15s, color 0.15s;
+}
+
+.auth-text-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.auth-text-btn:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.auth-password-form {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.auth-subtitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.auth-field-hint {
+  margin: -4px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-faint);
+}
+
+.auth-verify-email {
+  color: #ffffff;
+  overflow-wrap: anywhere;
+}
+
+.auth-verify-message {
+  padding: 9px 12px;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+}
+
+/* ---------- 邮箱验证页 ---------- */
+
+.verify-page {
+  display: grid;
+  min-height: 100vh;
+  padding: 24px 18px;
+  place-items: center;
+}
+
+.verify-card {
+  width: min(460px, 100%);
+  padding: 34px 28px 30px;
+  color: var(--text);
+  text-align: center;
+  background: rgba(15, 25, 48, 0.74);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+
+.verify-brand {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 22px;
+  font-weight: 700;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.verify-state {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+}
+
+.verify-state .spinner {
+  width: 28px;
+  height: 28px;
+  border-width: 3px;
+}
+
+.verify-state h1 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.verify-state p {
+  margin: 0;
+  line-height: 1.7;
+  color: var(--text-dim);
+}
+
+.verify-icon {
+  display: grid;
+  width: 58px;
+  height: 58px;
+  font-size: 28px;
+  font-weight: 700;
+  border-radius: 50%;
+  place-items: center;
+}
+
+.verify-icon-success {
+  color: #0b3d2e;
+  background: #a7f3d0;
+}
+
+.verify-icon-error {
+  color: #7a1c1c;
+  background: #fecaca;
+}
+
+.verify-action {
+  display: inline-block;
+  min-width: 180px;
+  margin-top: 8px;
+  text-align: center;
+  text-decoration: none;
+}
+
+.verify-tip {
+  font-size: 13px;
+  color: var(--text-faint) !important;
+}
+
 /* ---------- 响应式 ---------- */
 
 @media (max-width: 780px) {

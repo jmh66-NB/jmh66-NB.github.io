@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import mysql from 'mysql2/promise';
-import { getConnectionOptions } from '../netlify/lib/db.mjs';
+import { getAdminConnectionOptions } from '../netlify/lib/db.mjs';
 
 function loadDotEnvFile() {
   if (!existsSync('.env')) return;
@@ -31,7 +31,7 @@ async function main() {
   const schema = readFileSync(schemaPath, 'utf8');
 
   const connection = await mysql.createConnection({
-    ...getConnectionOptions(),
+    ...getAdminConnectionOptions(),
     multipleStatements: true,
   });
 

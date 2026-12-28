@@ -7,7 +7,7 @@
 
 目前包含的项目：
 
-- **知天气**（`weather/`）：天气查询应用，带 24 小时趋势图、PWA 离线、本地收藏，以及邮箱登录与云端收藏/历史同步；访问地址 `https://jmh66-NB.github.io/weather/`。页面源文件就在本机的 `site/weather/` 文件夹（旧的 `weather-app/` 仅作历史备份）。
+- **知天气**（`weather/`）：天气查询应用，带 24 小时趋势图、PWA 离线、本地收藏，以及邮箱验证登录、修改密码与云端收藏/历史同步；访问地址 `https://jmh66-NB.github.io/weather/`。页面源文件就在本机的 `site/weather/` 文件夹（旧的 `weather-app/` 仅作历史备份）。
 - **与鱼对弈**（`gomoku/`）：纯前端五子棋小游戏，你执黑先手，和 AI「大肥鱼」对弈；访问地址 `https://jmh66-NB.github.io/gomoku/`。
 - **鸡你太美**（`eatkun/`）：EatKun 反应点击挑战小游戏，20 秒内点击出现的「鸡你太美」；访问地址 `https://jmh66-NB.github.io/eatkun/`。玩法和素材来自开源项目，来源与授权说明见 `eatkun/README.md`。
 
@@ -45,7 +45,9 @@ npm run test:api  # API 集成测试（需要 MySQL，见下方“知天气云�
   ```bash
   npx netlify-cli deploy --prod --site jmh66-weather --no-build
   ```
-- Netlify 环境变量中存有同一组 `MYSQL_*` 参数；本地 `.env` 仅用于 `npm run db:init` 和测试
+- 注册采用 **邮箱验证**：通过 QQ 邮箱 SMTP 发送验证链接，验证后才能登录；登录后可在“我的账户”修改密码，其他设备会被退出
+- 生产数据库使用只有读写权限的专用账号 `weather_app`；Netlify 只配置应用账号和 `SMTP_*` 等发信变量。管理员数据库凭据只保存在本机 `.env` 的 `MYSQL_ADMIN_*` 中，用于 `npm run db:init`、`npm run db:migrate` 和测试清理
+- 邮箱验证结构上线时执行 `npm run db:migrate`（已执行过则不会重复修改既有账号）
 - 仓库同时保留 Vercel 入口（`api/index.mjs` + `vercel.json`）；但 `vercel.app` 默认域名在当前网络不可访问，所以当前实际部署在 Netlify
 
 完整说明、接口列表、环境变量与安全注意事项见 [weather/README.md](weather/README.md)。**不要提交 `.env`，也不要把数据库密码写进前端文件。**

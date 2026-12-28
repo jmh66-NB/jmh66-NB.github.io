@@ -173,14 +173,29 @@
     authTabLogin: $('#auth-tab-login'),
     authTabRegister: $('#auth-tab-register'),
     authForm: $('#auth-form'),
+    authFormView: $('#auth-form-view'),
     authEmail: $('#auth-email'),
     authPassword: $('#auth-password'),
+    authPasswordHint: $('#auth-password-hint'),
     authConfirmField: $('#auth-confirm-field'),
     authConfirm: $('#auth-confirm'),
     authError: $('#auth-error'),
     authSubmit: $('#auth-submit'),
+    authVerifyView: $('#auth-verify-view'),
+    authVerifyEmail: $('#auth-verify-email'),
+    authVerifyMessage: $('#auth-verify-message'),
+    authResend: $('#auth-resend'),
+    authBackLogin: $('#auth-back-login'),
     authUserEmail: $('#auth-user-email'),
     authLogout: $('#auth-logout'),
+    authPasswordToggle: $('#auth-password-toggle'),
+    authPasswordForm: $('#auth-password-form'),
+    authCurrentPassword: $('#auth-current-password'),
+    authNewPassword: $('#auth-new-password'),
+    authNewPasswordConfirm: $('#auth-new-password-confirm'),
+    authPasswordError: $('#auth-password-error'),
+    authPasswordSubmit: $('#auth-password-submit'),
+    authPasswordCancel: $('#auth-password-cancel'),
     toast: $('#toast'),
   };
 
@@ -203,10 +218,15 @@
     token: null,               // 会话令牌
     authMode: 'login',         // 'login' 或 'register'
     authPending: false,        // 登录/注册请求进行中
+    pendingVerificationEmail: null, // 等待验证邮箱的地址
+    resendCooldownUntil: 0,    // 重发验证邮件的前端冷却截止时间
+    passwordPending: false,    // 修改密码请求进行中
     favoritePending: false,    // 收藏同步请求进行中
   };
 
   let toastTimer = null;
+  let resendCooldownTimer = null;
+  let resendPending = false;
   let chartResizeObserver = null;
   let chartResizeTimer = null;
   let lastChartWidth = 0;
@@ -1312,6 +1332,16 @@
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
   }
 
+  function isStrongPasswordClient(value) {
+    return (
+      typeof value === 'string' &&
+      value.length >= 8 &&
+      value.length <= 128 &&
+      /[A-Za-z]/.test(value) &&
+      /[0-9]/.test(value)
+    );
+  }
+
   function updateAuthUi() {
     const configured = Boolean(WeatherApi && WeatherApi.isConfigured);
     els.accountBtn.hidden = !configured;
@@ -1352,7 +1382,7 @@
     els.authLogout.disabled = busy;
     els.authSubmit.textContent = busy
       ? '请稍候…'
-      : (state.authMode === 'register' ? '注册并登录' : '登录');
+      : (state.authMode === 'register' ? '注册' : '登录');
   }
 
   function setAuthMode(mode) {
@@ -1366,16 +1396,118 @@
     els.authTabRegister.setAttribute('aria-selected', String(register));
     els.authConfirmField.hidden = !register;
     els.authConfirm.required = register;
+    els.authPasswordHint.hidden = !register;
+    els.authPassword.placeholder = register ? '8–128 位，含字母和数字' : '输入密码';
     els.authPassword.autocomplete = register ? 'new-password' : 'current-password';
 
     if (!state.authPending) {
-      els.authSubmit.textContent = register ? '注册并登录' : '登录';
+      els.authSubmit.textContent = register ? '注册' : '登录';
     }
     hideAuthError();
   }
 
+  function updateResendButton() {
+    const remaining = Math.max(0, Math.ceil((state.resendCooldownUntil - Date.now()) / 1000));
+    if (resendPending) {
+      els.authResend.disabled = true;
+      els.authResend.textContent = '发送中…';
+      return;
+    }
+    if (remaining > 0) {
+      els.authResend.disabled = true;
+      els.authResend.textContent = `已发送，${remaining} 秒后可重发`;
+      return;
+    }
+    els.authResend.disabled = !state.pendingVerificationEmail;
+    els.authResend.textContent = '重新发送验证邮件';
+  }
+
+  function stopResendCooldownTimer() {
+    if (resendCooldownTimer) {
+      clearInterval(resendCooldownTimer);
+      resendCooldownTimer = null;
+    }
+  }
+
+  function resetResendCooldown() {
+    stopResendCooldownTimer();
+    state.resendCooldownUntil = 0;
+  }
+
+  function startResendCooldown() {
+    state.resendCooldownUntil = Date.now() + 60 * 1000;
+    stopResendCooldownTimer();
+    updateResendButton();
+    resendCooldownTimer = setInterval(() => {
+      updateResendButton();
+      if (Date.now() >= state.resendCooldownUntil) {
+        stopResendCooldownTimer();
+        updateResendButton();
+      }
+    }, 1000);
+  }
+
+  function showVerifyMessage(message) {
+    els.authVerifyMessage.textContent = message || '';
+    els.authVerifyMessage.hidden = !message;
+  }
+
+  function showVerifyView(email, message) {
+    if (state.pendingVerificationEmail !== email) {
+      resetResendCooldown();
+    }
+    state.pendingVerificationEmail = email;
+    els.authPassword.value = '';
+    els.authConfirm.value = '';
+    hideAuthError();
+    els.authFormView.hidden = true;
+    els.authVerifyView.hidden = false;
+    els.authVerifyEmail.textContent = email;
+    showVerifyMessage(message);
+    updateResendButton();
+  }
+
+  function showAuthFormView() {
+    state.pendingVerificationEmail = null;
+    resetResendCooldown();
+    els.authVerifyView.hidden = true;
+    els.authFormView.hidden = false;
+    showVerifyMessage('');
+    updateResendButton();
+  }
+
+  function showPasswordError(message) {
+    els.authPasswordError.textContent = message;
+    els.authPasswordError.hidden = false;
+  }
+
+  function hidePasswordError() {
+    els.authPasswordError.hidden = true;
+    els.authPasswordError.textContent = '';
+  }
+
+  function setPasswordBusy(busy) {
+    state.passwordPending = busy;
+    els.authPasswordSubmit.disabled = busy;
+    els.authPasswordToggle.disabled = busy;
+    els.authCurrentPassword.disabled = busy;
+    els.authNewPassword.disabled = busy;
+    els.authNewPasswordConfirm.disabled = busy;
+    els.authPasswordSubmit.textContent = busy ? '保存中…' : '保存新密码';
+  }
+
+  function hidePasswordForm() {
+    els.authPasswordForm.reset();
+    els.authPasswordForm.hidden = true;
+    els.authPasswordToggle.setAttribute('aria-expanded', 'false');
+    els.authPasswordToggle.textContent = '修改密码';
+    hidePasswordError();
+  }
+
   function resetAuthForm() {
     els.authForm.reset();
+    showAuthFormView();
+    hidePasswordForm();
     setAuthMode('login');
   }
 
@@ -1384,6 +1516,7 @@
 
     updateAuthUi();
     if (!state.user) resetAuthForm();
+    else hidePasswordForm();
 
     if (typeof els.authDialog.showModal === 'function') {
       els.authDialog.showModal();
@@ -1399,6 +1532,7 @@
   }
 
   function closeAuthDialog() {
+    hidePasswordForm();
     if (els.authDialog.open) {
       els.authDialog.close();
     }
@@ -1536,18 +1670,24 @@
 
     const email = els.authEmail.value.trim();
     const password = els.authPassword.value;
+    const register = state.authMode === 'register';
 
     if (!isValidEmailClient(email)) {
       showAuthError('请输入有效的邮箱地址');
       els.authEmail.focus();
       return;
     }
-    if (password.length < 8 || password.length > 128) {
-      showAuthError('密码长度需为 8–128 位');
+    if (register && !isStrongPasswordClient(password)) {
+      showAuthError('密码需为 8–128 位，且至少包含一个字母和一个数字');
       els.authPassword.focus();
       return;
     }
-    if (state.authMode === 'register' && els.authConfirm.value !== password) {
+    if (!register && password.length === 0) {
+      showAuthError('请输入密码');
+      els.authPassword.focus();
+      return;
+    }
+    if (register && els.authConfirm.value !== password) {
       showAuthError('两次输入的密码不一致');
       els.authConfirm.focus();
       return;
@@ -1561,15 +1701,130 @@
     setAuthBusy(true);
 
     try {
-      const result = state.authMode === 'register'
+      const result = register
         ? await WeatherApi.register(email, password)
         : await WeatherApi.login(email, password);
+      if (result && result.verificationRequired) {
+        showVerifyView(email, '验证邮件已发送，请查收（也请看看垃圾邮件箱）。');
+        return;
+      }
+      if (!result || !result.token || !result.user) {
+        throw new Error('服务器返回的登录信息不完整，请刷新页面后重试');
+      }
       await handleAuthSuccess(result);
     } catch (error) {
+      if (error && error.code === 'EMAIL_NOT_VERIFIED') {
+        showVerifyView(email, '这个邮箱还没有完成验证，请查收验证邮件，或点击下方重新发送。');
+        return;
+      }
+      if (register && error && error.code === 'EMAIL_SEND_FAILED') {
+        showVerifyView(email, error.message || '账号已创建，但验证邮件发送失败，请点击重新发送。');
+        return;
+      }
       showAuthError(error && error.message ? error.message : '操作失败，请稍后重试');
     } finally {
       state.authPending = false;
       setAuthBusy(false);
+    }
+  }
+
+  async function handleResendVerification() {
+    if (resendPending || state.authPending) return;
+    if (!state.pendingVerificationEmail) return;
+    if (state.resendCooldownUntil > Date.now()) return;
+    if (!WeatherApi || !WeatherApi.isConfigured) {
+      showVerifyMessage('云端服务尚未配置，请稍后再试');
+      return;
+    }
+
+    const email = state.pendingVerificationEmail;
+    resendPending = true;
+    updateResendButton();
+    showVerifyMessage('');
+    try {
+      const result = await WeatherApi.resendVerification(email);
+      showVerifyMessage(
+        result && result.message
+          ? result.message
+          : '如果该邮箱尚未验证，我们已发送验证邮件，请查收'
+      );
+      startResendCooldown();
+    } catch (error) {
+      showVerifyMessage(error && error.message ? error.message : '发送失败，请稍后重试');
+    } finally {
+      resendPending = false;
+      updateResendButton();
+    }
+  }
+
+  function handleBackToLogin() {
+    showAuthFormView();
+    setAuthMode('login');
+    hideAuthError();
+    els.authEmail.focus();
+  }
+
+  function handleTogglePasswordForm() {
+    if (state.passwordPending) return;
+    if (els.authPasswordForm.hidden) {
+      hidePasswordError();
+      els.authPasswordForm.hidden = false;
+      els.authPasswordToggle.setAttribute('aria-expanded', 'true');
+      els.authPasswordToggle.textContent = '收起修改密码';
+      els.authCurrentPassword.focus();
+    } else {
+      hidePasswordForm();
+      els.authPasswordToggle.focus();
+    }
+  }
+
+  async function handlePasswordSubmit(event) {
+    event.preventDefault();
+    if (state.passwordPending) return;
+    hidePasswordError();
+
+    const currentPassword = els.authCurrentPassword.value;
+    const newPassword = els.authNewPassword.value;
+    const confirmPassword = els.authNewPasswordConfirm.value;
+
+    if (!currentPassword) {
+      showPasswordError('请输入当前密码');
+      els.authCurrentPassword.focus();
+      return;
+    }
+    if (!isStrongPasswordClient(newPassword)) {
+      showPasswordError('新密码需为 8–128 位，且至少包含一个字母和一个数字');
+      els.authNewPassword.focus();
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      showPasswordError('两次输入的新密码不一致');
+      els.authNewPasswordConfirm.focus();
+      return;
+    }
+    if (newPassword === currentPassword) {
+      showPasswordError('新密码不能与当前密码相同');
+      els.authNewPassword.focus();
+      return;
+    }
+    if (!WeatherApi || !WeatherApi.isConfigured || !state.token) {
+      handleAuthExpired();
+      return;
+    }
+
+    setPasswordBusy(true);
+    try {
+      await WeatherApi.changePassword(state.token, currentPassword, newPassword);
+      hidePasswordForm();
+      showToast('密码已修改，其他设备已退出登录');
+    } catch (error) {
+      if (error && error.status === 401) {
+        handleAuthExpired();
+        return;
+      }
+      showPasswordError(error && error.message ? error.message : '修改密码失败，请稍后重试');
+    } finally {
+      setPasswordBusy(false);
     }
   }
 
@@ -1816,6 +2071,16 @@
     });
     els.authForm.addEventListener('submit', handleAuthSubmit);
     els.authLogout.addEventListener('click', handleLogout);
+    els.authResend.addEventListener('click', handleResendVerification);
+    els.authBackLogin.addEventListener('click', handleBackToLogin);
+    els.authPasswordToggle.addEventListener('click', handleTogglePasswordForm);
+    els.authPasswordForm.addEventListener('submit', handlePasswordSubmit);
+    els.authPasswordCancel.addEventListener('click', () => {
+      if (state.passwordPending) return;
+      hidePasswordForm();
+      els.authPasswordToggle.focus();
+    });
+    els.authDialog.addEventListener('close', hidePasswordForm);
 
     els.hero.addEventListener('click', (event) => {
       if (event.target.closest('#favorite-btn')) handleFavoriteClick();

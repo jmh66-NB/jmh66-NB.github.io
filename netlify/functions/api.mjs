@@ -15,9 +15,12 @@ import {
   cleanupExpiredSessions,
   createSession,
   formatUtcDateTime,
+  generateEmailVerificationToken,
+  hashToken,
   hashPassword,
   verifyPassword,
 } from '../lib/auth.mjs';
+import { sendVerificationEmail } from '../lib/mail.mjs';
 import {
   cityKey,
   MAX_FAVORITES,
@@ -26,10 +29,15 @@ import {
   normalizePlace,
   rowToPlace,
   validatePasswordForLogin,
-  validatePasswordForRegister,
+  validateNewPassword,
 } from '../lib/validation.mjs';
 
 const PLACE_COLUMNS = 'city_key, city_name, admin1, admin2, country, latitude, longitude, timezone';
+const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
+const EMAIL_SEND_COOLDOWN_MS = 60 * 1000;
+const EMAIL_SENDS_PER_HOUR = 5;
+const IP_SENDS_PER_HOUR = 20;
+const DEFAULT_PUBLIC_APP_URL = 'https://jmh66-nb.github.io/weather';
 
 function toPublicUser(row) {
   return {
@@ -157,14 +165,51 @@ async function health(request) {
   return jsonResponse({ ok: true, db: true }, 200, request);
 }
 
+function getRequestIp(request) {
+  const direct = (request.headers.get('x-nf-client-connection-ip') || '').trim();
+  if (direct) return direct.slice(0, 64);
+  const forwarded = (request.headers.get('x-forwarded-for') || '').split(',')[0].trim();
+  return (forwarded || 'unknown').slice(0, 64);
+}
+
+function getVerificationUrl(token) {
+  const base = String(process.env.PUBLIC_APP_URL || DEFAULT_PUBLIC_APP_URL).trim().replace(/\/+$/, '');
+  return `${base}/verify-email.html?token=${encodeURIComponent(token)}`;
+}
+
+async function countVerificationEmails(executor, column, value, windowMs) {
+  if (column !== 'email' && column !== 'request_ip') {
+    throw new Error('invalid verification rate-limit column');
+  }
+  const cutoff = formatUtcDateTime(new Date(Date.now() - windowMs));
+  const [rows] = await executor.execute(
+    `SELECT COUNT(*) AS n FROM email_verifications WHERE ${column} = ? AND created_at > ?`,
+    [value, cutoff]
+  );
+  return Number(rows[0].n);
+}
+
 async function register(request) {
   const body = await readJson(request);
   const email = normalizeEmail(body.email);
-  const password = validatePasswordForRegister(body.password);
+  const password = validateNewPassword(body.password);
   const passwordHash = await hashPassword(password);
+  const requestIp = getRequestIp(request);
+  const { token, tokenHash } = generateEmailVerificationToken();
+  const expiresAt = formatUtcDateTime(new Date(Date.now() + EMAIL_VERIFICATION_TTL_MS));
 
   try {
-    const result = await withTransaction(async (connection) => {
+    await withTransaction(async (connection) => {
+      const recentFromIp = await countVerificationEmails(
+        connection,
+        'request_ip',
+        requestIp,
+        60 * 60 * 1000
+      );
+      if (recentFromIp >= IP_SENDS_PER_HOUR) {
+        throw new ApiError(429, 'RATE_LIMITED', '请求过于频繁，请稍后再试');
+      }
+
       const [existing] = await connection.execute(
         'SELECT id FROM users WHERE email = ? LIMIT 1',
         [email]
@@ -183,21 +228,36 @@ async function register(request) {
         'INSERT INTO local_credentials (user_id, password_hash) VALUES (?, ?)',
         [userId, passwordHash]
       );
-      const token = await createSession(connection, userId);
-      return {
-        token,
-        user: { id: Number(userId), email, displayName, avatarUrl: null },
-      };
+      await connection.execute(
+        `INSERT INTO email_verifications (user_id, email, token_hash, expires_at, request_ip)
+         VALUES (?, ?, ?, ?, ?)`,
+        [userId, email, tokenHash, expiresAt, requestIp]
+      );
+      return userId;
     });
-
-    void cleanupExpiredSessions();
-    return jsonResponse(result, 201, request);
   } catch (error) {
     if (error && error.code === 'ER_DUP_ENTRY') {
       throw new ApiError(409, 'EMAIL_TAKEN', '这个邮箱已经注册过了');
     }
     throw error;
   }
+
+  try {
+    await sendVerificationEmail({ to: email, verifyUrl: getVerificationUrl(token) });
+  } catch (error) {
+    // 没发出邮件时删掉刚创建的令牌，避免 60 秒冷却阻止用户立即重发
+    await getPool()
+      .execute('DELETE FROM email_verifications WHERE token_hash = ?', [tokenHash])
+      .catch(() => {});
+    console.error(
+      '[weather-api] verification email send failed:',
+      error && error.code ? error.code : '',
+      error && error.message ? String(error.message).slice(0, 200) : ''
+    );
+    throw new ApiError(503, 'EMAIL_SEND_FAILED', '验证邮件发送失败，请稍后重试，可在登录窗口重新发送');
+  }
+
+  return jsonResponse({ verificationRequired: true, email }, 201, request);
 }
 
 async function login(request) {
@@ -211,7 +271,7 @@ async function login(request) {
   const password = validatePasswordForLogin(body.password);
 
   const [rows] = await getPool().execute(
-    `SELECT u.id, u.email, u.display_name, u.avatar_url, c.password_hash
+    `SELECT u.id, u.email, u.display_name, u.avatar_url, u.email_verified_at, c.password_hash
      FROM users u
      JOIN local_credentials c ON c.user_id = u.id
      WHERE u.email = ?
@@ -229,9 +289,144 @@ async function login(request) {
     throw new ApiError(401, 'INVALID_CREDENTIALS', '邮箱或密码错误');
   }
 
+  if (row.email_verified_at == null) {
+    throw new ApiError(403, 'EMAIL_NOT_VERIFIED', '邮箱尚未验证，请先查收验证邮件，或重新发送验证邮件');
+  }
+
   const token = await createSession(getPool(), row.id);
   void cleanupExpiredSessions();
   return jsonResponse({ token, user: toPublicUser(row) }, 200, request);
+}
+
+async function verifyEmail(request) {
+  const body = await readJson(request);
+  const token = typeof body.token === 'string' ? body.token.trim() : '';
+  if (!token || token.length > 256) {
+    throw new ApiError(400, 'INVALID_VERIFICATION_TOKEN', '验证链接无效或已过期');
+  }
+
+  const tokenHash = hashToken(token);
+  let alreadyVerified = false;
+
+  await withTransaction(async (connection) => {
+    const [rows] = await connection.execute(
+      `SELECT id, user_id, used_at, (expires_at <= UTC_TIMESTAMP(3)) AS expired
+       FROM email_verifications
+       WHERE token_hash = ?
+       LIMIT 1 FOR UPDATE`,
+      [tokenHash]
+    );
+    if (!rows.length) {
+      throw new ApiError(400, 'INVALID_VERIFICATION_TOKEN', '验证链接无效或已过期');
+    }
+    const row = rows[0];
+
+    const [users] = await connection.execute(
+      'SELECT id, email_verified_at FROM users WHERE id = ? LIMIT 1 FOR UPDATE',
+      [row.user_id]
+    );
+    if (!users.length) {
+      throw new ApiError(400, 'INVALID_VERIFICATION_TOKEN', '验证链接无效或已过期');
+    }
+
+    if (users[0].email_verified_at != null) {
+      if (row.used_at == null) {
+        await connection.execute(
+          'UPDATE email_verifications SET used_at = COALESCE(used_at, UTC_TIMESTAMP(3)) WHERE user_id = ? AND used_at IS NULL',
+          [row.user_id]
+        );
+      }
+      alreadyVerified = true;
+      return;
+    }
+
+    if (row.used_at != null) {
+      throw new ApiError(400, 'INVALID_VERIFICATION_TOKEN', '验证链接无效或已过期');
+    }
+    if (Number(row.expired)) {
+      throw new ApiError(400, 'INVALID_VERIFICATION_TOKEN', '验证链接已过期，请重新发送验证邮件');
+    }
+
+    await connection.execute(
+      'UPDATE users SET email_verified_at = COALESCE(email_verified_at, UTC_TIMESTAMP(3)) WHERE id = ?',
+      [row.user_id]
+    );
+    await connection.execute(
+      'UPDATE email_verifications SET used_at = COALESCE(used_at, UTC_TIMESTAMP(3)) WHERE user_id = ? AND used_at IS NULL',
+      [row.user_id]
+    );
+  });
+
+  return jsonResponse({ ok: true, verified: true, alreadyVerified }, 200, request);
+}
+
+async function resendVerification(request) {
+  const body = await readJson(request);
+  const email = normalizeEmail(body.email);
+  const requestIp = getRequestIp(request);
+
+  const [users] = await getPool().execute(
+    'SELECT id FROM users WHERE email = ? AND email_verified_at IS NULL LIMIT 1',
+    [email]
+  );
+
+  if (users.length) {
+    const userId = users[0].id;
+    const recentMinute = await countVerificationEmails(
+      getPool(),
+      'email',
+      email,
+      EMAIL_SEND_COOLDOWN_MS
+    );
+    const recentHour = await countVerificationEmails(
+      getPool(),
+      'email',
+      email,
+      60 * 60 * 1000
+    );
+    const recentFromIp = await countVerificationEmails(
+      getPool(),
+      'request_ip',
+      requestIp,
+      60 * 60 * 1000
+    );
+
+    if (
+      recentMinute === 0 &&
+      recentHour < EMAIL_SENDS_PER_HOUR &&
+      recentFromIp < IP_SENDS_PER_HOUR
+    ) {
+      const { token, tokenHash } = generateEmailVerificationToken();
+      const expiresAt = formatUtcDateTime(new Date(Date.now() + EMAIL_VERIFICATION_TTL_MS));
+      try {
+        // 先发信成功再写库：发信失败时保留旧链接仍可使用
+        await sendVerificationEmail({ to: email, verifyUrl: getVerificationUrl(token) });
+        await withTransaction(async (connection) => {
+          await connection.execute(
+            'UPDATE email_verifications SET used_at = COALESCE(used_at, UTC_TIMESTAMP(3)) WHERE user_id = ? AND used_at IS NULL',
+            [userId]
+          );
+          await connection.execute(
+            `INSERT INTO email_verifications (user_id, email, token_hash, expires_at, request_ip)
+             VALUES (?, ?, ?, ?, ?)`,
+            [userId, email, tokenHash, expiresAt, requestIp]
+          );
+        });
+      } catch (error) {
+        console.error(
+          '[weather-api] resend verification email failed:',
+          error && error.code ? error.code : '',
+          error && error.message ? String(error.message).slice(0, 200) : ''
+        );
+      }
+    }
+  }
+
+  return jsonResponse(
+    { ok: true, message: '如果该邮箱尚未验证，我们已发送验证邮件，请查收' },
+    200,
+    request
+  );
 }
 
 async function logout(request) {
@@ -243,6 +438,48 @@ async function logout(request) {
 async function me(request) {
   const auth = await authenticate(request);
   return jsonResponse({ user: auth.user }, 200, request);
+}
+
+async function changePassword(request) {
+  const auth = await authenticate(request);
+  const body = await readJson(request);
+  const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+
+  if (!currentPassword || currentPassword.length > 128) {
+    throw new ApiError(400, 'INVALID_CURRENT_PASSWORD', '当前密码不正确');
+  }
+
+  const [credentials] = await getPool().execute(
+    'SELECT password_hash FROM local_credentials WHERE user_id = ? LIMIT 1',
+    [auth.user.id]
+  );
+  if (!credentials.length) {
+    throw new ApiError(400, 'PASSWORD_NOT_SET', '该账户尚未设置密码');
+  }
+  const currentMatches = await verifyPassword(currentPassword, credentials[0].password_hash);
+  if (!currentMatches) {
+    throw new ApiError(400, 'INVALID_CURRENT_PASSWORD', '当前密码不正确');
+  }
+
+  const newPassword = validateNewPassword(body.newPassword);
+  if (newPassword === currentPassword) {
+    throw new ApiError(400, 'INVALID_PASSWORD', '新密码不能与当前密码相同');
+  }
+
+  const newPasswordHash = await hashPassword(newPassword);
+  const revokedSessions = await withTransaction(async (connection) => {
+    await connection.execute(
+      'UPDATE local_credentials SET password_hash = ? WHERE user_id = ?',
+      [newPasswordHash, auth.user.id]
+    );
+    const [result] = await connection.execute(
+      'DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?',
+      [auth.user.id, auth.tokenHash]
+    );
+    return Number(result.affectedRows || 0);
+  });
+
+  return jsonResponse({ ok: true, revokedSessions }, 200, request);
 }
 
 async function data(request) {
@@ -336,6 +573,9 @@ const ROUTES = {
   'GET /health': health,
   'POST /auth/register': register,
   'POST /auth/login': login,
+  'POST /auth/verify-email': verifyEmail,
+  'POST /auth/resend-verification': resendVerification,
+  'POST /auth/password': changePassword,
   'POST /auth/logout': logout,
   'GET /auth/me': me,
   'GET /data': data,

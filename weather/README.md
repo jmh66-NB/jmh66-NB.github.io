@@ -2,7 +2,7 @@
 
 一个以原生前端为主的城市天气查询应用。输入城市名即可查看实时天气、未来 24 小时逐小时预报和 7 日预报，配有原生 SVG 趋势图，支持离线使用、可安装为 PWA，界面背景会随天气与昼夜变化，适配手机端。
 
-前端不依赖后端也能以游客模式完整使用；当前线上已接入 **Netlify Functions + TiDB Cloud**，启用**邮箱登录、收藏城市和最近查看的跨设备云端同步**。本项目适合作为 Web 前端／全栈课程期末作品：无需注册天气 API 密钥、无需前端构建工具。
+前端不依赖后端也能以游客模式完整使用；当前线上已接入 **Netlify Functions + TiDB Cloud**，启用**邮箱验证登录、修改密码、收藏城市和最近查看的跨设备云端同步**。本项目适合作为 Web 前端／全栈课程期末作品：无需注册天气 API 密钥、无需前端构建工具。
 
 ## 界面预览
 
@@ -22,7 +22,8 @@
 - **未来 24 小时**：原生 SVG 趋势图（气温曲线 + 降水概率柱状图），加上逐小时天气图标与温度列表，横向滚动查看。
 - **7 日预报**：天气图标、降水概率、最高/最低气温，用温度区间条对比冷暖。
 - **收藏城市**：Hero 星标和“我的收藏”栏（最多 20 个）；游客收藏保存本地，登录后同步云端。
-- **邮箱登录与云端同步**：邮箱 + 密码注册/登录；注册或登录时自动合并游客收藏与最近查看；支持退出、刷新保持登录与跨设备同步。
+- **邮箱验证与云端同步**：邮箱 + 密码注册，需点击 QQ 邮箱验证链接后才能登录；登录时自动合并游客收藏与最近查看；支持退出、刷新保持登录与跨设备同步。
+- **账户安全**：注册与修改密码要求 8–128 位且同时包含字母和数字；登录后可在“我的账户”修改密码，保存后其他设备会话失效；验证邮件 24 小时有效、可重发。
 - **PWA 与离线模式**：可安装到桌面；断网后仍能打开应用外壳并显示上次缓存的天气，并提示缓存时间；恢复网络后自动刷新。
 - **°C / °F 切换**：一键单位换算，全部显示与趋势图同步更新，并记住偏好。
 - **最近查看**：游客保留最近 6 条；登录后云端保留最近 20 条、页面展示 6 条；可清空。
@@ -45,7 +46,8 @@
 - **Netlify Functions**（当前部署；`netlify/functions/api.mjs`，路径 `/api/*`）
 - **Vercel Functions**（备用入口 `api/index.mjs` + `vercel.json`；`vercel.app` 默认域名在当前网络不可访问，当前未使用）
 - **MySQL**（mysql2 连接池；可启用 TLS）
-- Node 内置 `crypto.scrypt` 密码哈希、随机会话令牌（数据库只存 SHA-256 哈希）
+- Node 内置 `crypto.scrypt` 密码哈希、随机会话令牌和邮箱验证令牌（数据库只存 SHA-256 哈希）
+- **邮箱发信**：`nodemailer` + QQ 邮箱 SMTP 发送验证链接（`netlify/lib/mail.mjs`）；测试环境用捕获模式，不真实发信
 - 无服务器鉴权依赖；`Authorization: Bearer` 令牌，不使用跨站 Cookie
 
 ## 目录结构
@@ -54,20 +56,22 @@
 site/                                     # 站点仓库根目录
 ├─ index.html                             # 小项目基地首页
 ├─ weather/                               # 知天气前端
-│  ├─ index.html                          # 页面结构（含登录弹窗、收藏栏）
-│  ├─ manifest.webmanifest / sw.js        # PWA（缓存版本 v3，不缓存 /api）
+│  ├─ index.html / verify-email.html      # 页面结构（登录弹窗、收藏栏、邮箱验证页）
+│  ├─ manifest.webmanifest / sw.js        # PWA（缓存版本 v5，不缓存 /api）
 │  ├─ css/style.css                       # 样式、主题、图表、弹窗
 │  ├─ js/config.js                        # 公共配置：apiBase（当前指向 Netlify 后端）
 │  ├─ js/api.js                           # 云端 API 客户端
 │  ├─ js/app.js                           # 天气、图表、登录、收藏、同步、PWA
+│  ├─ js/verify-email.js                  # 邮箱验证页脚本
 │  ├─ assets/icons/                       # PWA 图标
 │  └─ docs/                               # 预览图
 ├─ api/index.mjs                          # Vercel 备用入口（复用同一份业务逻辑）
 ├─ vercel.json                            # Vercel 配置：把 /api/* 重写到单一函数
 ├─ netlify/functions/api.mjs              # 共享 API 实现，当前 Netlify 入口
-├─ netlify/lib/                           # db / auth / http / validation 模块
+├─ netlify/lib/                           # db / auth / http / validation / mail 模块
 ├─ db/schema.sql                          # MySQL 表结构
 ├─ scripts/db-init.mjs                    # 数据库初始化脚本（可读取 .env）
+├─ scripts/migrate-email-verification.mjs # 邮箱验证结构迁移（幂等）
 ├─ api-tests/api.test.mjs                 # Node 测试运行器的 API 集成测试
 ├─ tests/                                 # Playwright 测试与模拟数据
 ├─ .env.example                           # 后端环境变量示例
@@ -107,7 +111,9 @@ npm run serve
 npx netlify-cli deploy --prod --site jmh66-weather --no-build
 ```
 
-站点环境变量中已配置 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER`、`MYSQL_PASSWORD`、`MYSQL_DATABASE`、`MYSQL_SSL`；本地 `.env` 只用于初始化数据库和运行测试，**不要提交**。
+Netlify 站点环境变量中已配置 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER`（只有业务表读写权限的专用账号）、`MYSQL_PASSWORD`、`MYSQL_DATABASE`、`MYSQL_SSL`，以及发信用的 `SMTP_HOST`、`SMTP_PORT`、`SMTP_SECURE`、`SMTP_USER`、`SMTP_PASS`（QQ 邮箱授权码）、`MAIL_FROM`、`PUBLIC_APP_URL`。
+
+本地 `.env` 用于初始化数据库、迁移和测试，除了应用账号外还保存仅本机使用的 `MYSQL_ADMIN_USER`、`MYSQL_ADMIN_PASSWORD`（迁移、测试清表需要 DDL；**不要配置到 Netlify**）和 `MAIL_TRANSPORT=capture` 等测试变量。**不要提交 `.env`**。
 
 > 仓库同时保留了 Vercel 入口（`api/index.mjs` + `vercel.json`），并且重写逻辑有 API 测试覆盖；但 `vercel.app` 默认域名在当前网络不可访问，所以当前实际使用 Netlify。
 
@@ -115,13 +121,18 @@ npx netlify-cli deploy --prod --site jmh66-weather --no-build
 
 见仓库根目录 `.env.example`。任何真实密码、数据库账号和 `MYSQL_SSL_CA` 都只应放在本地 `.env` 或 Netlify 环境变量中，不要写进前端或提交到 GitHub。
 
+新环境执行 `npm run db:init` 建表；已有数据库升级到邮箱验证版本时执行 `npm run db:migrate`。迁移会新增 `users.email_verified_at` 与 `email_verifications` 表，并只在首次加列时把已有账号标记为已验证，重复执行不会放行新注册的未验证账号。
+
 #### 已实现的 API
 
 | 方法/路径 | 鉴权 | 说明 |
 | --- | --- | --- |
 | `GET /api/health` | 否 | 健康检查（含数据库连通性） |
-| `POST /api/auth/register` | 否 | 邮箱 + 密码注册并自动登录 |
-| `POST /api/auth/login` | 否 | 邮箱 + 密码登录 |
+| `POST /api/auth/register` | 否 | 邮箱 + 密码注册（需 8–128 位且含字母和数字）；创建未验证账号并发送验证邮件，**不返回登录令牌** |
+| `POST /api/auth/login` | 否 | 邮箱 + 密码登录；未验证邮箱返回 `403 EMAIL_NOT_VERIFIED` |
+| `POST /api/auth/verify-email` | 否 | 提交邮件中的一次性令牌完成邮箱验证（由验证页以 POST 调用） |
+| `POST /api/auth/resend-verification` | 否 | 重发验证邮件；对未知/已验证邮箱返回相同通用响应，带发送频率限制 |
+| `POST /api/auth/password` | Bearer | 校验当前密码后修改密码；保留当前会话并撤销其他会话 |
 | `POST /api/auth/logout` | Bearer | 退出并删除当前会话 |
 | `GET /api/auth/me` | Bearer | 获取当前用户 |
 | `GET /api/data` | Bearer | 获取收藏和最近查看 |
@@ -131,7 +142,7 @@ npx netlify-cli deploy --prod --site jmh66-weather --no-build
 | `DELETE /api/history` | Bearer | 清空最近查看 |
 | `POST /api/sync` | Bearer | 合并游客收藏/历史并返回云端列表 |
 
-安全设计：参数化 SQL、每个用户的数据查询都带 `user_id`、密码 scrypt 加盐哈希、会话令牌只存 SHA-256 哈希、会话 30 天过期、CORS 来源白名单、请求体大小限制、`Cache-Control: no-store`。当前版本**没有**做邮箱验证、找回密码、验证码和登录限流；生产环境需要补上这些安全措施。免费数据库也没有备份，重要数据应自行导出或升级套餐。
+安全设计：参数化 SQL、每个用户的数据查询都带 `user_id`、密码 scrypt 加盐哈希、会话令牌与邮箱验证令牌只存 SHA-256 哈希、会话 30 天过期、验证令牌 24 小时一次性、改密后撤销其他会话、验证邮件发送限流、CORS 来源白名单、请求体大小限制、`Cache-Control: no-store`。当前版本**仍未实现**找回密码、验证码、登录/改密的暴力破解限流和账号注销；生产环境需要按需继续补充。免费数据库也没有自动备份，重要数据应自行导出或升级套餐。
 
 ## 数据来源
 
@@ -172,8 +183,9 @@ npx playwright install chromium   # 首次运行前安装浏览器
 npm run check                     # 所有 JS / MJS 语法检查
 npm test                          # Playwright 端到端测试（前端 + 模拟 API）
 
-# API 集成测试需要一个 MySQL 数据库
+# API 集成测试需要一个 MySQL 数据库（建议用一次性测试库）
 npm run db:init                   # 读取 .env 或环境变量，初始化表结构
+npm run db:migrate                # 已有数据库升级邮箱验证结构（新库可跳过）
 npm run test:api                  # Node 测试运行器，直接调用共享 API handler
 ```
 
@@ -185,6 +197,8 @@ docker run -d --name weather-mysql-test \
   -p 3309:3306 mysql:8.0
 ```
 
+> `npm run test:api` 会清空全部业务表。测试代码对非 localhost 数据库默认拒绝执行，确需对远程**测试库**运行时才显式设置 `ALLOW_DESTRUCTIVE_API_TESTS=1`；不要指向生产库。测试固定使用 `MAIL_TRANSPORT=capture`，不会真实发邮件。
+
 Playwright 测试用模拟数据替换 Open-Meteo 和 `/api`，不依赖真实网络，覆盖：
 
 - 首页卡片跳转、首屏渲染、24 小时与 7 日列表、趋势图 SVG 与降水柱状图；
@@ -195,10 +209,12 @@ Playwright 测试用模拟数据替换 Open-Meteo 和 `/api`，不依赖真实�
 - manifest 与图标可访问、Service Worker 注册成功；
 - 断网后通过缓存展示天气、恢复网络自动刷新；无缓存断网时错误卡与重试；
 - 未配置 API 时隐藏登录、游客收藏本地持久化；
-- 注册后游客收藏/历史合并、刷新恢复登录、退出清理；
+- 注册后进入待验证状态、验证页成功、未验证登录提示与重发、无效验证链接提示；
+- 注册并验证邮箱后游客收藏/历史合并、刷新恢复登录、退出清理；
+- 前端密码规则校验、账户内修改密码（错误提示、成功、旧密码失效）；
 - 登录读取云端数据、收藏与清空历史同步、云端失败回滚。
 
-API 集成测试直接调用共享 API handler 和真实 MySQL（CI 中使用 `mysql:8` 服务容器），包含模拟 Vercel `__weather_path` 重写，覆盖注册/登录/退出、重复邮箱、错误密码、过期会话、收藏上限与不同用户隔离、历史裁剪与清空、游客数据 sync 合并、CORS 预检和来源白名单。
+API 集成测试直接调用共享 API handler 和真实 MySQL（CI 中使用 `mysql:8` 服务容器），包含模拟 Vercel `__weather_path` 重写，覆盖健康检查与 CORS、注册需邮箱验证、令牌过期/重放/重发失效、验证邮件发送限流与失败回滚、注册密码规则、修改密码及多会话撤销、登录/退出、重复邮箱、错误密码、过期会话、收藏上限与不同用户隔离、历史裁剪与清空、游客数据 sync 合并。
 
 推送到 `main` 分支后，GitHub Actions 会运行两个 job：`test`（语法检查 + Playwright）和 `api-test`（MySQL 服务 + schema 初始化 + API 测试），见 `.github/workflows/ci.yml`。
 
@@ -210,26 +226,27 @@ API 集成测试直接调用共享 API handler 和真实 MySQL（CI 中使用 `m
 4. **原生 SVG 趋势图**：按当前小时截取未来 24 小时数据，用 Catmull-Rom 转贝塞尔生成平滑曲线，并用 `ResizeObserver` 根据容器宽度重绘坐标；不依赖图表库，切换单位后统一渲染。
 5. **PWA 缓存策略**：区分页面导航、同源静态资源、API 与跨域请求，分别采用 network-first、cache-first、直通策略；缓存名带版本号，激活时清理旧缓存。
 6. **离线数据兜底**：天气数据单独缓存到 `localStorage`，断网或接口失败时展示缓存与时间戳；通过 `online`/`offline` 事件自动恢复刷新。
-7. **登录认证**：Node `crypto.scrypt` 加盐哈希密码；登录生成 32 字节随机 token，数据库只保存 SHA-256 哈希；每个请求通过 `Authorization: Bearer` 校验会话。MySQL 没有 RLS，因此权限隔离由 API 的所有查询强制带上 `user_id` 实现，并用集成测试覆盖跨用户访问。
-8. **游客数据合并**：游客收藏和历史先存本地，注册/登录后通过一次 `POST /api/sync` 事务合并；成功后才清理本地游客数据；使用 `city_key` 去重，收藏上限 20、服务端历史裁剪为 20 条。
+7. **登录认证与账户安全**：Node `crypto.scrypt` 加盐哈希密码；登录生成 32 字节随机 token，数据库只保存 SHA-256 哈希；每个请求通过 `Authorization: Bearer` 校验会话。注册要求邮箱验证，验证令牌 24 小时有效且只存哈希；修改密码需要当前密码，并在同一事务中撤销其他会话。MySQL 没有 RLS，因此权限隔离由 API 的所有查询强制带上 `user_id` 实现，并用集成测试覆盖跨用户访问。
+8. **游客数据合并**：游客收藏和历史先存本地，登录后通过一次 `POST /api/sync` 事务合并；成功后才清理本地游客数据；使用 `city_key` 去重，收藏上限 20、服务端历史裁剪为 20 条。
 9. **前后端分离与 CORS**：前端仍在 GitHub Pages，后端独立部署在 Netlify Functions（仓库也保留了 Vercel 备用入口）；用令牌而不是 Cookie，避免跨站 Cookie 限制；CORS 只对白名单来源开放。
 10. **天气主题与温度区间条**：`themeFor(code, isDay)` 切换 8 套渐变背景；7 日温度条按整体最低/最高温计算百分比位置，切换 °F 后图形不错位。
-11. **安全细节**：接口文本经过 `escapeHtml` 或 `textContent` 输出；SQL 参数化；错误响应不暴露 SQL 或堆栈；密钥只在服务端环境变量。
+11. **安全细节**：接口文本经过 `escapeHtml` 或 `textContent` 输出；SQL 参数化；错误响应不暴露 SQL 或堆栈；数据库密码、QQ 邮箱授权码只在服务端环境变量；生产站点的数据库账号只有业务表读写权限。
 
 ## 常见问题
 
 - **为什么首页/线上没有登录按钮？** 当前线上已启用；如果以后把 `weather/js/config.js` 的 `apiBase` 留空，登录入口会自动隐藏并进入游客模式。
 - **后端需要一直付费吗？** 目前使用 Netlify 免费版 + TiDB Cloud Starter 免费 MySQL；免费层有额度、性能和备份限制，个人课程项目足够。
 - **QQ 登录呢？** 本轮没有实现。QQ 互联网站应用需要自有域名、QQ 互联开发者与网站应用审核（标准流程还要求 ICP 备案），后续有资质时可在 `oauth_accounts` 基础上新增 OAuth 接口。
-- **忘记密码怎么办？** 当前版本没有找回密码/邮箱验证；这是课程项目的简化点，正式上线前应补充。
+- **忘记密码怎么办？** 当前还没有自助找回密码功能。已登录时可以在“我的账户”修改密码；忘记密码暂时无法自助重置，需要后续接入邮件重置流程。
+- **为什么注册后还不能登录？** 新账号需要先点击验证邮件中的链接（24 小时内有效）；如果没收到，可以在登录窗口重新发送，也请检查垃圾邮件箱。已有老账号在迁移时已标记为已验证，不会被锁住。
 - **搜索没有结果？** 尝试完整城市名，例如“成都”“London”“Tokyo”。
 - **离线时显示的是旧数据？** 是的，离线模式下显示最近一次成功获取并缓存的数据；横幅上会标注缓存时间，恢复网络后自动刷新。
 - **数据不更新？** 天气数据为实时获取，刷新页面或重新搜索即可。
 
 ## 可扩展方向
 
-- 接入 OAuth 第三方登录（如 QQ、GitHub）与邮箱验证、找回密码、修改密码、账号注销。
-- 增加登录限流/验证码、密码修改、账号数据导出等安全与隐私功能。
+- 接入 OAuth 第三方登录（如 QQ、GitHub），以及找回密码、账号注销流程。
+- 增加登录/改密限流与验证码、账号数据导出等安全与隐私功能。
 - 定时采集天气快照，展示历史趋势或预报准确率。
 - 地图选城、未来 14 日预报、逐日切换。
 - 增加搜索历史单条删除与离线写入队列。

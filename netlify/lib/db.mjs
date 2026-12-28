@@ -41,6 +41,19 @@ export function getConnectionOptions() {
   return options;
 }
 
+// 仅本机迁移、测试清理等需要 DDL 的脚本使用；生产 Functions 只用 getConnectionOptions()
+export function getAdminConnectionOptions() {
+  const options = getConnectionOptions();
+  if (process.env.MYSQL_ADMIN_USER && process.env.MYSQL_ADMIN_PASSWORD) {
+    return {
+      ...options,
+      user: process.env.MYSQL_ADMIN_USER,
+      password: process.env.MYSQL_ADMIN_PASSWORD,
+    };
+  }
+  return options;
+}
+
 export function getPool() {
   if (pool) return pool;
   pool = mysql.createPool({

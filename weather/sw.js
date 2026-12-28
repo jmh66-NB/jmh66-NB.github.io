@@ -6,7 +6,7 @@
    发布新版本时请递增 CACHE_VERSION
    ============================================================ */
 
-const CACHE_VERSION = 'v4';
+const CACHE_VERSION = 'v5';
 const CACHE_PREFIX = 'weather-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${CACHE_VERSION}`;
 
@@ -17,10 +17,12 @@ const CONFIG_URL = new URL('./js/config.js', SW_SCOPE).href;
 const APP_SHELL = [
   './',
   './index.html',
+  './verify-email.html',
   './css/style.css',
   './js/config.js',
   './js/api.js',
   './js/app.js',
+  './js/verify-email.js',
   './manifest.webmanifest',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
