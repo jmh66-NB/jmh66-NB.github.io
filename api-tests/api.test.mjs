@@ -227,7 +227,7 @@ test('注册需要邮箱验证，验证后可登录、保持会话并退出', as
   const mail = latestVerificationEmail('alice@example.com');
   assert.ok(mail);
   assert.match(mail.subject, /验证/);
-  assert.match(mail.verifyUrl, /^https:\/\/jmh66-nb\.github\.io\/weather\/verify-email\.html\?token=/);
+  assert.match(mail.verifyUrl, /^https:\/\/jmh66-nb\.github\.io\/verify-email\.html\?token=/);
   const token = tokenFromEmail(mail);
   assert.ok(token && token.length > 30);
   const [tokenRows] = await admin.query(

@@ -1,5 +1,5 @@
 async function mockConfig(page, apiBase) {
-  await page.route('**/weather/js/config.js', (route) => {
+  await page.route('**/js/config.js', (route) => {
     return route.fulfill({
       status: 200,
       contentType: 'application/javascript; charset=utf-8',

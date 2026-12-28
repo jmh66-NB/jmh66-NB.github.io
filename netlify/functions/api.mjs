@@ -37,7 +37,7 @@ const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 const EMAIL_SEND_COOLDOWN_MS = 60 * 1000;
 const EMAIL_SENDS_PER_HOUR = 5;
 const IP_SENDS_PER_HOUR = 20;
-const DEFAULT_PUBLIC_APP_URL = 'https://jmh66-nb.github.io/weather';
+const DEFAULT_PUBLIC_APP_URL = 'https://jmh66-nb.github.io';
 
 function toPublicUser(row) {
   return {

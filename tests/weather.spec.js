@@ -6,11 +6,11 @@ test.beforeEach(async ({ page }) => {
   await mockWeatherApis(page);
 });
 
-test('首页卡片可以进入天气页，首屏渲染完整', async ({ page }) => {
+test('首页右上角天气按钮可以进入天气页，首屏渲染完整', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('h1')).toHaveText('我的小项目基地');
 
-  const link = page.locator('a.card-link[href="./weather/"]');
+  const link = page.locator('#weather-btn');
   await expect(link).toHaveAttribute('href', './weather/');
   await link.click();
 

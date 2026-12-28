@@ -1,0 +1,348 @@
+/* 全站账号弹窗、主站 toast、邮箱验证页（使用主站颜色变量） */
+
+.search-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 20px;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--accent-contrast);
+  text-decoration: none;
+  background: var(--accent);
+  border: none;
+  border-radius: 999px;
+  transition: transform 0.15s, filter 0.15s, box-shadow 0.15s;
+}
+
+.search-btn:hover {
+  filter: brightness(1.04);
+  box-shadow: 0 8px 18px rgba(15, 118, 110, 0.2);
+  transform: translateY(-1px);
+}
+
+.search-btn:disabled {
+  cursor: wait;
+  opacity: 0.6;
+  box-shadow: none;
+  transform: none;
+}
+
+.auth-dialog {
+  width: min(420px, calc(100vw - 32px));
+  max-height: min(90vh, 680px);
+  margin: auto;
+  padding: 28px 26px 24px;
+  overflow-y: auto;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+}
+
+.auth-dialog::backdrop {
+  background: rgba(3, 12, 28, 0.55);
+}
+
+.auth-close {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  place-items: center;
+}
+
+.auth-close:hover {
+  color: var(--text);
+  background: var(--bg);
+}
+
+.auth-title {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.auth-hint {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.auth-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 16px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.auth-tab {
+  flex: 1;
+  padding: 8px 12px;
+  color: var(--muted);
+  font-size: 14px;
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  transition: background 0.15s, color 0.15s;
+}
+
+.auth-tab.is-active {
+  color: var(--accent);
+  font-weight: 650;
+  background: var(--panel);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.auth-field input {
+  width: 100%;
+  padding: 10px 12px;
+  color: var(--text);
+  font-size: 15px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  outline: none;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+
+.auth-field input::placeholder {
+  color: var(--muted);
+  opacity: 0.78;
+}
+
+.auth-field input:focus {
+  background: var(--panel);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.auth-error {
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--danger);
+  font-size: 13px;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  border-radius: 10px;
+}
+
+.auth-submit {
+  width: 100%;
+  margin-top: 4px;
+  padding: 10px 18px;
+  font-size: 15px;
+}
+
+.auth-user-email {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.auth-text-btn {
+  width: 100%;
+  padding: 8px 12px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 14px;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  transition: background 0.15s, color 0.15s;
+}
+
+.auth-text-btn:hover {
+  color: var(--text);
+  background: var(--bg);
+}
+
+.auth-text-btn:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.auth-password-form {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.auth-subtitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.auth-field-hint {
+  margin: -4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.auth-verify-email {
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.auth-verify-message {
+  padding: 9px 12px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+/* ---------- 邮箱验证页 ---------- */
+
+.verify-page {
+  display: grid;
+  min-height: 100vh;
+  padding: 24px 18px;
+  place-items: center;
+}
+
+.verify-card {
+  width: min(460px, 100%);
+  padding: 34px 28px 30px;
+  color: var(--text);
+  text-align: center;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 1.1rem;
+  box-shadow: var(--shadow);
+}
+
+.verify-brand {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 22px;
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.verify-state {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+}
+
+.verify-state .spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: account-spin 0.8s linear infinite;
+}
+
+@keyframes account-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.verify-state h1 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.verify-state p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.verify-icon {
+  display: grid;
+  width: 58px;
+  height: 58px;
+  font-size: 28px;
+  font-weight: 700;
+  border-radius: 50%;
+  place-items: center;
+}
+
+.verify-icon-success {
+  color: #0b3d2e;
+  background: #a7f3d0;
+}
+
+.verify-icon-error {
+  color: #7a1c1c;
+  background: #fecaca;
+}
+
+.verify-action {
+  display: inline-flex;
+  min-width: 180px;
+  margin-top: 8px;
+  text-align: center;
+}
+
+.verify-tip {
+  color: var(--muted) !important;
+  font-size: 13px;
+}
+
+/* ---------- 主站提示 ---------- */
+
+.toast {
+  position: fixed;
+  bottom: 32px;
+  left: 50%;
+  z-index: 100;
+  max-width: min(90vw, 420px);
+  padding: 10px 20px;
+  color: #ffffff;
+  font-size: 13.5px;
+  text-align: center;
+  pointer-events: none;
+  background: rgba(15, 22, 42, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 999px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  transform: translate(-50%, 20px);
+  transition: opacity 0.25s, transform 0.25s;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}

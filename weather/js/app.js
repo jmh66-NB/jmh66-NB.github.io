@@ -144,8 +144,6 @@
   const els = {
     form: $('#search-form'),
     input: $('#search-input'),
-    accountBtn: $('#account-btn'),
-    accountLabel: $('#account-label'),
     suggestions: $('#suggestions'),
     unitBtn: $('#unit-btn'),
     favoritesBar: $('#favorites-bar'),
@@ -165,37 +163,6 @@
     offlineText: $('#offline-text'),
     offlineRetry: $('#offline-retry'),
     installBtn: $('#install-btn'),
-    authDialog: $('#auth-dialog'),
-    authClose: $('#auth-close'),
-    authGuestView: $('#auth-guest-view'),
-    authUserView: $('#auth-user-view'),
-    authTitle: $('#auth-title'),
-    authTabLogin: $('#auth-tab-login'),
-    authTabRegister: $('#auth-tab-register'),
-    authForm: $('#auth-form'),
-    authFormView: $('#auth-form-view'),
-    authEmail: $('#auth-email'),
-    authPassword: $('#auth-password'),
-    authPasswordHint: $('#auth-password-hint'),
-    authConfirmField: $('#auth-confirm-field'),
-    authConfirm: $('#auth-confirm'),
-    authError: $('#auth-error'),
-    authSubmit: $('#auth-submit'),
-    authVerifyView: $('#auth-verify-view'),
-    authVerifyEmail: $('#auth-verify-email'),
-    authVerifyMessage: $('#auth-verify-message'),
-    authResend: $('#auth-resend'),
-    authBackLogin: $('#auth-back-login'),
-    authUserEmail: $('#auth-user-email'),
-    authLogout: $('#auth-logout'),
-    authPasswordToggle: $('#auth-password-toggle'),
-    authPasswordForm: $('#auth-password-form'),
-    authCurrentPassword: $('#auth-current-password'),
-    authNewPassword: $('#auth-new-password'),
-    authNewPasswordConfirm: $('#auth-new-password-confirm'),
-    authPasswordError: $('#auth-password-error'),
-    authPasswordSubmit: $('#auth-password-submit'),
-    authPasswordCancel: $('#auth-password-cancel'),
     toast: $('#toast'),
   };
 
@@ -216,17 +183,10 @@
     history: [],               // 当前生效的最近查看列表
     user: null,                // 已登录用户
     token: null,               // 会话令牌
-    authMode: 'login',         // 'login' 或 'register'
-    authPending: false,        // 登录/注册请求进行中
-    pendingVerificationEmail: null, // 等待验证邮箱的地址
-    resendCooldownUntil: 0,    // 重发验证邮件的前端冷却截止时间
-    passwordPending: false,    // 修改密码请求进行中
     favoritePending: false,    // 收藏同步请求进行中
   };
 
   let toastTimer = null;
-  let resendCooldownTimer = null;
-  let resendPending = false;
   let chartResizeObserver = null;
   let chartResizeTimer = null;
   let lastChartWidth = 0;
@@ -1325,224 +1285,8 @@
   }
 
   /* ============================================================
-     十、账户、收藏与云端同步
+     十、收藏与最近查看的云端同步（登录状态由主站提供）
      ============================================================ */
-
-  function isValidEmailClient(value) {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-  }
-
-  function isStrongPasswordClient(value) {
-    return (
-      typeof value === 'string' &&
-      value.length >= 8 &&
-      value.length <= 128 &&
-      /[A-Za-z]/.test(value) &&
-      /[0-9]/.test(value)
-    );
-  }
-
-  function updateAuthUi() {
-    const configured = Boolean(WeatherApi && WeatherApi.isConfigured);
-    els.accountBtn.hidden = !configured;
-
-    if (!configured) {
-      els.authGuestView.hidden = false;
-      els.authUserView.hidden = true;
-      return;
-    }
-
-    const loggedIn = Boolean(state.user);
-    els.accountLabel.textContent = loggedIn ? '账户' : '登录';
-    els.accountBtn.title = loggedIn
-      ? `已登录：${state.user.email || state.user.displayName || ''}`
-      : '登录 / 注册';
-    els.accountBtn.setAttribute('aria-label', loggedIn ? '打开账户' : '登录或注册');
-    els.accountBtn.classList.toggle('is-logged-in', loggedIn);
-    els.authGuestView.hidden = loggedIn;
-    els.authUserView.hidden = !loggedIn;
-
-    if (loggedIn) {
-      els.authUserEmail.textContent = state.user.email || state.user.displayName || '';
-    }
-  }
-
-  function showAuthError(message) {
-    els.authError.textContent = message;
-    els.authError.hidden = false;
-  }
-
-  function hideAuthError() {
-    els.authError.hidden = true;
-    els.authError.textContent = '';
-  }
-
-  function setAuthBusy(busy) {
-    els.authSubmit.disabled = busy;
-    els.authLogout.disabled = busy;
-    els.authSubmit.textContent = busy
-      ? '请稍候…'
-      : (state.authMode === 'register' ? '注册' : '登录');
-  }
-
-  function setAuthMode(mode) {
-    state.authMode = mode === 'register' ? 'register' : 'login';
-    const register = state.authMode === 'register';
-
-    els.authTitle.textContent = register ? '注册知天气' : '登录知天气';
-    els.authTabLogin.classList.toggle('is-active', !register);
-    els.authTabRegister.classList.toggle('is-active', register);
-    els.authTabLogin.setAttribute('aria-selected', String(!register));
-    els.authTabRegister.setAttribute('aria-selected', String(register));
-    els.authConfirmField.hidden = !register;
-    els.authConfirm.required = register;
-    els.authPasswordHint.hidden = !register;
-    els.authPassword.placeholder = register ? '8–128 位，含字母和数字' : '输入密码';
-    els.authPassword.autocomplete = register ? 'new-password' : 'current-password';
-
-    if (!state.authPending) {
-      els.authSubmit.textContent = register ? '注册' : '登录';
-    }
-    hideAuthError();
-  }
-
-  function updateResendButton() {
-    const remaining = Math.max(0, Math.ceil((state.resendCooldownUntil - Date.now()) / 1000));
-    if (resendPending) {
-      els.authResend.disabled = true;
-      els.authResend.textContent = '发送中…';
-      return;
-    }
-    if (remaining > 0) {
-      els.authResend.disabled = true;
-      els.authResend.textContent = `已发送，${remaining} 秒后可重发`;
-      return;
-    }
-    els.authResend.disabled = !state.pendingVerificationEmail;
-    els.authResend.textContent = '重新发送验证邮件';
-  }
-
-  function stopResendCooldownTimer() {
-    if (resendCooldownTimer) {
-      clearInterval(resendCooldownTimer);
-      resendCooldownTimer = null;
-    }
-  }
-
-  function resetResendCooldown() {
-    stopResendCooldownTimer();
-    state.resendCooldownUntil = 0;
-  }
-
-  function startResendCooldown() {
-    state.resendCooldownUntil = Date.now() + 60 * 1000;
-    stopResendCooldownTimer();
-    updateResendButton();
-    resendCooldownTimer = setInterval(() => {
-      updateResendButton();
-      if (Date.now() >= state.resendCooldownUntil) {
-        stopResendCooldownTimer();
-        updateResendButton();
-      }
-    }, 1000);
-  }
-
-  function showVerifyMessage(message) {
-    els.authVerifyMessage.textContent = message || '';
-    els.authVerifyMessage.hidden = !message;
-  }
-
-  function showVerifyView(email, message) {
-    if (state.pendingVerificationEmail !== email) {
-      resetResendCooldown();
-    }
-    state.pendingVerificationEmail = email;
-    els.authPassword.value = '';
-    els.authConfirm.value = '';
-    hideAuthError();
-    els.authFormView.hidden = true;
-    els.authVerifyView.hidden = false;
-    els.authVerifyEmail.textContent = email;
-    showVerifyMessage(message);
-    updateResendButton();
-  }
-
-  function showAuthFormView() {
-    state.pendingVerificationEmail = null;
-    resetResendCooldown();
-    els.authVerifyView.hidden = true;
-    els.authFormView.hidden = false;
-    showVerifyMessage('');
-    updateResendButton();
-  }
-
-  function showPasswordError(message) {
-    els.authPasswordError.textContent = message;
-    els.authPasswordError.hidden = false;
-  }
-
-  function hidePasswordError() {
-    els.authPasswordError.hidden = true;
-    els.authPasswordError.textContent = '';
-  }
-
-  function setPasswordBusy(busy) {
-    state.passwordPending = busy;
-    els.authPasswordSubmit.disabled = busy;
-    els.authPasswordToggle.disabled = busy;
-    els.authCurrentPassword.disabled = busy;
-    els.authNewPassword.disabled = busy;
-    els.authNewPasswordConfirm.disabled = busy;
-    els.authPasswordSubmit.textContent = busy ? '保存中…' : '保存新密码';
-  }
-
-  function hidePasswordForm() {
-    els.authPasswordForm.reset();
-    els.authPasswordForm.hidden = true;
-    els.authPasswordToggle.setAttribute('aria-expanded', 'false');
-    els.authPasswordToggle.textContent = '修改密码';
-    hidePasswordError();
-  }
-
-  function resetAuthForm() {
-    els.authForm.reset();
-    showAuthFormView();
-    hidePasswordForm();
-    setAuthMode('login');
-  }
-
-  function openAuthDialog() {
-    if (!WeatherApi || !WeatherApi.isConfigured) return;
-
-    updateAuthUi();
-    if (!state.user) resetAuthForm();
-    else hidePasswordForm();
-
-    if (typeof els.authDialog.showModal === 'function') {
-      els.authDialog.showModal();
-    } else {
-      els.authDialog.setAttribute('open', '');
-    }
-
-    if (state.user) {
-      els.authLogout.focus();
-    } else {
-      els.authEmail.focus();
-    }
-  }
-
-  function closeAuthDialog() {
-    hidePasswordForm();
-    if (els.authDialog.open) {
-      els.authDialog.close();
-    }
-  }
-
-  function applySession(result) {
-    state.token = result.token;
-    state.user = result.user;
-    saveStorage(STORAGE_KEYS.session, { token: result.token, user: result.user });
-  }
 
   function loadUserListsFromCache(userId) {
     state.favorites = sanitizePlaceList(
@@ -1593,7 +1337,6 @@
 
     state.favorites = loadGuestFavorites();
     state.history = loadGuestHistory();
-    updateAuthUi();
     renderHistory();
     renderFavorites();
     updateFavoriteButton();
@@ -1603,260 +1346,12 @@
     const hadUser = Boolean(state.user || state.token);
     clearSessionState();
     if (hadUser) {
-      showToast('登录已过期，请重新登录');
-    }
-  }
-
-  async function handleAuthSuccess(result) {
-    applySession(result);
-    updateAuthUi();
-
-    const guestFavorites = loadGuestFavorites();
-    const guestHistory = loadGuestHistory();
-    let synced = false;
-
-    try {
-      const data = await WeatherApi.sync(state.token, {
-        favorites: guestFavorites,
-        history: guestHistory,
-      });
-      setUserLists(data);
-      saveStorage(STORAGE_KEYS.favorites, []);
-      saveStorage(STORAGE_KEYS.history, []);
-      synced = true;
-    } catch (error) {
-      if (error && error.status === 401) {
-        handleAuthExpired();
-        throw error;
-      }
-
-      try {
-        const data = await WeatherApi.getData(state.token);
-        setUserLists(data);
-      } catch (fetchError) {
-        if (fetchError && fetchError.status === 401) {
-          handleAuthExpired();
-          throw fetchError;
-        }
-        state.favorites = [];
-        state.history = [];
-        saveUserLists();
-        renderHistory();
-        renderFavorites();
-        updateFavoriteButton();
-      }
-    }
-
-    updateAuthUi();
-    renderHistory();
-    renderFavorites();
-    updateFavoriteButton();
-
-    if (state.user) {
-      resetAuthForm();
-      closeAuthDialog();
-      showToast(
-        synced
-          ? '登录成功，已同步收藏与最近查看'
-          : '登录成功，但访客数据同步失败，请稍后重试'
-      );
-    }
-  }
-
-  async function handleAuthSubmit(event) {
-    event.preventDefault();
-    if (state.authPending) return;
-    hideAuthError();
-
-    const email = els.authEmail.value.trim();
-    const password = els.authPassword.value;
-    const register = state.authMode === 'register';
-
-    if (!isValidEmailClient(email)) {
-      showAuthError('请输入有效的邮箱地址');
-      els.authEmail.focus();
-      return;
-    }
-    if (register && !isStrongPasswordClient(password)) {
-      showAuthError('密码需为 8–128 位，且至少包含一个字母和一个数字');
-      els.authPassword.focus();
-      return;
-    }
-    if (!register && password.length === 0) {
-      showAuthError('请输入密码');
-      els.authPassword.focus();
-      return;
-    }
-    if (register && els.authConfirm.value !== password) {
-      showAuthError('两次输入的密码不一致');
-      els.authConfirm.focus();
-      return;
-    }
-    if (!WeatherApi || !WeatherApi.isConfigured) {
-      showAuthError('云端服务尚未配置，请稍后再试');
-      return;
-    }
-
-    state.authPending = true;
-    setAuthBusy(true);
-
-    try {
-      const result = register
-        ? await WeatherApi.register(email, password)
-        : await WeatherApi.login(email, password);
-      if (result && result.verificationRequired) {
-        showVerifyView(email, '验证邮件已发送，请查收（也请看看垃圾邮件箱）。');
-        return;
-      }
-      if (!result || !result.token || !result.user) {
-        throw new Error('服务器返回的登录信息不完整，请刷新页面后重试');
-      }
-      await handleAuthSuccess(result);
-    } catch (error) {
-      if (error && error.code === 'EMAIL_NOT_VERIFIED') {
-        showVerifyView(email, '这个邮箱还没有完成验证，请查收验证邮件，或点击下方重新发送。');
-        return;
-      }
-      if (register && error && error.code === 'EMAIL_SEND_FAILED') {
-        showVerifyView(email, error.message || '账号已创建，但验证邮件发送失败，请点击重新发送。');
-        return;
-      }
-      showAuthError(error && error.message ? error.message : '操作失败，请稍后重试');
-    } finally {
-      state.authPending = false;
-      setAuthBusy(false);
-    }
-  }
-
-  async function handleResendVerification() {
-    if (resendPending || state.authPending) return;
-    if (!state.pendingVerificationEmail) return;
-    if (state.resendCooldownUntil > Date.now()) return;
-    if (!WeatherApi || !WeatherApi.isConfigured) {
-      showVerifyMessage('云端服务尚未配置，请稍后再试');
-      return;
-    }
-
-    const email = state.pendingVerificationEmail;
-    resendPending = true;
-    updateResendButton();
-    showVerifyMessage('');
-    try {
-      const result = await WeatherApi.resendVerification(email);
-      showVerifyMessage(
-        result && result.message
-          ? result.message
-          : '如果该邮箱尚未验证，我们已发送验证邮件，请查收'
-      );
-      startResendCooldown();
-    } catch (error) {
-      showVerifyMessage(error && error.message ? error.message : '发送失败，请稍后重试');
-    } finally {
-      resendPending = false;
-      updateResendButton();
-    }
-  }
-
-  function handleBackToLogin() {
-    showAuthFormView();
-    setAuthMode('login');
-    hideAuthError();
-    els.authEmail.focus();
-  }
-
-  function handleTogglePasswordForm() {
-    if (state.passwordPending) return;
-    if (els.authPasswordForm.hidden) {
-      hidePasswordError();
-      els.authPasswordForm.hidden = false;
-      els.authPasswordToggle.setAttribute('aria-expanded', 'true');
-      els.authPasswordToggle.textContent = '收起修改密码';
-      els.authCurrentPassword.focus();
-    } else {
-      hidePasswordForm();
-      els.authPasswordToggle.focus();
-    }
-  }
-
-  async function handlePasswordSubmit(event) {
-    event.preventDefault();
-    if (state.passwordPending) return;
-    hidePasswordError();
-
-    const currentPassword = els.authCurrentPassword.value;
-    const newPassword = els.authNewPassword.value;
-    const confirmPassword = els.authNewPasswordConfirm.value;
-
-    if (!currentPassword) {
-      showPasswordError('请输入当前密码');
-      els.authCurrentPassword.focus();
-      return;
-    }
-    if (!isStrongPasswordClient(newPassword)) {
-      showPasswordError('新密码需为 8–128 位，且至少包含一个字母和一个数字');
-      els.authNewPassword.focus();
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      showPasswordError('两次输入的新密码不一致');
-      els.authNewPasswordConfirm.focus();
-      return;
-    }
-    if (newPassword === currentPassword) {
-      showPasswordError('新密码不能与当前密码相同');
-      els.authNewPassword.focus();
-      return;
-    }
-    if (!WeatherApi || !WeatherApi.isConfigured || !state.token) {
-      handleAuthExpired();
-      return;
-    }
-
-    setPasswordBusy(true);
-    try {
-      await WeatherApi.changePassword(state.token, currentPassword, newPassword);
-      hidePasswordForm();
-      showToast('密码已修改，其他设备已退出登录');
-    } catch (error) {
-      if (error && error.status === 401) {
-        handleAuthExpired();
-        return;
-      }
-      showPasswordError(error && error.message ? error.message : '修改密码失败，请稍后重试');
-    } finally {
-      setPasswordBusy(false);
-    }
-  }
-
-  async function handleLogout() {
-    if (state.authPending) return;
-    const token = state.token;
-
-    state.authPending = true;
-    setAuthBusy(true);
-    try {
-      if (token && WeatherApi && WeatherApi.isConfigured) {
-        try {
-          await WeatherApi.logout(token);
-        } catch (error) {
-          // 网络异常也继续本地退出
-        }
-      }
-      clearSessionState();
-      resetAuthForm();
-      closeAuthDialog();
-      showToast('已退出登录');
-    } finally {
-      state.authPending = false;
-      setAuthBusy(false);
+      showToast('登录已过期，请回到首页重新登录');
     }
   }
 
   async function restoreSession() {
-    if (!WeatherApi || !WeatherApi.isConfigured) {
-      updateAuthUi();
-      return;
-    }
+    if (!WeatherApi || !WeatherApi.isConfigured) return;
 
     const session = loadStorage(STORAGE_KEYS.session, null);
     if (
@@ -1867,7 +1362,6 @@
       typeof session.user !== 'object' ||
       session.user.id == null
     ) {
-      updateAuthUi();
       return;
     }
 
@@ -1875,7 +1369,6 @@
     state.token = restoredToken;
     state.user = session.user;
     loadUserListsFromCache(state.user.id);
-    updateAuthUi();
     renderHistory();
     renderFavorites();
     updateFavoriteButton();
@@ -1887,11 +1380,39 @@
 
       state.user = meResult.user;
       saveStorage(STORAGE_KEYS.session, { token: restoredToken, user: state.user });
-      updateAuthUi();
 
-      const data = await WeatherApi.getData(restoredToken);
-      if (state.token !== restoredToken) return;
-      setUserLists(data);
+      const guestFavorites = loadGuestFavorites();
+      const guestHistory = loadGuestHistory();
+
+      if (guestFavorites.length || guestHistory.length) {
+        try {
+          // 账号是在主站登录的，这里补做游客收藏/历史的合并
+          const data = await WeatherApi.sync(restoredToken, {
+            favorites: guestFavorites,
+            history: guestHistory,
+          });
+          if (state.token !== restoredToken) return;
+          setUserLists(data);
+          saveStorage(STORAGE_KEYS.favorites, []);
+          saveStorage(STORAGE_KEYS.history, []);
+        } catch (syncError) {
+          if (state.token !== restoredToken) return;
+          if (syncError && syncError.status === 401) {
+            handleAuthExpired();
+            return;
+          }
+
+          // 合并失败时保留游客数据，等下次打开天气页再重试
+          const data = await WeatherApi.getData(restoredToken);
+          if (state.token !== restoredToken) return;
+          setUserLists(data);
+          showToast('已恢复登录，但游客收藏与历史暂未合并，稍后重试');
+        }
+      } else {
+        const data = await WeatherApi.getData(restoredToken);
+        if (state.token !== restoredToken) return;
+        setUserLists(data);
+      }
     } catch (error) {
       if (state.token !== restoredToken) return;
       if (error && error.status === 401) {
@@ -2058,29 +1579,6 @@
     els.suggestions.addEventListener('click', handleSuggestionClick);
     els.unitBtn.addEventListener('click', toggleUnit);
     els.offlineRetry.addEventListener('click', retryLastPlace);
-    els.accountBtn.addEventListener('click', openAuthDialog);
-    els.authClose.addEventListener('click', closeAuthDialog);
-    els.authDialog.addEventListener('click', (event) => {
-      if (event.target === els.authDialog) closeAuthDialog();
-    });
-    els.authTabLogin.addEventListener('click', () => {
-      if (!state.authPending) setAuthMode('login');
-    });
-    els.authTabRegister.addEventListener('click', () => {
-      if (!state.authPending) setAuthMode('register');
-    });
-    els.authForm.addEventListener('submit', handleAuthSubmit);
-    els.authLogout.addEventListener('click', handleLogout);
-    els.authResend.addEventListener('click', handleResendVerification);
-    els.authBackLogin.addEventListener('click', handleBackToLogin);
-    els.authPasswordToggle.addEventListener('click', handleTogglePasswordForm);
-    els.authPasswordForm.addEventListener('submit', handlePasswordSubmit);
-    els.authPasswordCancel.addEventListener('click', () => {
-      if (state.passwordPending) return;
-      hidePasswordForm();
-      els.authPasswordToggle.focus();
-    });
-    els.authDialog.addEventListener('close', hidePasswordForm);
 
     els.hero.addEventListener('click', (event) => {
       if (event.target.closest('#favorite-btn')) handleFavoriteClick();
@@ -2159,7 +1657,6 @@
     registerServiceWorker();
     renderFavorites();
     renderHistory();
-    updateAuthUi();
 
     // 恢复上次查看的城市，否则使用默认城市
     const savedPlace = loadStorage(STORAGE_KEYS.lastPlace, null);

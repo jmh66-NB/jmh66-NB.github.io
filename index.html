@@ -3,294 +3,185 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>我的小项目基地</title>
-  <meta name="description" content="一个用来放个人小项目的免费网站，由 GitHub Pages 托管并自动提供 HTTPS。">
+  <title>我的小项目基地 · 小游戏合集</title>
+  <meta name="description" content="我的前端小游戏合集：五子棋、鸡你太美以及更多陆续加入的小游戏。">
   <meta name="theme-color" content="#0f766e">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A0%3C/text%3E%3C/svg%3E">
-  <style>
-    :root {
-      color-scheme: light dark;
-      --bg: #f4f7f6;
-      --bg-accent: #e3f3ef;
-      --panel: #ffffff;
-      --text: #17201e;
-      --muted: #5c6b67;
-      --line: #dbe7e4;
-      --accent: #0f766e;
-      --accent-soft: #e7f6f2;
-      --shadow: 0 18px 40px rgba(15, 118, 110, 0.10);
-    }
-
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #0c1211;
-        --bg-accent: #0f201d;
-        --panel: #131c1a;
-        --text: #ecf4f2;
-        --muted: #9aaba7;
-        --line: #223430;
-        --accent: #5eead4;
-        --accent-soft: #12312c;
-        --shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
-      }
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    html {
-      -webkit-text-size-adjust: 100%;
-    }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-      line-height: 1.7;
-      color: var(--text);
-      background:
-        radial-gradient(900px 420px at 15% -10%, var(--bg-accent), transparent 70%),
-        var(--bg);
-    }
-
-    .wrap {
-      width: min(960px, 100% - 2.5rem);
-      margin: 0 auto;
-      padding: 4rem 0 2.5rem;
-    }
-
-    .hero {
-      padding: 0.5rem 0 2.5rem;
-    }
-
-    .badge {
-      display: inline-block;
-      margin: 0 0 1.1rem;
-      padding: 0.28rem 0.8rem;
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      background: var(--panel);
-      color: var(--accent);
-      font-size: 0.82rem;
-      letter-spacing: 0.04em;
-    }
-
-    h1 {
-      margin: 0;
-      font-size: clamp(2rem, 5vw, 3.2rem);
-      line-height: 1.2;
-      letter-spacing: -0.02em;
-    }
-
-    .lead {
-      margin: 1rem 0 0;
-      max-width: 38rem;
-      color: var(--muted);
-      font-size: 1.05rem;
-    }
-
-    .status {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      margin: 1.5rem 0 0;
-      font-size: 0.9rem;
-      color: var(--muted);
-    }
-
-    .dot {
-      width: 0.5rem;
-      height: 0.5rem;
-      border-radius: 50%;
-      background: var(--accent);
-      box-shadow: 0 0 0 0.28rem var(--accent-soft);
-    }
-
-    .panel {
-      margin-top: 1.25rem;
-      padding: 1.5rem;
-      border: 1px solid var(--line);
-      border-radius: 1.1rem;
-      background: var(--panel);
-      box-shadow: var(--shadow);
-    }
-
-    .panel-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 0.35rem 1rem;
-    }
-
-    h2 {
-      margin: 0;
-      font-size: 1.15rem;
-    }
-
-    .hint {
-      color: var(--muted);
-      font-size: 0.84rem;
-    }
-
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 0.9rem;
-      margin-top: 1.1rem;
-    }
-
-    .card {
-      display: flex;
-      flex-direction: column;
-      min-height: 11.5rem;
-      padding: 1.1rem;
-      border: 1px solid var(--line);
-      border-radius: 0.85rem;
-      background: var(--bg);
-      transition: transform 0.18s ease, border-color 0.18s ease;
-    }
-
-    .card:hover {
-      transform: translateY(-2px);
-      border-color: var(--accent);
-    }
-
-    .tag {
-      display: inline-block;
-      padding: 0.1rem 0.55rem;
-      border-radius: 999px;
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-size: 0.75rem;
-    }
-
-    .card h3 {
-      margin: 0.85rem 0 0.35rem;
-      font-size: 1.02rem;
-    }
-
-    .card p {
-      margin: 0;
-      color: var(--muted);
-      font-size: 0.88rem;
-    }
-
-    .card-link {
-      margin-top: auto;
-      padding-top: 0.9rem;
-      color: var(--accent);
-      font-size: 0.86rem;
-      text-decoration: none;
-    }
-
-    .card-link.disabled {
-      color: var(--muted);
-      cursor: default;
-    }
-
-    a.card-link:hover {
-      text-decoration: underline;
-    }
-
-    .panel > p {
-      margin: 0.75rem 0 0;
-      color: var(--muted);
-      font-size: 0.93rem;
-    }
-
-    ul {
-      margin: 0.9rem 0 0;
-      padding-left: 1.15rem;
-      color: var(--muted);
-      font-size: 0.93rem;
-    }
-
-    li + li {
-      margin-top: 0.3rem;
-    }
-
-    code {
-      padding: 0.1rem 0.35rem;
-      border-radius: 0.35rem;
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.86em;
-      overflow-wrap: anywhere;
-    }
-
-    footer {
-      width: min(960px, 100% - 2.5rem);
-      margin: 0 auto;
-      padding: 0 0 2.5rem;
-      color: var(--muted);
-      font-size: 0.82rem;
-    }
-
-    @media (max-width: 560px) {
-      .wrap {
-        padding-top: 2.5rem;
-      }
-
-      .panel {
-        padding: 1.15rem;
-      }
-    }
-  </style>
+  <link rel="stylesheet" href="./css/site.css">
+  <link rel="stylesheet" href="./css/account.css">
 </head>
 <body>
-  <main class="wrap">
-    <header class="hero">
-      <p class="badge">个人小站 · 建设中</p>
-      <h1>我的小项目基地</h1>
-      <p class="lead">以后做的小项目都会放在这里。现在先占个位置，等内容一点点填进来。</p>
-      <p class="status"><span class="dot" aria-hidden="true"></span>站点已上线，HTTPS 已开启</p>
+  <div class="wrap">
+    <header class="site-header">
+      <a class="site-brand" href="./" aria-label="我的小项目基地首页">
+        <span class="site-brand-mark" aria-hidden="true">🎮</span>
+        <span>我的小项目基地</span>
+      </a>
+      <div class="header-actions">
+        <button id="account-btn" class="account-btn" type="button" title="登录" aria-label="登录或注册" hidden>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="3.5"/>
+            <path d="M5 20a7 7 0 0 1 14 0"/>
+          </svg>
+          <span id="account-label" class="account-label">登录</span>
+        </button>
+        <a id="weather-btn" class="weather-btn" href="./weather/" aria-label="查看天气预报">
+          <span aria-hidden="true">⛅</span>
+          <span>天气预报</span>
+        </a>
+      </div>
     </header>
 
-    <section class="panel" id="projects" aria-labelledby="projects-title">
-      <div class="panel-head">
-        <h2 id="projects-title">小项目</h2>
-        <span class="hint">点击卡片进入对应小项目</span>
-      </div>
-      <div class="grid">
-        <!-- 复制一张卡片，修改标题、描述和链接即可。真实链接示例：href="./项目目录/" -->
-        <article class="card">
-          <div><span class="tag">天气 · PWA</span></div>
-          <h3>知天气 · 天气查询</h3>
-          <p>实时天气、24 小时趋势图与 7 日预报，支持搜索、离线使用和收藏，并支持邮箱验证登录、修改密码与云端同步。</p>
-          <a class="card-link" href="./weather/">进入项目 →</a>
-        </article>
-        <article class="card">
-          <div><span class="tag">五子棋 · 小游戏</span></div>
-          <h3>与鱼对弈</h3>
-          <p>和 AI「大肥鱼」下五子棋，你执黑先手，先连成五子获胜。</p>
-          <a class="card-link" href="./gomoku/">进入游戏 →</a>
-        </article>
-        <article class="card">
-          <div><span class="tag">反应 · 小游戏</span></div>
-          <h3>鸡你太美</h3>
-          <p>20 秒点击挑战：从最底下的「鸡你太美」开始，看看你能拿多少分。</p>
-          <a class="card-link" href="./eatkun/">进入游戏 →</a>
-        </article>
-      </div>
-    </section>
+    <main>
+      <section class="hero">
+        <p class="badge">前端小游戏 · 持续更新中</p>
+        <h1>我的小项目基地</h1>
+        <p class="lead">这里是我的前端小游戏合集：已经上线五子棋和鸡你太美，其他位置会陆续填满。右上角的“天气预报”可以随时直达知天气。</p>
+        <p class="status"><span class="dot" aria-hidden="true"></span>站点已上线，HTTPS 已开启</p>
+      </section>
 
-    <section class="panel" aria-labelledby="about-title">
-      <h2 id="about-title">关于这个站点</h2>
-      <p>这个站点完全免费托管在 GitHub Pages 上，适合放个人主页、作品集、文档和纯前端的小工具。</p>
-      <ul>
-        <li>免费托管：GitHub Pages，不花服务器钱</li>
-        <li>自动 HTTPS：证书由平台自动签发和续期，不需要手动申请</li>
-        <li>长期地址：<code>https://jmh66-NB.github.io</code></li>
-        <li>知天气已接入邮箱登录与云端同步（Netlify Functions + TiDB Cloud）</li>
-      </ul>
-    </section>
-  </main>
+      <section class="panel" id="games" aria-labelledby="games-title">
+        <div class="panel-head">
+          <h2 id="games-title">小游戏</h2>
+          <span class="hint">九个位置，持续填坑中</span>
+        </div>
+        <div class="game-grid" id="game-grid">
+          <article class="card game-slot">
+            <div><span class="tag">五子棋 · 小游戏</span></div>
+            <h3>与鱼对弈</h3>
+            <p>和 AI「大肥鱼」下五子棋，你执黑先手，先连成五子获胜。</p>
+            <a class="card-link" href="./gomoku/">进入游戏 →</a>
+          </article>
+          <article class="card game-slot">
+            <div><span class="tag">反应 · 小游戏</span></div>
+            <h3>鸡你太美</h3>
+            <p>20 秒点击挑战：从最底下的「鸡你太美」开始，看看你能拿多少分。</p>
+            <a class="card-link" href="./eatkun/">进入游戏 →</a>
+          </article>
+          <article class="card game-slot game-placeholder" aria-disabled="true">
+            <div><span class="tag">虚位以待</span></div>
+            <h3>游戏位 03</h3>
+            <p>这里还空着，等一个新游戏来填坑。</p>
+            <span class="card-link disabled">敬请期待</span>
+          </article>
+          <article class="card game-slot game-placeholder" aria-disabled="true">
+            <div><span class="tag">虚位以待</span></div>
+            <h3>游戏位 04</h3>
+            <p>这里还空着，等一个新游戏来填坑。</p>
+            <span class="card-link disabled">敬请期待</span>
+          </article>
+          <article class="card game-slot game-placeholder" aria-disabled="true">
+            <div><span class="tag">虚位以待</span></div>
+            <h3>游戏位 05</h3>
+            <p>这里还空着，等一个新游戏来填坑。</p>
+            <span class="card-link disabled">敬请期待</span>
+          </article>
+          <article class="card game-slot game-placeholder" aria-disabled="true">
+            <div><span class="tag">虚位以待</span></div>
+            <h3>游戏位 06</h3>
+            <p>这里还空着，等一个新游戏来填坑。</p>
+            <span class="card-link disabled">敬请期待</span>
+          </article>
+          <article class="card game-slot game-placeholder" aria-disabled="true">
+            <div><span class="tag">虚位以待</span></div>
+            <h3>游戏位 07</h3>
+            <p>这里还空着，等一个新游戏来填坑。</p>
+            <span class="card-link disabled">敬请期待</span>
+          </article>
+          <article class="card game-slot game-placeholder" aria-disabled="true">
+            <div><span class="tag">虚位以待</span></div>
+            <h3>游戏位 08</h3>
+            <p>这里还空着，等一个新游戏来填坑。</p>
+            <span class="card-link disabled">敬请期待</span>
+          </article>
+          <article class="card game-slot game-placeholder" aria-disabled="true">
+            <div><span class="tag">虚位以待</span></div>
+            <h3>游戏位 09</h3>
+            <p>这里还空着，等一个新游戏来填坑。</p>
+            <span class="card-link disabled">敬请期待</span>
+          </article>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="about-title">
+        <h2 id="about-title">关于这个站点</h2>
+        <p>这个站点完全免费托管在 GitHub Pages 上，所有小游戏都是纯前端页面，打开就能玩。</p>
+        <ul>
+          <li>免费托管：GitHub Pages，不花服务器钱</li>
+          <li>自动 HTTPS：证书由平台自动签发和续期，不需要手动申请</li>
+          <li>长期地址：<code>https://jmh66-NB.github.io</code></li>
+          <li>右上角的“天气预报”直达知天气；登录后，知天气的收藏与最近查看会同步到云端</li>
+        </ul>
+      </section>
+    </main>
+  </div>
 
   <footer>
-    由 GitHub Pages 托管 · 自动 HTTPS · 页面文件可以随时修改
+    由 GitHub Pages 托管 · 自动 HTTPS · 小游戏持续填坑中
   </footer>
+
+  <dialog id="auth-dialog" class="auth-dialog" aria-label="登录与账户">
+    <button id="auth-close" class="auth-close" type="button" aria-label="关闭登录窗口">×</button>
+    <div id="auth-guest-view">
+      <div id="auth-form-view">
+        <h2 id="auth-title" class="auth-title">登录小项目基地</h2>
+        <p class="auth-hint">登录后，知天气的收藏城市和最近查看会在不同设备之间同步；注册后需要验证邮箱才能登录。</p>
+        <div class="auth-tabs" role="tablist" aria-label="登录或注册">
+          <button id="auth-tab-login" class="auth-tab is-active" type="button" role="tab" aria-selected="true">登录</button>
+          <button id="auth-tab-register" class="auth-tab" type="button" role="tab" aria-selected="false">注册</button>
+        </div>
+        <form id="auth-form" class="auth-form" novalidate>
+          <label class="auth-field" for="auth-email">邮箱
+            <input id="auth-email" name="email" type="email" autocomplete="email" maxlength="254" placeholder="name@example.com" required>
+          </label>
+          <label class="auth-field" for="auth-password">密码
+            <input id="auth-password" name="password" type="password" autocomplete="current-password" maxlength="128" placeholder="8–128 位，含字母和数字" required>
+          </label>
+          <p id="auth-password-hint" class="auth-field-hint" hidden>注册密码需为 8–128 位，且至少包含一个字母和一个数字</p>
+          <label id="auth-confirm-field" class="auth-field" for="auth-confirm" hidden>确认密码
+            <input id="auth-confirm" name="confirm" type="password" autocomplete="new-password" maxlength="128" placeholder="再输入一次密码">
+          </label>
+          <p id="auth-error" class="auth-error" role="alert" hidden></p>
+          <button id="auth-submit" class="search-btn auth-submit" type="submit">登录</button>
+        </form>
+      </div>
+      <div id="auth-verify-view" hidden>
+        <h2 class="auth-title">验证你的邮箱</h2>
+        <p class="auth-hint">验证邮件已发送到 <strong id="auth-verify-email" class="auth-verify-email"></strong>。请在 24 小时内点击邮件里的链接完成验证。</p>
+        <p id="auth-verify-message" class="auth-hint auth-verify-message" role="status" hidden></p>
+        <button id="auth-resend" class="search-btn auth-submit" type="button">重新发送验证邮件</button>
+        <button id="auth-back-login" class="auth-text-btn" type="button">返回登录</button>
+      </div>
+    </div>
+    <div id="auth-user-view" hidden>
+      <h2 class="auth-title">我的账户</h2>
+      <p id="auth-user-email" class="auth-user-email"></p>
+      <p class="auth-hint">知天气的收藏城市和最近查看会同步到云端。</p>
+      <button id="auth-password-toggle" class="auth-text-btn" type="button" aria-expanded="false" aria-controls="auth-password-form">修改密码</button>
+      <form id="auth-password-form" class="auth-form auth-password-form" hidden novalidate>
+        <h3 class="auth-subtitle">修改密码</h3>
+        <label class="auth-field" for="auth-current-password">当前密码
+          <input id="auth-current-password" name="current-password" type="password" autocomplete="current-password" maxlength="128" required>
+        </label>
+        <label class="auth-field" for="auth-new-password">新密码
+          <input id="auth-new-password" name="new-password" type="password" autocomplete="new-password" maxlength="128" placeholder="8–128 位，含字母和数字" required>
+        </label>
+        <label class="auth-field" for="auth-new-password-confirm">确认新密码
+          <input id="auth-new-password-confirm" name="new-password-confirm" type="password" autocomplete="new-password" maxlength="128" required>
+        </label>
+        <p class="auth-field-hint">新密码需为 8–128 位，且至少包含一个字母和一个数字；保存后其他设备会退出登录。</p>
+        <p id="auth-password-error" class="auth-error" role="alert" hidden></p>
+        <button id="auth-password-submit" class="search-btn auth-submit" type="submit">保存新密码</button>
+        <button id="auth-password-cancel" class="auth-text-btn" type="button">取消</button>
+      </form>
+      <button id="auth-logout" class="search-btn auth-submit" type="button">退出登录</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="./js/config.js"></script>
+  <script src="./js/api.js"></script>
+  <script src="./js/account.js"></script>
 </body>
 </html>

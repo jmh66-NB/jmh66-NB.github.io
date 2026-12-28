@@ -2,13 +2,18 @@ const { test, expect } = require('@playwright/test');
 const { mockWeatherApis } = require('./helpers');
 const { mockConfig, makePlace, createFakeApi } = require('./auth-mock');
 
-test('未配置 API 时隐藏登录，游客收藏保存在本地', async ({ page }) => {
+test('未配置 API 时首页隐藏登录，天气页没有登录入口，游客收藏保存在本地', async ({ page }) => {
   await mockConfig(page, '');
   await mockWeatherApis(page);
 
+  await page.goto('/');
+  await expect(page.locator('#account-btn')).toBeHidden();
+  await expect(page.locator('#weather-btn')).toHaveAttribute('href', './weather/');
+
   await page.goto('/weather/');
   await expect(page.locator('.hero-name')).toHaveText('北京');
-  await expect(page.locator('#account-btn')).toBeHidden();
+  await expect(page.locator('#account-btn')).toHaveCount(0);
+  await expect(page.locator('#auth-dialog')).toHaveCount(0);
   await expect(page.locator('#favorite-btn')).toHaveAttribute('aria-pressed', 'false');
 
   await page.click('#favorite-btn');
@@ -29,19 +34,22 @@ test('未配置 API 时隐藏登录，游客收藏保存在本地', async ({ pag
   await expect(page.locator('#favorites-bar')).toBeHidden();
 });
 
-test('游客收藏与历史在注册并验证邮箱后合并，刷新保持登录并可退出', async ({ page }) => {
+test('游客收藏与历史在首页注册并验证邮箱后合并，刷新保持登录并可退出', async ({ page }) => {
   const fakeApi = createFakeApi();
   await mockConfig(page, '/__test_api');
   await mockWeatherApis(page);
   await fakeApi.install(page);
 
+  // 先在天气页以游客身份收藏并产生最近查看
   await page.goto('/weather/');
   await expect(page.locator('.hero-name')).toHaveText('北京');
-
   await page.click('#favorite-btn');
   await expect(page.locator('#favorites-bar')).toContainText('北京');
-  await expect(page.locator('#account-btn')).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('weather-app:history') || '[]').length)).toBeGreaterThan(0);
 
+  // 登录/注册入口在主站首页
+  await page.goto('/');
+  await expect(page.locator('#account-btn')).toBeVisible();
   await page.click('#account-btn');
   await expect(page.locator('#auth-dialog')).toBeVisible();
   await page.click('#auth-tab-register');
@@ -66,13 +74,13 @@ test('游客收藏与历史在注册并验证邮箱后合并，刷新保持登�
     fakeApi.state.calls.find((call) => call.method === 'POST' && call.path === '/sync')
   ).toBeUndefined();
 
-  await page.goto(`/weather/verify-email.html?token=${encodeURIComponent(email.token)}`);
+  // 验证页在站点根目录
+  await page.goto(`/verify-email.html?token=${encodeURIComponent(email.token)}`);
   await expect(page.locator('#verify-success')).toBeVisible();
-  await expect(page.locator('#verify-success-text')).toContainText('返回知天气登录');
+  await expect(page.locator('#verify-success-text')).toContainText('返回首页登录');
   expect(new URL(page.url()).search).toBe('');
 
-  await page.goto('/weather/');
-  await expect(page.locator('.hero-name')).toHaveText('北京');
+  await page.goto('/');
   await page.click('#account-btn');
   await expect(page.locator('#auth-dialog')).toBeVisible();
   await page.fill('#auth-email', 'newuser@example.com');
@@ -81,26 +89,41 @@ test('游客收藏与历史在注册并验证邮箱后合并，刷新保持登�
 
   await expect(page.locator('#auth-dialog')).toBeHidden();
   await expect(page.locator('#account-label')).toHaveText('账户');
+  // 首页登录自身不合并天气数据
+  expect(
+    fakeApi.state.calls.some((call) => call.method === 'POST' && call.path === '/sync')
+  ).toBe(false);
+
+  // 打开天气页时静默识别登录状态，并补做游客数据合并
+  await page.goto('/weather/');
+  await expect(page.locator('.hero-name')).toHaveText('北京');
   await expect(page.locator('#favorites-bar')).toContainText('北京');
+  await expect(page.locator('#account-btn')).toHaveCount(0);
+  await expect(page.locator('#auth-dialog')).toHaveCount(0);
+  await expect
+    .poll(() => fakeApi.state.calls.filter((call) => call.method === 'POST' && call.path === '/sync').length)
+    .toBeGreaterThan(0);
 
   const syncCall = fakeApi.state.calls.find((call) => call.method === 'POST' && call.path === '/sync');
-  expect(syncCall).toBeTruthy();
   expect(syncCall.body.favorites.map((place) => place.name)).toContain('北京');
   expect(syncCall.body.history.map((place) => place.name)).toContain('北京');
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('weather-app:favorites')))
+    .toBe('[]');
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('weather-app:history')))
+    .toBe('[]');
 
   const session = await page.evaluate(() => JSON.parse(localStorage.getItem('weather-app:session') || 'null'));
   expect(session.user.email).toBe('newuser@example.com');
 
-  const guestFavorites = await page.evaluate(() => JSON.parse(localStorage.getItem('weather-app:favorites') || '[]'));
-  const guestHistory = await page.evaluate(() => JSON.parse(localStorage.getItem('weather-app:history') || '[]'));
-  expect(guestFavorites).toEqual([]);
-  expect(guestHistory).toEqual([]);
-
   await page.reload();
   await expect(page.locator('.hero-name')).toHaveText('北京');
-  await expect(page.locator('#account-label')).toHaveText('账户');
   await expect(page.locator('#favorites-bar')).toContainText('北京');
 
+  // 回到首页仍保持登录，可在首页退出
+  await page.goto('/');
+  await expect(page.locator('#account-label')).toHaveText('账户');
   await page.click('#account-btn');
   await expect(page.locator('#auth-user-view')).toBeVisible();
   await expect(page.locator('#auth-user-email')).toHaveText('newuser@example.com');
@@ -108,18 +131,21 @@ test('游客收藏与历史在注册并验证邮箱后合并，刷新保持登�
 
   await expect(page.locator('#auth-dialog')).toBeHidden();
   await expect(page.locator('#account-label')).toHaveText('登录');
-  await expect(page.locator('#favorites-bar')).toBeHidden();
   const sessionAfterLogout = await page.evaluate(() => localStorage.getItem('weather-app:session'));
   expect(sessionAfterLogout).toBeNull();
+
+  // 退出后天气页回到游客状态；之前合并掉的游客收藏不会重新出现
+  await page.goto('/weather/');
+  await expect(page.locator('.hero-name')).toHaveText('北京');
+  await expect(page.locator('#favorites-bar')).toBeHidden();
 });
 
 test('注册前端校验新密码规则，弱密码不会发送注册请求', async ({ page }) => {
   const fakeApi = createFakeApi();
   await mockConfig(page, '/__test_api');
-  await mockWeatherApis(page);
   await fakeApi.install(page);
 
-  await page.goto('/weather/');
+  await page.goto('/');
   await page.click('#account-btn');
   await page.click('#auth-tab-register');
 
@@ -142,10 +168,9 @@ test('未验证账号登录后提示验证并可重发，无效验证链接有�
   const fakeApi = createFakeApi();
   fakeApi.seedUser('pending@example.com', 'password123', { verified: false });
   await mockConfig(page, '/__test_api');
-  await mockWeatherApis(page);
   await fakeApi.install(page);
 
-  await page.goto('/weather/');
+  await page.goto('/');
   await page.click('#account-btn');
   await page.fill('#auth-email', 'pending@example.com');
   await page.fill('#auth-password', 'password123');
@@ -168,11 +193,11 @@ test('未验证账号登录后提示验证并可重发，无效验证链接有�
   await expect(page.locator('#auth-verify-view')).toBeHidden();
   await expect(page.locator('#auth-email')).toHaveValue('pending@example.com');
 
-  await page.goto('/weather/verify-email.html?token=not-a-real-token');
+  await page.goto('/verify-email.html?token=not-a-real-token');
   await expect(page.locator('#verify-error')).toBeVisible();
   await expect(page.locator('#verify-error-text')).toContainText('验证链接无效或已过期');
 
-  await page.goto('/weather/verify-email.html');
+  await page.goto('/verify-email.html');
   await expect(page.locator('#verify-error')).toBeVisible();
   await expect(page.locator('#verify-error-text')).toContainText('缺少必要参数');
 });
@@ -182,10 +207,9 @@ test('账户内修改密码：错误提示在表单内显示，成功后旧密�
   const user = fakeApi.seedUser('changepw@example.com', 'password123');
   fakeApi.state.sessions.set('other-device-token', user.id);
   await mockConfig(page, '/__test_api');
-  await mockWeatherApis(page);
   await fakeApi.install(page);
 
-  await page.goto('/weather/');
+  await page.goto('/');
   await page.click('#account-btn');
   await page.fill('#auth-email', user.email);
   await page.fill('#auth-password', 'password123');
@@ -230,7 +254,7 @@ test('账户内修改密码：错误提示在表单内显示，成功后旧密�
   await expect(page.locator('#account-label')).toHaveText('账户');
 });
 
-test('登录已有账号读取云端数据，收藏和清空历史同步到后端', async ({ page }) => {
+test('首页登录后打开天气页会静默识别账号，收藏和清空历史同步到后端', async ({ page }) => {
   const fakeApi = createFakeApi();
   const user = fakeApi.seedUser('alice@example.com', 'password123');
   fakeApi.seedFavorites(user, [makePlace('成都', 30.66667, 104.06667)]);
@@ -240,20 +264,19 @@ test('登录已有账号读取云端数据，收藏和清空历史同步到后�
   await mockWeatherApis(page);
   await fakeApi.install(page);
 
-  await page.goto('/weather/');
-  await expect(page.locator('.hero-name')).toHaveText('北京');
-  await expect(page.locator('#favorite-btn')).toHaveAttribute('aria-pressed', 'false');
-
+  await page.goto('/');
   await page.click('#account-btn');
-  await expect(page.locator('#auth-dialog')).toBeVisible();
   await page.fill('#auth-email', 'alice@example.com');
   await page.fill('#auth-password', 'password123');
   await page.click('#auth-submit');
-
   await expect(page.locator('#auth-dialog')).toBeHidden();
   await expect(page.locator('#account-label')).toHaveText('账户');
+
+  await page.goto('/weather/');
+  await expect(page.locator('.hero-name')).toHaveText('北京');
   await expect(page.locator('#favorites-bar')).toContainText('成都');
   await expect(page.locator('#history-bar')).toContainText('成都');
+  await expect(page.locator('#favorite-btn')).toHaveAttribute('aria-pressed', 'false');
 
   await page.click('#favorite-btn');
   await expect(page.locator('#favorite-btn')).toHaveAttribute('aria-pressed', 'true');
@@ -285,18 +308,22 @@ test('登录已有账号读取云端数据，收藏和清空历史同步到后�
 test('云端收藏失败时回滚并提示', async ({ page }) => {
   const fakeApi = createFakeApi();
   const user = fakeApi.seedUser('failure@example.com', 'password123');
+  // 种子收藏用于确认天气页已完成会话恢复，再测试收藏失败回滚
+  fakeApi.seedFavorites(user, [makePlace('成都', 30.66667, 104.06667)]);
   await mockConfig(page, '/__test_api');
   await mockWeatherApis(page);
   await fakeApi.install(page);
 
-  await page.goto('/weather/');
-  await expect(page.locator('.hero-name')).toHaveText('北京');
-
+  await page.goto('/');
   await page.click('#account-btn');
   await page.fill('#auth-email', user.email);
   await page.fill('#auth-password', 'password123');
   await page.click('#auth-submit');
   await expect(page.locator('#account-label')).toHaveText('账户');
+
+  await page.goto('/weather/');
+  await expect(page.locator('.hero-name')).toHaveText('北京');
+  await expect(page.locator('#favorites-bar')).toContainText('成都');
   await expect(page.locator('#favorite-btn')).toHaveAttribute('aria-pressed', 'false');
 
   fakeApi.state.failNext = {
@@ -309,6 +336,6 @@ test('云端收藏失败时回滚并提示', async ({ page }) => {
 
   await page.click('#favorite-btn');
   await expect(page.locator('#favorite-btn')).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('#favorites-bar')).toBeHidden();
+  await expect(page.locator('#favorites-bar')).not.toContainText('北京');
   await expect(page.locator('#toast')).toContainText('收藏同步失败');
 });

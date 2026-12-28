@@ -2,7 +2,7 @@
 
 一个以原生前端为主的城市天气查询应用。输入城市名即可查看实时天气、未来 24 小时逐小时预报和 7 日预报，配有原生 SVG 趋势图，支持离线使用、可安装为 PWA，界面背景会随天气与昼夜变化，适配手机端。
 
-前端不依赖后端也能以游客模式完整使用；当前线上已接入 **Netlify Functions + TiDB Cloud**，启用**邮箱验证登录、修改密码、收藏城市和最近查看的跨设备云端同步**。本项目适合作为 Web 前端／全栈课程期末作品：无需注册天气 API 密钥、无需前端构建工具。
+前端不依赖后端也能以游客模式完整使用；站点账号与云同步由 **Netlify Functions + TiDB Cloud** 提供。登录入口已经移到站点首页，知天气页不再显示登录按钮；登录后天气页会静默读取同一份会话，继续同步收藏城市与最近查看。本项目适合作为 Web 前端／全栈课程期末作品：无需注册天气 API 密钥、无需前端构建工具。
 
 ## 界面预览
 
@@ -12,7 +12,7 @@
 
 <p align="center"><img src="docs/preview-mobile.png" alt="知天气手机端预览" width="300"></p>
 
-> 预览图为早期游客模式截图；线上 `apiBase` 已配置，顶栏会显示“登录”入口。
+> 预览图为早期游客模式截图；登录入口已经移到站点首页，天气页顶栏不再显示登录按钮。
 
 ## 功能特性
 
@@ -21,9 +21,9 @@
 - **天气指标**：相对湿度、风速与风向、气压、当前降水、紫外线指数、空气质量 AQI（含等级）。
 - **未来 24 小时**：原生 SVG 趋势图（气温曲线 + 降水概率柱状图），加上逐小时天气图标与温度列表，横向滚动查看。
 - **7 日预报**：天气图标、降水概率、最高/最低气温，用温度区间条对比冷暖。
-- **收藏城市**：Hero 星标和“我的收藏”栏（最多 20 个）；游客收藏保存本地，登录后同步云端。
-- **邮箱验证与云端同步**：邮箱 + 密码注册，需点击 QQ 邮箱验证链接后才能登录；登录时自动合并游客收藏与最近查看；支持退出、刷新保持登录与跨设备同步。
-- **账户安全**：注册与修改密码要求 8–128 位且同时包含字母和数字；登录后可在“我的账户”修改密码，保存后其他设备会话失效；验证邮件 24 小时有效、可重发。
+- **收藏城市**：Hero 星标和“我的收藏”栏（最多 20 个）；游客收藏保存本地，站点账号登录后同步云端（登录入口在首页）。
+- **邮箱验证与云端同步**：站点账号在首页注册/登录，注册需点击 QQ 邮箱验证链接后才能登录；天气页自动读取首页登录状态，在下次打开时合并游客收藏与最近查看，并继续跨设备同步。
+- **账户安全**：注册与修改密码要求 8–128 位且同时包含字母和数字；在首页“我的账户”修改密码后其他设备会话失效；验证邮件 24 小时有效、可重发。
 - **PWA 与离线模式**：可安装到桌面；断网后仍能打开应用外壳并显示上次缓存的天气，并提示缓存时间；恢复网络后自动刷新。
 - **°C / °F 切换**：一键单位换算，全部显示与趋势图同步更新，并记住偏好。
 - **最近查看**：游客保留最近 6 条；登录后云端保留最近 20 条、页面展示 6 条；可清空。
@@ -54,15 +54,18 @@
 
 ```
 site/                                     # 站点仓库根目录
-├─ index.html                             # 小项目基地首页
-├─ weather/                               # 知天气前端
-│  ├─ index.html / verify-email.html      # 页面结构（登录弹窗、收藏栏、邮箱验证页）
-│  ├─ manifest.webmanifest / sw.js        # PWA（缓存版本 v5，不缓存 /api）
-│  ├─ css/style.css                       # 样式、主题、图表、弹窗
-│  ├─ js/config.js                        # 公共配置：apiBase（当前指向 Netlify 后端）
-│  ├─ js/api.js                           # 云端 API 客户端
-│  ├─ js/app.js                           # 天气、图表、登录、收藏、同步、PWA
-│  ├─ js/verify-email.js                  # 邮箱验证页脚本
+├─ index.html                             # 游戏主站（九宫格游戏位、账号入口、天气预报按钮）
+├─ verify-email.html                      # 邮箱验证页（站点根目录）
+├─ css/site.css / account.css             # 主站样式，以及账号弹窗/验证页样式
+├─ js/config.js                           # 全站共享配置：apiBase（当前指向 Netlify 后端）
+├─ js/api.js                              # 全站共享云端 API 客户端
+├─ js/account.js                          # 首页登录、注册、邮箱验证、修改密码、退出
+├─ js/verify-email.js                     # 邮箱验证页脚本
+├─ weather/                               # 知天气前端（无登录入口）
+│  ├─ index.html                          # 页面结构（搜索、天气、收藏栏）
+│  ├─ manifest.webmanifest / sw.js        # PWA（缓存版本 v6，不缓存 /api）
+│  ├─ css/style.css                       # 天气主题、图表等样式（无账号弹窗样式）
+│  ├─ js/app.js                           # 天气、图表、收藏、静默会话恢复与同步、PWA
 │  ├─ assets/icons/                       # PWA 图标
 │  └─ docs/                               # 预览图
 ├─ api/index.mjs                          # Vercel 备用入口（复用同一份业务逻辑）
@@ -93,7 +96,7 @@ npm run serve
 
 浏览器访问 <http://127.0.0.1:8139/weather/>（站点首页为 <http://127.0.0.1:8139/>）。
 
-当前 `weather/js/config.js` 已指向线上 Netlify 后端，所以本地打开也能注册登录。如果把 `apiBase` 留空，登录入口会自动隐藏，天气、收藏（本地）、PWA 等仍可正常使用。
+当前根目录 `js/config.js` 已指向线上 Netlify 后端。登录和注册在站点首页完成；如果把 `apiBase` 留空，首页账号入口会自动隐藏，天气页仍以游客模式使用收藏（本地）、天气和 PWA。天气页本身在任何情况下都不显示登录入口。
 
 ### 云端登录部署（当前：Netlify Functions + TiDB Cloud）
 
@@ -102,7 +105,7 @@ npm run serve
 - API：<https://jmh66-weather.netlify.app/api>
 - 健康检查：<https://jmh66-weather.netlify.app/api/health>（返回 `{"ok":true,"db":true}`）
 - Netlify 站点名：`jmh66-weather`
-- `weather/js/config.js` 的 `apiBase`：`https://jmh66-weather.netlify.app/api`
+- 根目录 `js/config.js` 的 `apiBase`：`https://jmh66-weather.netlify.app/api`
 - 数据库：TiDB Cloud Starter（MySQL 兼容）；表结构在 `db/schema.sql`
 
 后端是用 **Netlify CLI 从本机手动部署**的（站点没有连接 GitHub 自动构建）。在 `site/` 下修改后端后，执行下面的命令即可重新发布：
@@ -111,7 +114,7 @@ npm run serve
 npx netlify-cli deploy --prod --site jmh66-weather --no-build
 ```
 
-Netlify 站点环境变量中已配置 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER`（只有业务表读写权限的专用账号）、`MYSQL_PASSWORD`、`MYSQL_DATABASE`、`MYSQL_SSL`，以及发信用的 `SMTP_HOST`、`SMTP_PORT`、`SMTP_SECURE`、`SMTP_USER`、`SMTP_PASS`（QQ 邮箱授权码）、`MAIL_FROM`、`PUBLIC_APP_URL`。
+Netlify 站点环境变量中已配置 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER`（只有业务表读写权限的专用账号）、`MYSQL_PASSWORD`、`MYSQL_DATABASE`、`MYSQL_SSL`，以及发信用的 `SMTP_HOST`、`SMTP_PORT`、`SMTP_SECURE`、`SMTP_USER`、`SMTP_PASS`（QQ 邮箱授权码）、`MAIL_FROM`、`PUBLIC_APP_URL`（站点根地址 `https://jmh66-nb.github.io`，验证页为 `/verify-email.html`）。
 
 本地 `.env` 用于初始化数据库、迁移和测试，除了应用账号外还保存仅本机使用的 `MYSQL_ADMIN_USER`、`MYSQL_ADMIN_PASSWORD`（迁移、测试清表需要 DDL；**不要配置到 Netlify**）和 `MAIL_TRANSPORT=capture` 等测试变量。**不要提交 `.env`**。
 
@@ -166,14 +169,14 @@ Netlify 站点环境变量中已配置 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER
 - `sw.js` 在安装时预缓存应用外壳（页面、CSS、JS、manifest、图标）；同一版本内：
   - 页面导航请求使用 **network-first**，网络不可用时回退到缓存的 `index.html`；
   - 同源静态资源使用 **cache-first**；
-  - `js/config.js` 使用 **network-first**：以后填入部署平台的 `apiBase` 时无需升级 Service Worker 版本即可生效；
+  - 共享的 `../js/config.js` 使用 **network-first**：以后填入部署平台的 `apiBase` 时无需升级 Service Worker 版本即可生效；
   - 跨域天气接口不经过 Service Worker 缓存；
   - 同源 `/api/*` 请求直接放行，不缓存登录令牌和用户数据。
 - 天气数据另外保存在 `localStorage` 的 `weather-app:forecast-cache` 中（最多 6 个城市）。请求失败时自动读取对应城市的缓存并展示“离线模式 / 更新失败”横幅。
 - 登录用户的收藏和最近查看会按用户 ID 缓存在本地，用于刷新恢复和离线查看；离线状态下不执行云端写操作。
 - 恢复网络后会监听 `online` 事件并自动刷新天气；也可以用横幅上的“重试”按钮手动刷新。
 - 浏览器支持 `beforeinstallprompt` 时，顶栏会出现“安装到桌面”按钮；iOS Safari 可使用“分享 → 添加到主屏幕”。
-- **发布新版本时**：修改静态资源后请递增 `sw.js` 中的 `CACHE_VERSION`（当前为 v3），这样浏览器才会更新缓存。需要重置本地数据时，可在浏览器开发者工具的 Application 面板清除站点数据。
+- **发布新版本时**：修改静态资源后请递增 `sw.js` 中的 `CACHE_VERSION`（当前为 v6），这样浏览器才会更新缓存。需要重置本地数据时，可在浏览器开发者工具的 Application 面板清除站点数据。
 
 ## 测试与 CI
 
@@ -201,18 +204,19 @@ docker run -d --name weather-mysql-test \
 
 Playwright 测试用模拟数据替换 Open-Meteo 和 `/api`，不依赖真实网络，覆盖：
 
-- 首页卡片跳转、首屏渲染、24 小时与 7 日列表、趋势图 SVG 与降水柱状图；
+- 首页右上角天气按钮跳转、首屏渲染、24 小时与 7 日列表、趋势图 SVG 与降水柱状图；
+- 首页九个游戏位（2 个可玩游戏 + 7 个占位）、右上角天气按钮和账号入口、手机宽度无横向溢出；
 - 搜索联想、切换城市、最近查看持久化与刷新恢复；
 - °C/°F 切换后天气与图表同步；
 - 接口失败错误卡与重试恢复；
 - 375px 移动端无横向溢出、图表宽度自适应；
 - manifest 与图标可访问、Service Worker 注册成功；
 - 断网后通过缓存展示天气、恢复网络自动刷新；无缓存断网时错误卡与重试；
-- 未配置 API 时隐藏登录、游客收藏本地持久化；
+- 未配置 API 时首页隐藏账号入口、天气页没有登录 UI、游客收藏本地持久化；
 - 注册后进入待验证状态、验证页成功、未验证登录提示与重发、无效验证链接提示；
-- 注册并验证邮箱后游客收藏/历史合并、刷新恢复登录、退出清理；
+- 首页注册并验证邮箱后返回首页登录，打开天气页时自动合并游客收藏/历史、刷新恢复登录、首页退出后天气页回到游客状态；
 - 前端密码规则校验、账户内修改密码（错误提示、成功、旧密码失效）；
-- 登录读取云端数据、收藏与清空历史同步、云端失败回滚。
+- 首页登录后天气页静默识别账号、读取云端数据、收藏与清空历史同步、云端失败回滚。
 
 API 集成测试直接调用共享 API handler 和真实 MySQL（CI 中使用 `mysql:8` 服务容器），包含模拟 Vercel `__weather_path` 重写，覆盖健康检查与 CORS、注册需邮箱验证、令牌过期/重放/重发失效、验证邮件发送限流与失败回滚、注册密码规则、修改密码及多会话撤销、登录/退出、重复邮箱、错误密码、过期会话、收藏上限与不同用户隔离、历史裁剪与清空、游客数据 sync 合并。
 
@@ -227,14 +231,14 @@ API 集成测试直接调用共享 API handler 和真实 MySQL（CI 中使用 `m
 5. **PWA 缓存策略**：区分页面导航、同源静态资源、API 与跨域请求，分别采用 network-first、cache-first、直通策略；缓存名带版本号，激活时清理旧缓存。
 6. **离线数据兜底**：天气数据单独缓存到 `localStorage`，断网或接口失败时展示缓存与时间戳；通过 `online`/`offline` 事件自动恢复刷新。
 7. **登录认证与账户安全**：Node `crypto.scrypt` 加盐哈希密码；登录生成 32 字节随机 token，数据库只保存 SHA-256 哈希；每个请求通过 `Authorization: Bearer` 校验会话。注册要求邮箱验证，验证令牌 24 小时有效且只存哈希；修改密码需要当前密码，并在同一事务中撤销其他会话。MySQL 没有 RLS，因此权限隔离由 API 的所有查询强制带上 `user_id` 实现，并用集成测试覆盖跨用户访问。
-8. **游客数据合并**：游客收藏和历史先存本地，登录后通过一次 `POST /api/sync` 事务合并；成功后才清理本地游客数据；使用 `city_key` 去重，收藏上限 20、服务端历史裁剪为 20 条。
+8. **游客数据合并**：游客收藏和历史先存本地；首页登录后，天气页在下次打开时检测到游客数据，通过一次 `POST /api/sync` 事务合并；成功后才清理本地游客数据；使用 `city_key` 去重，收藏上限 20、服务端历史裁剪为 20 条。
 9. **前后端分离与 CORS**：前端仍在 GitHub Pages，后端独立部署在 Netlify Functions（仓库也保留了 Vercel 备用入口）；用令牌而不是 Cookie，避免跨站 Cookie 限制；CORS 只对白名单来源开放。
 10. **天气主题与温度区间条**：`themeFor(code, isDay)` 切换 8 套渐变背景；7 日温度条按整体最低/最高温计算百分比位置，切换 °F 后图形不错位。
 11. **安全细节**：接口文本经过 `escapeHtml` 或 `textContent` 输出；SQL 参数化；错误响应不暴露 SQL 或堆栈；数据库密码、QQ 邮箱授权码只在服务端环境变量；生产站点的数据库账号只有业务表读写权限。
 
 ## 常见问题
 
-- **为什么首页/线上没有登录按钮？** 当前线上已启用；如果以后把 `weather/js/config.js` 的 `apiBase` 留空，登录入口会自动隐藏并进入游客模式。
+- **为什么天气页没有登录按钮？** 登录、注册、邮箱验证和修改密码都已经移到站点首页的账号入口；天气页只静默读取首页产生的登录状态。如果以后把根目录 `js/config.js` 的 `apiBase` 留空，首页账号入口会自动隐藏，天气页仍以游客模式使用。
 - **后端需要一直付费吗？** 目前使用 Netlify 免费版 + TiDB Cloud Starter 免费 MySQL；免费层有额度、性能和备份限制，个人课程项目足够。
 - **QQ 登录呢？** 本轮没有实现。QQ 互联网站应用需要自有域名、QQ 互联开发者与网站应用审核（标准流程还要求 ICP 备案），后续有资质时可在 `oauth_accounts` 基础上新增 OAuth 接口。
 - **忘记密码怎么办？** 当前还没有自助找回密码功能。已登录时可以在“我的账户”修改密码；忘记密码暂时无法自助重置，需要后续接入邮件重置流程。

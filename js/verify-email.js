@@ -45,7 +45,7 @@
       const result = await api.verifyEmail(token);
       els.successText.textContent = result && result.alreadyVerified
         ? '这个邮箱已经验证过了，可以直接返回登录。'
-        : '现在可以返回知天气登录了。';
+        : '现在可以返回首页登录了。';
       showState('success');
     } catch (error) {
       els.errorText.textContent = error && error.message

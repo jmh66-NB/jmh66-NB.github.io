@@ -13,7 +13,7 @@
 </head>
 <body data-theme="clear-day">
   <header class="topbar">
-    <a class="brand" href="./" aria-label="知天气首页">
+    <a class="brand" href="../" aria-label="返回小项目基地">
       <span class="brand-icon" aria-hidden="true">⛅</span>
       <span class="brand-text">知天气<small>Weather</small></span>
     </a>
@@ -28,13 +28,6 @@
     </div>
 
     <div class="top-actions">
-      <button id="account-btn" class="icon-btn account-btn" type="button" title="登录" aria-label="登录或注册" hidden>
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="8" r="3.5"/>
-          <path d="M5 20a7 7 0 0 1 14 0"/>
-        </svg>
-        <span id="account-label" class="account-label">登录</span>
-      </button>
       <button id="install-btn" class="icon-btn install-btn" type="button" title="安装到桌面" aria-label="安装应用到桌面" hidden>
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 4v11"/>
@@ -96,63 +89,6 @@
     </div>
   </main>
 
-  <dialog id="auth-dialog" class="auth-dialog" aria-label="登录与账户">
-    <button id="auth-close" class="auth-close" type="button" aria-label="关闭登录窗口">×</button>
-    <div id="auth-guest-view">
-      <div id="auth-form-view">
-        <h2 id="auth-title" class="auth-title">登录知天气</h2>
-        <p class="auth-hint">登录后，收藏城市和最近查看会在不同设备之间同步；注册后需要验证邮箱才能登录。</p>
-        <div class="auth-tabs" role="tablist" aria-label="登录或注册">
-          <button id="auth-tab-login" class="auth-tab is-active" type="button" role="tab" aria-selected="true">登录</button>
-          <button id="auth-tab-register" class="auth-tab" type="button" role="tab" aria-selected="false">注册</button>
-        </div>
-        <form id="auth-form" class="auth-form" novalidate>
-          <label class="auth-field" for="auth-email">邮箱
-            <input id="auth-email" name="email" type="email" autocomplete="email" maxlength="254" placeholder="name@example.com" required>
-          </label>
-          <label class="auth-field" for="auth-password">密码
-            <input id="auth-password" name="password" type="password" autocomplete="current-password" maxlength="128" placeholder="8–128 位，含字母和数字" required>
-          </label>
-          <p id="auth-password-hint" class="auth-field-hint" hidden>注册密码需为 8–128 位，且至少包含一个字母和一个数字</p>
-          <label id="auth-confirm-field" class="auth-field" for="auth-confirm" hidden>确认密码
-            <input id="auth-confirm" name="confirm" type="password" autocomplete="new-password" maxlength="128" placeholder="再输入一次密码">
-          </label>
-          <p id="auth-error" class="auth-error" role="alert" hidden></p>
-          <button id="auth-submit" class="search-btn auth-submit" type="submit">登录</button>
-        </form>
-      </div>
-      <div id="auth-verify-view" hidden>
-        <h2 class="auth-title">验证你的邮箱</h2>
-        <p class="auth-hint">验证邮件已发送到 <strong id="auth-verify-email" class="auth-verify-email"></strong>。请在 24 小时内点击邮件里的链接完成验证。</p>
-        <p id="auth-verify-message" class="auth-hint auth-verify-message" role="status" hidden></p>
-        <button id="auth-resend" class="search-btn auth-submit" type="button">重新发送验证邮件</button>
-        <button id="auth-back-login" class="auth-text-btn" type="button">返回登录</button>
-      </div>
-    </div>
-    <div id="auth-user-view" hidden>
-      <h2 class="auth-title">我的账户</h2>
-      <p id="auth-user-email" class="auth-user-email"></p>
-      <p class="auth-hint">收藏城市和最近查看会同步到云端。</p>
-      <button id="auth-password-toggle" class="auth-text-btn" type="button" aria-expanded="false" aria-controls="auth-password-form">修改密码</button>
-      <form id="auth-password-form" class="auth-form auth-password-form" hidden novalidate>
-        <h3 class="auth-subtitle">修改密码</h3>
-        <label class="auth-field" for="auth-current-password">当前密码
-          <input id="auth-current-password" name="current-password" type="password" autocomplete="current-password" maxlength="128" required>
-        </label>
-        <label class="auth-field" for="auth-new-password">新密码
-          <input id="auth-new-password" name="new-password" type="password" autocomplete="new-password" maxlength="128" placeholder="8–128 位，含字母和数字" required>
-        </label>
-        <label class="auth-field" for="auth-new-password-confirm">确认新密码
-          <input id="auth-new-password-confirm" name="new-password-confirm" type="password" autocomplete="new-password" maxlength="128" required>
-        </label>
-        <p class="auth-field-hint">新密码需为 8–128 位，且至少包含一个字母和一个数字；保存后其他设备会退出登录。</p>
-        <p id="auth-password-error" class="auth-error" role="alert" hidden></p>
-        <button id="auth-password-submit" class="search-btn auth-submit" type="submit">保存新密码</button>
-        <button id="auth-password-cancel" class="auth-text-btn" type="button">取消</button>
-      </form>
-      <button id="auth-logout" class="search-btn auth-submit" type="button">退出登录</button>
-    </div>
-  </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
@@ -160,8 +96,8 @@
     <p class="noscript-tip">请启用 JavaScript 以使用天气查询功能。</p>
   </noscript>
 
-  <script src="js/config.js"></script>
-  <script src="js/api.js"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/api.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

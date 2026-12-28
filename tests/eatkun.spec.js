@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 
-test('首页第三张卡片可以进入鸡你太美，欢迎层和资源正常', async ({ page }) => {
+test('首页可以进入鸡你太美，欢迎层和资源正常', async ({ page }) => {
   const externalRequests = [];
   page.on('request', (request) => {
     if (!request.url().startsWith('http://127.0.0.1:8139/')) {
