@@ -225,6 +225,67 @@
   border-radius: 10px;
 }
 
+.auth-records {
+  padding: 10px 12px;
+  margin: 2px 0 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.auth-records-title {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.auth-records-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 142px;
+  padding: 0;
+  margin: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.auth-record {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.auth-record-device {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.auth-record-meta {
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.auth-records-empty {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.auth-logout-all {
+  color: var(--danger);
+  border-color: var(--danger-border);
+}
+
+.auth-logout-all:hover {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+
 .auth-check {
   display: flex;
   gap: 8px;

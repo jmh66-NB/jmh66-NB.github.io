@@ -57,6 +57,23 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS login_attempts (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  email VARCHAR(254) NOT NULL,
+  user_id BIGINT UNSIGNED NULL,
+  success TINYINT(1) NOT NULL DEFAULT 0,
+  request_ip VARCHAR(64) NULL,
+  user_agent VARCHAR(255) NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  KEY idx_login_attempts_email_success_created (email, success, created_at),
+  KEY idx_login_attempts_ip_success_created (request_ip, success, created_at),
+  KEY idx_login_attempts_user_success_created (user_id, success, created_at),
+  KEY idx_login_attempts_success_created (success, created_at),
+  CONSTRAINT fk_login_attempts_user
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 为将来的 QQ 登录预留，本轮不提供对应接口
 CREATE TABLE IF NOT EXISTS oauth_accounts (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,

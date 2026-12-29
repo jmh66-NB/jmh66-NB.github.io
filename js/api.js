@@ -72,6 +72,12 @@
     logout(token) {
       return request('/auth/logout', { method: 'POST', token });
     },
+    logoutAll(token) {
+      return request('/auth/logout-all', { method: 'POST', token });
+    },
+    loginRecords(token) {
+      return request('/auth/login-records', { token });
+    },
     changePassword(token, currentPassword, newPassword) {
       return request('/auth/password', {
         method: 'POST',

@@ -30,6 +30,7 @@ function createFakeApi() {
     emails: [],
     verificationTokens: new Map(),
     passwordResetTokens: new Map(),
+    loginRecords: [],
     nextUserId: 1,
     nextToken: 1,
     failNext: null,
@@ -161,7 +162,15 @@ function createFakeApi() {
             },
           });
         }
-        return respond(200, { token: issueToken(found), user: publicUser(found) });
+        const loginToken = issueToken(found);
+        state.loginRecords.push({
+          id: state.loginRecords.length + 1,
+          userId: found.id,
+          ip: '198.51.100.10',
+          userAgent: request.headers()['user-agent'] || '',
+          createdAt: new Date().toISOString(),
+        });
+        return respond(200, { token: loginToken, user: publicUser(found) });
       }
 
       if (method === 'POST' && path === '/auth/verify-email') {
@@ -289,6 +298,28 @@ function createFakeApi() {
         }
         state.sessions.delete(token);
         return respond(204);
+      }
+
+      if (method === 'POST' && path === '/auth/logout-all') {
+        if (!user || !token) {
+          return respond(401, { error: { code: 'UNAUTHORIZED', message: '请先登录' } });
+        }
+        for (const [sessionToken, userId] of [...state.sessions.entries()]) {
+          if (userId === user.id) state.sessions.delete(sessionToken);
+        }
+        return respond(204);
+      }
+
+      if (method === 'GET' && path === '/auth/login-records') {
+        if (!user) {
+          return respond(401, { error: { code: 'UNAUTHORIZED', message: '请先登录' } });
+        }
+        return respond(200, {
+          records: state.loginRecords
+            .filter((record) => record.userId === user.id)
+            .slice(-10)
+            .reverse(),
+        });
       }
 
       if (method === 'GET' && path === '/auth/me') {

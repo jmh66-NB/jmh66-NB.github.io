@@ -46,12 +46,14 @@ async function call(path, {
   token,
   origin = ALLOWED_ORIGIN,
   ip = nextTestIp(),
+  userAgent,
 } = {}) {
   const headers = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (token) headers.authorization = `Bearer ${token}`;
   if (origin) headers.origin = origin;
   if (ip) headers['x-nf-client-connection-ip'] = ip;
+  if (userAgent) headers['user-agent'] = userAgent;
 
   const response = await handler(
     new Request(`${API_BASE}${path}`, {
@@ -163,6 +165,7 @@ before(async () => {
 beforeEach(async () => {
   await admin.query('SET FOREIGN_KEY_CHECKS = 0');
   for (const table of [
+    'login_attempts',
     'password_reset_tokens',
     'email_verifications',
     'sessions',
@@ -998,4 +1001,124 @@ test('重置令牌过期/伪造/重发失效，未验证账号重置后可直接
     ['unverified-reset@example.com']
   );
   assert.ok(userRows[0].email_verified_at);
+});
+
+test('登录失败限流：同一邮箱连续失败 5 次后暂时拒绝，成功登录会清除失败计数', async () => {
+  await register('login-limit@example.com', 'password123');
+
+  for (let i = 0; i < 5; i += 1) {
+    const failed = await call('/auth/login', {
+      method: 'POST',
+      body: { email: 'login-limit@example.com', password: `wrong-password-${i}` },
+    });
+    assert.equal(failed.status, 401, failed.text);
+    assert.equal(failed.json.error.code, 'INVALID_CREDENTIALS');
+  }
+
+  const blocked = await call('/auth/login', {
+    method: 'POST',
+    body: { email: 'login-limit@example.com', password: 'password123' },
+  });
+  assert.equal(blocked.status, 429, blocked.text);
+  assert.equal(blocked.json.error.code, 'TOO_MANY_ATTEMPTS');
+
+  // 使 5 次失败移出 15 分钟窗口后，正确密码可以重新登录
+  await admin.execute(
+    'UPDATE login_attempts SET created_at = ? WHERE email = ? AND success = 0',
+    [formatUtcDateTime(new Date(Date.now() - 20 * 60 * 1000)), 'login-limit@example.com']
+  );
+  const recovered = await call('/auth/login', {
+    method: 'POST',
+    body: { email: 'login-limit@example.com', password: 'password123' },
+  });
+  assert.equal(recovered.status, 200, recovered.text);
+
+  const [failureRows] = await admin.query(
+    'SELECT COUNT(*) AS n FROM login_attempts WHERE email = ? AND success = 0',
+    ['login-limit@example.com']
+  );
+  assert.equal(Number(failureRows[0].n), 0, '成功登录后应清除该邮箱的失败计数');
+});
+
+test('登录失败限流：同一来源 IP 连续失败 20 次后拒绝该 IP 登录', async () => {
+  await register('ip-limit@example.com', 'password123');
+  const blockedIp = '203.0.113.70';
+
+  for (let i = 0; i < 20; i += 1) {
+    const failed = await call('/auth/login', {
+      method: 'POST',
+      body: { email: `ip-probe-${i}@example.com`, password: 'wrong-password' },
+      ip: blockedIp,
+    });
+    assert.equal(failed.status, 401, failed.text);
+  }
+
+  const blocked = await call('/auth/login', {
+    method: 'POST',
+    body: { email: 'ip-limit@example.com', password: 'password123' },
+    ip: blockedIp,
+  });
+  assert.equal(blocked.status, 429);
+  assert.equal(blocked.json.error.code, 'TOO_MANY_ATTEMPTS');
+
+  const otherIp = await call('/auth/login', {
+    method: 'POST',
+    body: { email: 'ip-limit@example.com', password: 'password123' },
+    ip: '203.0.113.71',
+  });
+  assert.equal(otherIp.status, 200, otherIp.text);
+});
+
+test('登录记录包含成功登录的设备信息，退出所有设备会撤销全部会话', async () => {
+  const account = await register('records@example.com', 'password123');
+  const secondLogin = await call('/auth/login', {
+    method: 'POST',
+    body: { email: 'records@example.com', password: 'password123' },
+    ip: '203.0.113.80',
+    userAgent: 'TestBrowser/1.0 (TestOS)',
+  });
+  assert.equal(secondLogin.status, 200, secondLogin.text);
+
+  const records = await call('/auth/login-records', { token: account.token });
+  assert.equal(records.status, 200, records.text);
+  assert.ok(Array.isArray(records.json.records));
+  assert.ok(records.json.records.length >= 2);
+  assert.ok(records.json.records.length <= 10);
+
+  const matched = records.json.records.find(
+    (record) => record.userAgent === 'TestBrowser/1.0 (TestOS)'
+  );
+  assert.ok(matched, '应返回带自定义 User-Agent 的登录记录');
+  assert.equal(matched.ip, '203.0.113.80');
+  assert.ok(matched.createdAt);
+  assert.ok(!Number.isNaN(Date.parse(matched.createdAt)));
+  const timestamps = records.json.records.map((record) => Date.parse(record.createdAt));
+  for (let i = 1; i < timestamps.length; i += 1) {
+    assert.ok(timestamps[i - 1] >= timestamps[i], '登录记录应按时间倒序');
+  }
+
+  // 失败尝试不进入登录记录
+  const wrong = await call('/auth/login', {
+    method: 'POST',
+    body: { email: 'records@example.com', password: 'wrong-password' },
+  });
+  assert.equal(wrong.status, 401);
+  const recordsAfterFailure = await call('/auth/login-records', { token: account.token });
+  assert.equal(recordsAfterFailure.json.records.length, records.json.records.length);
+
+  const anonymous = await call('/auth/login-records');
+  assert.equal(anonymous.status, 401);
+
+  const logoutAll = await call('/auth/logout-all', { method: 'POST', token: account.token });
+  assert.equal(logoutAll.status, 204);
+  const firstMe = await call('/auth/me', { token: account.token });
+  assert.equal(firstMe.status, 401);
+  const secondMe = await call('/auth/me', { token: secondLogin.json.token });
+  assert.equal(secondMe.status, 401);
+
+  const relogin = await call('/auth/login', {
+    method: 'POST',
+    body: { email: 'records@example.com', password: 'password123' },
+  });
+  assert.equal(relogin.status, 200, relogin.text);
 });

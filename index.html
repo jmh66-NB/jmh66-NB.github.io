@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#4f46e5">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A0%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="./css/site.css?v=2">
-  <link rel="stylesheet" href="./css/account.css?v=3">
+  <link rel="stylesheet" href="./css/account.css?v=4">
 </head>
 <body>
   <div class="wrap">
@@ -260,6 +260,12 @@
       <h2 class="auth-title">我的账户</h2>
       <p id="auth-user-email" class="auth-user-email"></p>
       <p class="auth-hint">知天气的收藏城市和最近查看会同步到云端。</p>
+      <div class="auth-records" aria-label="最近登录记录">
+        <span class="auth-records-title">最近登录记录</span>
+        <ul id="auth-login-records" class="auth-records-list" aria-live="polite">
+          <li class="auth-records-empty">正在加载…</li>
+        </ul>
+      </div>
       <button id="auth-password-toggle" class="auth-text-btn" type="button" aria-expanded="false" aria-controls="auth-password-form">修改密码</button>
       <form id="auth-password-form" class="auth-form auth-password-form" hidden novalidate>
         <h3 class="auth-subtitle">修改密码</h3>
@@ -278,6 +284,7 @@
         <button id="auth-password-cancel" class="auth-text-btn" type="button">取消</button>
       </form>
       <button id="auth-logout" class="search-btn auth-submit" type="button">退出登录</button>
+      <button id="auth-logout-all" class="auth-text-btn auth-logout-all" type="button">退出所有设备</button>
     </div>
   </dialog>
 

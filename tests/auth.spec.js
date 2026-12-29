@@ -483,3 +483,43 @@ test('重置密码页：无效或缺失令牌显示明确提示', async ({ page 
   await expect(page.locator('#reset-token-error')).toBeVisible();
   await expect(page.locator('#reset-token-error-text')).toContainText('缺少必要参数');
 });
+
+test('我的账户显示最近登录记录，退出所有设备会清除当前与其他会话', async ({ page }) => {
+  const fakeApi = createFakeApi();
+  const user = fakeApi.seedUser('records-ui@example.com', 'password123');
+  await mockConfig(page, '/__test_api');
+  await fakeApi.install(page);
+
+  await page.goto('/');
+  await page.click('#account-btn');
+  await page.fill('#auth-email', user.email);
+  await page.fill('#auth-password', 'password123');
+  await page.click('#auth-submit');
+  await expect(page.locator('#auth-dialog')).toBeHidden();
+  await expect(page.locator('#account-label')).toHaveText('账户');
+
+  // 模拟另一台设备上的登录
+  fakeApi.state.sessions.set('other-device-token', user.id);
+
+  await page.click('#account-btn');
+  await expect(page.locator('#auth-user-view')).toBeVisible();
+  const firstRecord = page.locator('#auth-login-records .auth-record').first();
+  await expect(firstRecord).toBeVisible({ timeout: 10000 });
+  await expect(firstRecord).toContainText('198.51.100.10');
+  await expect(page.locator('#auth-login-records')).not.toContainText('正在加载');
+
+  let confirmMessage = '';
+  page.once('dialog', async (dialog) => {
+    confirmMessage = dialog.message();
+    await dialog.accept();
+  });
+  await page.click('#auth-logout-all');
+
+  await expect(page.locator('#auth-dialog')).toBeHidden();
+  await expect(page.locator('#account-label')).toHaveText('登录');
+  expect(confirmMessage).toContain('退出所有设备');
+  expect(await page.evaluate(() => localStorage.getItem('weather-app:session'))).toBeNull();
+  expect(await page.evaluate(() => sessionStorage.getItem('weather-app:session'))).toBeNull();
+  expect(fakeApi.state.sessions.has('other-device-token')).toBe(false);
+  expect([...fakeApi.state.sessions.values()].includes(user.id)).toBe(false);
+});

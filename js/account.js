@@ -46,7 +46,9 @@
     authResetSubmit: $('#auth-reset-submit'),
     authResetBack: $('#auth-reset-back'),
     authUserEmail: $('#auth-user-email'),
+    authLoginRecords: $('#auth-login-records'),
     authLogout: $('#auth-logout'),
+    authLogoutAll: $('#auth-logout-all'),
     authPasswordToggle: $('#auth-password-toggle'),
     authPasswordForm: $('#auth-password-form'),
     authCurrentPassword: $('#auth-current-password'),
@@ -175,6 +177,7 @@
   function setAuthBusy(busy) {
     els.authSubmit.disabled = busy;
     els.authLogout.disabled = busy;
+    els.authLogoutAll.disabled = busy;
     els.authSubmit.textContent = busy
       ? '请稍候…'
       : (state.authMode === 'register' ? '注册' : '登录');
@@ -398,6 +401,7 @@
     }
 
     if (state.user) {
+      void loadLoginRecords();
       els.authLogout.focus();
     } else {
       els.authEmail.focus();
@@ -408,6 +412,86 @@
     hidePasswordForm();
     if (els.authDialog.open) {
       els.authDialog.close();
+    }
+  }
+
+  function describeUserAgent(userAgent) {
+    const value = String(userAgent || '');
+    if (!value) return '未知设备';
+
+    let browser = '浏览器';
+    if (/Edg\//.test(value)) browser = 'Edge';
+    else if (/OPR\//.test(value)) browser = 'Opera';
+    else if (/Chrome\//.test(value)) browser = 'Chrome';
+    else if (/Firefox\//.test(value)) browser = 'Firefox';
+    else if (/Safari\//.test(value)) browser = 'Safari';
+
+    let os = '设备';
+    if (/Windows/.test(value)) os = 'Windows';
+    else if (/Android/.test(value)) os = 'Android';
+    else if (/iPhone|iPad|iPod/.test(value)) os = 'iOS';
+    else if (/Mac OS X|Macintosh/.test(value)) os = 'macOS';
+    else if (/Linux/.test(value)) os = 'Linux';
+
+    return `${os} · ${browser}`;
+  }
+
+  function formatRecordTime(value) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    const pad = (number) => String(number).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+
+  function setLoginRecordsMessage(message) {
+    els.authLoginRecords.textContent = '';
+    const item = document.createElement('li');
+    item.className = 'auth-records-empty';
+    item.textContent = message;
+    els.authLoginRecords.append(item);
+  }
+
+  function renderLoginRecords(records) {
+    if (!Array.isArray(records) || !records.length) {
+      setLoginRecordsMessage('还没有登录记录');
+      return;
+    }
+
+    els.authLoginRecords.textContent = '';
+    records.slice(0, 10).forEach((record) => {
+      const item = document.createElement('li');
+      item.className = 'auth-record';
+
+      const device = document.createElement('span');
+      device.className = 'auth-record-device';
+      device.textContent = describeUserAgent(record.userAgent);
+
+      const meta = document.createElement('span');
+      meta.className = 'auth-record-meta';
+      const time = formatRecordTime(record.createdAt);
+      const ip = record.ip ? ` · ${record.ip}` : '';
+      meta.textContent = `${time}${ip}`;
+
+      item.append(device, meta);
+      els.authLoginRecords.append(item);
+    });
+  }
+
+  async function loadLoginRecords() {
+    if (!WeatherApi || !WeatherApi.isConfigured || !state.token) return;
+    const token = state.token;
+    setLoginRecordsMessage('正在加载…');
+    try {
+      const result = await WeatherApi.loginRecords(token);
+      if (state.token !== token) return;
+      renderLoginRecords(result && result.records);
+    } catch (error) {
+      if (state.token !== token) return;
+      if (error && error.status === 401) {
+        handleAuthExpired();
+        return;
+      }
+      setLoginRecordsMessage('登录记录暂时无法加载');
     }
   }
 
@@ -701,6 +785,33 @@
     }
   }
 
+  async function handleLogoutAll() {
+    if (state.authPending) return;
+    if (!window.confirm('确定要退出所有设备吗？包括当前设备在内的所有登录都会失效。')) return;
+    const token = state.token;
+
+    state.authPending = true;
+    setAuthBusy(true);
+    try {
+      if (token && WeatherApi && WeatherApi.isConfigured) {
+        await WeatherApi.logoutAll(token);
+      }
+      clearSessionState();
+      resetAuthForm();
+      closeAuthDialog();
+      showToast('已退出所有设备');
+    } catch (error) {
+      if (error && error.status === 401) {
+        handleAuthExpired();
+        return;
+      }
+      showToast(error && error.message ? error.message : '退出所有设备失败，请稍后重试');
+    } finally {
+      state.authPending = false;
+      setAuthBusy(false);
+    }
+  }
+
   async function restoreSession() {
     if (!WeatherApi || !WeatherApi.isConfigured) {
       updateAuthUi();
@@ -755,6 +866,7 @@
     });
     els.authForm.addEventListener('submit', handleAuthSubmit);
     els.authLogout.addEventListener('click', handleLogout);
+    els.authLogoutAll.addEventListener('click', handleLogoutAll);
     els.authResend.addEventListener('click', handleResendVerification);
     els.authBackLogin.addEventListener('click', handleBackToLogin);
     els.authForgot.addEventListener('click', handleForgotPasswordClick);

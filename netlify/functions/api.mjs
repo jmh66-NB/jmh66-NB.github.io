@@ -39,6 +39,10 @@ const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
 const EMAIL_SEND_COOLDOWN_MS = 60 * 1000;
 const EMAIL_SENDS_PER_HOUR = 5;
 const IP_SENDS_PER_HOUR = 20;
+const LOGIN_FAILURE_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_EMAIL_FAILURES = 5;
+const LOGIN_MAX_IP_FAILURES = 20;
+const LOGIN_RECORD_LIMIT = 10;
 const DEFAULT_PUBLIC_APP_URL = 'https://jmh66-nb.github.io';
 
 function toPublicUser(row) {
@@ -174,6 +178,44 @@ function getRequestIp(request) {
   return (forwarded || 'unknown').slice(0, 64);
 }
 
+function getLoginUserAgent(request) {
+  return String(request.headers.get('user-agent') || '').slice(0, 255);
+}
+
+async function countLoginFailures(executor, column, value, windowMs) {
+  if (column !== 'email' && column !== 'request_ip') {
+    throw new Error('invalid login rate-limit column');
+  }
+  const cutoff = formatUtcDateTime(new Date(Date.now() - windowMs));
+  const [rows] = await executor.execute(
+    `SELECT COUNT(*) AS n FROM login_attempts
+     WHERE success = 0 AND ${column} = ? AND created_at > ?`,
+    [value, cutoff]
+  );
+  return Number(rows[0].n);
+}
+
+async function cleanupOldLoginAttempts() {
+  try {
+    await getPool().execute(
+      `DELETE FROM login_attempts
+       WHERE (success = 0 AND created_at < UTC_TIMESTAMP(3) - INTERVAL 1 DAY)
+          OR (success = 1 AND created_at < UTC_TIMESTAMP(3) - INTERVAL 90 DAY)`
+    );
+  } catch (error) {
+    // 清理失败不影响登录流程
+  }
+}
+
+async function recordLoginFailure(email, userId, requestIp, userAgent) {
+  await getPool().execute(
+    `INSERT INTO login_attempts (email, user_id, success, request_ip, user_agent)
+     VALUES (?, ?, 0, ?, ?)`,
+    [email, userId == null ? null : userId, requestIp, userAgent]
+  );
+  void cleanupOldLoginAttempts();
+}
+
 function getPublicAppUrl() {
   return String(process.env.PUBLIC_APP_URL || DEFAULT_PUBLIC_APP_URL).trim().replace(/\/+$/, '');
 }
@@ -287,6 +329,24 @@ async function login(request) {
     throw new ApiError(401, 'INVALID_CREDENTIALS', '邮箱或密码错误');
   }
   const password = validatePasswordForLogin(body.password);
+  const requestIp = getRequestIp(request);
+  const userAgent = getLoginUserAgent(request);
+
+  const emailFailures = await countLoginFailures(
+    getPool(),
+    'email',
+    email,
+    LOGIN_FAILURE_WINDOW_MS
+  );
+  const ipFailures = await countLoginFailures(
+    getPool(),
+    'request_ip',
+    requestIp,
+    LOGIN_FAILURE_WINDOW_MS
+  );
+  if (emailFailures >= LOGIN_MAX_EMAIL_FAILURES || ipFailures >= LOGIN_MAX_IP_FAILURES) {
+    throw new ApiError(429, 'TOO_MANY_ATTEMPTS', '登录尝试次数过多，请 15 分钟后再试');
+  }
 
   const [rows] = await getPool().execute(
     `SELECT u.id, u.email, u.display_name, u.avatar_url, u.email_verified_at, c.password_hash
@@ -298,12 +358,14 @@ async function login(request) {
   );
 
   if (!rows.length) {
+    await recordLoginFailure(email, null, requestIp, userAgent);
     throw new ApiError(401, 'INVALID_CREDENTIALS', '邮箱或密码错误');
   }
 
   const row = rows[0];
   const passwordMatches = await verifyPassword(password, row.password_hash);
   if (!passwordMatches) {
+    await recordLoginFailure(email, row.id, requestIp, userAgent);
     throw new ApiError(401, 'INVALID_CREDENTIALS', '邮箱或密码错误');
   }
 
@@ -311,8 +373,21 @@ async function login(request) {
     throw new ApiError(403, 'EMAIL_NOT_VERIFIED', '邮箱尚未验证，请先查收验证邮件，或重新发送验证邮件');
   }
 
-  const token = await createSession(getPool(), row.id);
+  let token;
+  await withTransaction(async (connection) => {
+    token = await createSession(connection, row.id);
+    await connection.execute(
+      `INSERT INTO login_attempts (email, user_id, success, request_ip, user_agent)
+       VALUES (?, ?, 1, ?, ?)`,
+      [email, row.id, requestIp, userAgent]
+    );
+    await connection.execute(
+      'DELETE FROM login_attempts WHERE email = ? AND success = 0',
+      [email]
+    );
+  });
   void cleanupExpiredSessions();
+  void cleanupOldLoginAttempts();
   return jsonResponse({ token, user: toPublicUser(row) }, 200, request);
 }
 
@@ -588,6 +663,36 @@ async function logout(request) {
   return emptyResponse(204, request);
 }
 
+async function logoutAll(request) {
+  const auth = await authenticate(request);
+  await getPool().execute('DELETE FROM sessions WHERE user_id = ?', [auth.user.id]);
+  return emptyResponse(204, request);
+}
+
+async function loginRecords(request) {
+  const auth = await authenticate(request);
+  const [rows] = await getPool().execute(
+    `SELECT id, request_ip, user_agent, created_at
+     FROM login_attempts
+     WHERE user_id = ? AND success = 1
+     ORDER BY created_at DESC, id DESC
+     LIMIT ${LOGIN_RECORD_LIMIT}`,
+    [auth.user.id]
+  );
+  const records = rows.map((row) => {
+    const createdAt = row.created_at instanceof Date
+      ? row.created_at
+      : new Date(`${String(row.created_at).replace(' ', 'T')}Z`);
+    return {
+      id: Number(row.id),
+      ip: row.request_ip || null,
+      userAgent: row.user_agent || '',
+      createdAt: createdAt.toISOString(),
+    };
+  });
+  return jsonResponse({ records }, 200, request);
+}
+
 async function me(request) {
   const auth = await authenticate(request);
   return jsonResponse({ user: auth.user }, 200, request);
@@ -732,6 +837,8 @@ const ROUTES = {
   'POST /auth/reset-password': resetPassword,
   'POST /auth/password': changePassword,
   'POST /auth/logout': logout,
+  'POST /auth/logout-all': logoutAll,
+  'GET /auth/login-records': loginRecords,
   'GET /auth/me': me,
   'GET /data': data,
   'POST /favorites': addFavorite,
