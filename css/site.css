@@ -476,7 +476,10 @@ h2 {
   height: 8rem;
   overflow: hidden;
   border-radius: 0.78rem;
-  background: var(--accent-soft);
+  background:
+    radial-gradient(circle at 20% 18%, rgba(255, 255, 255, 0.28), transparent 38%),
+    radial-gradient(circle at 85% 88%, rgba(255, 255, 255, 0.14), transparent 42%),
+    linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
   isolation: isolate;
   place-items: center;
 }
@@ -514,7 +517,20 @@ h2 {
   transition: transform 0.25s ease;
 }
 
-.game-card:hover .game-emoji {
+.game-icon {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: auto;
+  height: 5.8rem;
+  max-width: 82%;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.26));
+  transition: transform 0.25s ease;
+}
+
+.game-card:hover .game-emoji,
+.game-card:hover .game-icon {
   transform: translateY(-3px) scale(1.07) rotate(-3deg);
 }
 
