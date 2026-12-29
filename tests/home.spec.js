@@ -64,3 +64,61 @@ test('手机上从主图直达双人五子棋大厅，仍能切回人机', async
   await page.locator('#local-mode').click();
   await expect(page.locator('#board')).toBeVisible();
 });
+
+test('大厅跟随知天气的城市、温度单位及天气，预览期间保留实况并可直达推荐游戏', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.addInitScript(() => {
+    localStorage.setItem('weather-app:last-place', JSON.stringify({ name: '成都', latitude: 30.67, longitude: 104.07 }));
+    localStorage.setItem('weather-app:unit', '"F"');
+  });
+  await page.route('https://api.open-meteo.com/**', route => {
+    const params = new URL(route.request().url()).searchParams;
+    expect(params.get('latitude')).toBe('30.67');
+    expect(params.get('longitude')).toBe('104.07');
+    return route.fulfill({ json: { current: { weather_code: 61, is_day: 0, temperature_2m: 10 } } });
+  });
+  await page.goto('/');
+  const status = page.locator('#conditions-text');
+  await expect(status).toHaveText('成都 · 雨 50°F');
+  await expect(page.locator('html')).toHaveAttribute('data-weather', 'rain');
+  for (const style of ['snow', 'night', 'cloud', 'storm', 'sun', 'auto']) {
+    await page.getByLabel('大厅天气风格').selectOption(style);
+    await expect(page.locator('html')).toHaveAttribute('data-weather', style === 'auto' ? 'rain' : style);
+    await page.locator('.hero-art').evaluate(img => img.decode());
+    await expect(status).toHaveText('成都 · 雨 50°F');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  }
+  const pick = page.getByRole('link', { name: '站长推荐，进入星蚀领域' });
+  await expect(pick).toContainText('站长推荐');
+  await pick.click();
+  await expect(page).toHaveURL(/\/starfall\/$/);
+  await expect(page.locator('#home h1')).toHaveText('星蚀领域');
+});
+
+test('大厅使用知天气的新鲜缓存，过期后断网仍可玩，恢复网络后重新取天气', async ({ page }) => {
+  let available = false;
+  let calls = 0;
+  await page.route('https://api.open-meteo.com/**', route => {
+    calls++;
+    return available ? route.fulfill({ json: { current: { weather_code: 0, is_day: 0, temperature_2m: 8 } } }) : route.abort();
+  });
+  await page.goto('/404.html');
+  await page.evaluate(() => localStorage.setItem('weather-app:forecast-cache', JSON.stringify({
+    '北京|39.91|116.40': { savedAt: Date.now(), forecast: { current: { weather_code: 73, is_day: 1, temperature_2m: -1 } } },
+  })));
+  await page.goto('/');
+  await expect(page.locator('#conditions-text')).toHaveText('北京 · 雪 -1°C');
+  expect(calls).toBe(0);
+  await page.evaluate(() => {
+    const data = JSON.parse(localStorage.getItem('weather-app:forecast-cache'));
+    data['北京|39.91|116.40'].savedAt -= 3600000;
+    localStorage.setItem('weather-app:forecast-cache', JSON.stringify(data));
+  });
+  await page.reload();
+  await expect(page.locator('#conditions-text')).toContainText('天气暂不可用');
+  await expect(page.locator('#surprise')).toBeEnabled();
+  available = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(page.locator('html')).toHaveAttribute('data-weather', 'night');
+  await expect(page.locator('#conditions-text')).toHaveText('北京 · 晴 8°C');
+});
