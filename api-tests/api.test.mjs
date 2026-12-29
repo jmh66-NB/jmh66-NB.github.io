@@ -1548,10 +1548,12 @@ test('小游戏战绩：得分取最高、用时取最短、胜场累加与榜�
   const total = await call('/games/leaderboard?scope=total');
   assert.equal(total.status, 200, total.text);
   assert.deepEqual(total.json.pointsTable, [100, 80, 65, 55, 45, 35, 25, 20, 15, 10]);
-  assert.equal(total.json.entries[0].userId, b.user.id);
-  assert.equal(total.json.entries[0].totalPoints, 100);
-  const aTotal = total.json.entries.find((e) => e.userId === a.user.id);
-  assert.equal(aTotal.totalPoints, 80 + 100 + 100);
+  // a：贪吃蛇第2(80) + 推箱子第1(100) + 井字棋简单第1(100) = 280
+  // b：贪吃蛇第1(100)，c：贪吃蛇第3(65)
+  assert.equal(total.json.entries[0].userId, a.user.id);
+  assert.equal(total.json.entries[0].totalPoints, 280);
+  const bTotal = total.json.entries.find((e) => e.userId === b.user.id);
+  assert.equal(bTotal.totalPoints, 100);
 });
 
 test('小游戏进度可保存、恢复与清除，并随账号导出与注销清理', async () => {

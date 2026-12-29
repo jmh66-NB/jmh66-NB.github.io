@@ -94,10 +94,15 @@ export async function getMyGames(userId) {
 
   const progress = {};
   for (const row of progressRows) {
-    try {
-      progress[row.game_key] = JSON.parse(row.state_json);
-    } catch {
-      progress[row.game_key] = null;
+    const raw = row.state_json;
+    if (typeof raw === 'string') {
+      try {
+        progress[row.game_key] = JSON.parse(raw);
+      } catch {
+        progress[row.game_key] = null;
+      }
+    } else {
+      progress[row.game_key] = raw || null;
     }
   }
 
@@ -291,11 +296,12 @@ export async function getGameProgress(userId, gameKey) {
     [userId, gameKey]
   );
   if (!rows.length) return { gameKey, state: null, updatedAt: null };
-  try {
-    return { gameKey, state: JSON.parse(rows[0].state_json), updatedAt: rows[0].updated_at };
-  } catch {
-    return { gameKey, state: null, updatedAt: rows[0].updated_at };
-  }
+  const raw = rows[0].state_json;
+  let state = null;
+  if (typeof raw === 'string') {
+    try { state = JSON.parse(raw); } catch { state = null; }
+  } else state = raw || null;
+  return { gameKey, state, updatedAt: rows[0].updated_at };
 }
 
 export async function saveGameProgress(userId, body) {
