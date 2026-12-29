@@ -57,20 +57,22 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS login_attempts (
+CREATE TABLE IF NOT EXISTS email_change_tokens (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  email VARCHAR(254) NOT NULL,
-  user_id BIGINT UNSIGNED NULL,
-  success TINYINT(1) NOT NULL DEFAULT 0,
+  user_id BIGINT UNSIGNED NOT NULL,
+  old_email VARCHAR(254) NOT NULL,
+  new_email VARCHAR(254) NOT NULL,
+  token_hash CHAR(64) NOT NULL,
+  expires_at DATETIME(3) NOT NULL,
+  used_at DATETIME(3) NULL,
   request_ip VARCHAR(64) NULL,
-  user_agent VARCHAR(255) NULL,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (id),
-  KEY idx_login_attempts_email_success_created (email, success, created_at),
-  KEY idx_login_attempts_ip_success_created (request_ip, success, created_at),
-  KEY idx_login_attempts_user_success_created (user_id, success, created_at),
-  KEY idx_login_attempts_success_created (success, created_at),
-  CONSTRAINT fk_login_attempts_user
+  UNIQUE KEY uq_email_change_tokens_token (token_hash),
+  KEY idx_email_change_tokens_user (user_id),
+  KEY idx_email_change_tokens_new_email_created (new_email, created_at),
+  KEY idx_email_change_tokens_ip_created (request_ip, created_at),
+  CONSTRAINT fk_email_change_tokens_user
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

@@ -46,14 +46,12 @@ async function call(path, {
   token,
   origin = ALLOWED_ORIGIN,
   ip = nextTestIp(),
-  userAgent,
 } = {}) {
   const headers = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (token) headers.authorization = `Bearer ${token}`;
   if (origin) headers.origin = origin;
   if (ip) headers['x-nf-client-connection-ip'] = ip;
-  if (userAgent) headers['user-agent'] = userAgent;
 
   const response = await handler(
     new Request(`${API_BASE}${path}`, {
@@ -123,6 +121,29 @@ function tokenFromResetEmail(mail) {
   }
 }
 
+function latestEmailChangeEmail(email) {
+  const normalized = String(email).trim().toLowerCase();
+  return [...getCapturedEmails()]
+    .reverse()
+    .find((mail) => mail.to === normalized && mail.purpose === 'email-change') || null;
+}
+
+function latestEmailChangeNotice(email) {
+  const normalized = String(email).trim().toLowerCase();
+  return [...getCapturedEmails()]
+    .reverse()
+    .find((mail) => mail.to === normalized && mail.purpose === 'email-changed') || null;
+}
+
+function tokenFromEmailChangeEmail(mail) {
+  if (!mail) return null;
+  try {
+    return new URL(mail.verifyUrl).searchParams.get('token');
+  } catch (error) {
+    return null;
+  }
+}
+
 async function registerUnverified(email, password = 'password123', { ip } = {}) {
   const result = await call('/auth/register', {
     method: 'POST',
@@ -165,8 +186,8 @@ before(async () => {
 beforeEach(async () => {
   await admin.query('SET FOREIGN_KEY_CHECKS = 0');
   for (const table of [
-    'login_attempts',
     'password_reset_tokens',
+    'email_change_tokens',
     'email_verifications',
     'sessions',
     'favorites',
@@ -1003,122 +1024,447 @@ test('重置令牌过期/伪造/重发失效，未验证账号重置后可直接
   assert.ok(userRows[0].email_verified_at);
 });
 
-test('登录失败限流：同一邮箱连续失败 5 次后暂时拒绝，成功登录会清除失败计数', async () => {
-  await register('login-limit@example.com', 'password123');
+test('修改昵称与头像：校验格式、持久化并在 /auth/me 中返回', async () => {
+  const account = await register('profile@example.com');
+  const token = account.token;
+  assert.equal(account.user.displayName, 'profile');
+  assert.equal(account.user.avatarUrl, null);
 
-  for (let i = 0; i < 5; i += 1) {
-    const failed = await call('/auth/login', {
+  const noAuth = await call('/account/profile', {
+    method: 'POST',
+    body: { displayName: '小鱼' },
+  });
+  assert.equal(noAuth.status, 401);
+
+  const emptyBody = await call('/account/profile', { method: 'POST', token, body: {} });
+  assert.equal(emptyBody.status, 400);
+  assert.equal(emptyBody.json.error.code, 'INVALID_REQUEST');
+
+  for (const displayName of ['', '   ', 'a'.repeat(31), 'bad\nname']) {
+    const badName = await call('/account/profile', {
       method: 'POST',
-      body: { email: 'login-limit@example.com', password: `wrong-password-${i}` },
+      token,
+      body: { displayName },
     });
-    assert.equal(failed.status, 401, failed.text);
-    assert.equal(failed.json.error.code, 'INVALID_CREDENTIALS');
+    assert.equal(badName.status, 400, `displayName=${JSON.stringify(displayName)}`);
+    assert.equal(badName.json.error.code, 'INVALID_DISPLAY_NAME');
   }
 
-  const blocked = await call('/auth/login', {
-    method: 'POST',
-    body: { email: 'login-limit@example.com', password: 'password123' },
-  });
-  assert.equal(blocked.status, 429, blocked.text);
-  assert.equal(blocked.json.error.code, 'TOO_MANY_ATTEMPTS');
+  for (const avatarUrl of [
+    'preset:unknown',
+    'javascript:alert(1)',
+    'http://example.com/avatar.png',
+    'data:image/png;base64,AAAA',
+    `https://example.com/${'a'.repeat(512)}.png`,
+  ]) {
+    const badAvatar = await call('/account/profile', {
+      method: 'POST',
+      token,
+      body: { avatarUrl },
+    });
+    assert.equal(badAvatar.status, 400, `avatarUrl=${avatarUrl.slice(0, 40)}`);
+    assert.equal(badAvatar.json.error.code, 'INVALID_AVATAR');
+  }
 
-  // 使 5 次失败移出 15 分钟窗口后，正确密码可以重新登录
+  const updated = await call('/account/profile', {
+    method: 'POST',
+    token,
+    body: { displayName: '深海小鱼', avatarUrl: 'preset:fish' },
+  });
+  assert.equal(updated.status, 200, updated.text);
+  assert.equal(updated.json.user.displayName, '深海小鱼');
+  assert.equal(updated.json.user.avatarUrl, 'preset:fish');
+  assert.equal(updated.json.user.email, 'profile@example.com');
+
+  const [rows] = await admin.query(
+    'SELECT display_name, avatar_url FROM users WHERE email = ?',
+    ['profile@example.com']
+  );
+  assert.equal(rows[0].display_name, '深海小鱼');
+  assert.equal(rows[0].avatar_url, 'preset:fish');
+
+  const meAfter = await call('/auth/me', { token });
+  assert.equal(meAfter.json.user.displayName, '深海小鱼');
+  assert.equal(meAfter.json.user.avatarUrl, 'preset:fish');
+
+  const avatarOnly = await call('/account/profile', {
+    method: 'POST',
+    token,
+    body: { avatarUrl: 'https://example.com/avatar.png' },
+  });
+  assert.equal(avatarOnly.status, 200, avatarOnly.text);
+  assert.equal(avatarOnly.json.user.displayName, '深海小鱼');
+  assert.equal(avatarOnly.json.user.avatarUrl, 'https://example.com/avatar.png');
+
+  const nameOnly = await call('/account/profile', {
+    method: 'POST',
+    token,
+    body: { displayName: '  新昵称  ' },
+  });
+  assert.equal(nameOnly.status, 200, nameOnly.text);
+  assert.equal(nameOnly.json.user.displayName, '新昵称');
+  assert.equal(nameOnly.json.user.avatarUrl, 'https://example.com/avatar.png');
+
+  const resetAvatar = await call('/account/profile', {
+    method: 'POST',
+    token,
+    body: { avatarUrl: null },
+  });
+  assert.equal(resetAvatar.status, 200, resetAvatar.text);
+  assert.equal(resetAvatar.json.user.avatarUrl, null);
+});
+
+test('更换邮箱：校验密码与占用、发信验证、旧邮箱通知与登录切换', async () => {
+  const account = await register('oldbox@example.com', 'password123');
+  await register('takenbox@example.com', 'password123');
+  const token = account.token;
+
+  const noAuth = await call('/account/email', {
+    method: 'POST',
+    body: { newEmail: 'newbox@example.com', currentPassword: 'password123' },
+  });
+  assert.equal(noAuth.status, 401);
+
+  const invalidEmail = await call('/account/email', {
+    method: 'POST',
+    token,
+    body: { newEmail: 'not-an-email', currentPassword: 'password123' },
+  });
+  assert.equal(invalidEmail.status, 400);
+  assert.equal(invalidEmail.json.error.code, 'INVALID_EMAIL');
+
+  const sameEmail = await call('/account/email', {
+    method: 'POST',
+    token,
+    body: { newEmail: 'OldBox@Example.com', currentPassword: 'password123' },
+  });
+  assert.equal(sameEmail.status, 400);
+  assert.equal(sameEmail.json.error.code, 'EMAIL_UNCHANGED');
+
+  const wrongPassword = await call('/account/email', {
+    method: 'POST',
+    token,
+    body: { newEmail: 'newbox@example.com', currentPassword: 'wrong-password' },
+  });
+  assert.equal(wrongPassword.status, 400);
+  assert.equal(wrongPassword.json.error.code, 'INVALID_CURRENT_PASSWORD');
+
+  const taken = await call('/account/email', {
+    method: 'POST',
+    token,
+    body: { newEmail: 'takenbox@example.com', currentPassword: 'password123' },
+  });
+  assert.equal(taken.status, 409);
+  assert.equal(taken.json.error.code, 'EMAIL_TAKEN');
+
+  const requested = await call('/account/email', {
+    method: 'POST',
+    token,
+    body: { newEmail: 'NewBox@Example.com', currentPassword: 'password123' },
+  });
+  assert.equal(requested.status, 200, requested.text);
+  assert.equal(requested.json.ok, true);
+  assert.equal(requested.json.pendingEmail, 'newbox@example.com');
+  assert.match(requested.json.message, /验证邮件/);
+
+  const mail = latestEmailChangeEmail('newbox@example.com');
+  assert.ok(mail);
+  assert.equal(mail.purpose, 'email-change');
+  assert.match(mail.subject, /更换邮箱/);
+  assert.match(mail.text, /oldbox@example\.com/);
+  assert.match(
+    mail.verifyUrl,
+    /^https:\/\/jmh66-nb\.github\.io\/verify-email\.html\?type=email-change&token=/
+  );
+  const changeToken = tokenFromEmailChangeEmail(mail);
+  assert.ok(changeToken && changeToken.length > 30);
+
+  const [tokenRows] = await admin.query(
+    'SELECT user_id, old_email, new_email, token_hash, used_at FROM email_change_tokens WHERE new_email = ?',
+    ['newbox@example.com']
+  );
+  assert.equal(tokenRows.length, 1);
+  assert.equal(tokenRows[0].old_email, 'oldbox@example.com');
+  assert.equal(tokenRows[0].token_hash, hashToken(changeToken));
+  assert.notEqual(tokenRows[0].token_hash, changeToken);
+  assert.equal(tokenRows[0].used_at, null);
+
+  // 验证前旧邮箱仍然有效
+  const beforeVerifyLogin = await call('/auth/login', {
+    method: 'POST',
+    body: { email: 'oldbox@example.com', password: 'password123' },
+  });
+  assert.equal(beforeVerifyLogin.status, 200, beforeVerifyLogin.text);
+
+  // 同一用户 60 秒内重复申请会被限流
+  const tooSoon = await call('/account/email', {
+    method: 'POST',
+    token,
+    body: { newEmail: 'anotherbox@example.com', currentPassword: 'password123' },
+  });
+  assert.equal(tooSoon.status, 429);
+  assert.equal(tooSoon.json.error.code, 'RATE_LIMITED');
+
+  const forged = await call('/auth/verify-email-change', {
+    method: 'POST',
+    body: { token: 'not-a-real-token' },
+  });
+  assert.equal(forged.status, 400);
+  assert.equal(forged.json.error.code, 'INVALID_EMAIL_CHANGE_TOKEN');
+
+  const verified = await call('/auth/verify-email-change', {
+    method: 'POST',
+    body: { token: changeToken },
+  });
+  assert.equal(verified.status, 200, verified.text);
+  assert.equal(verified.json.changed, true);
+  assert.equal(verified.json.alreadyChanged, false);
+  assert.equal(verified.json.email, 'newbox@example.com');
+
+  const [usersAfter] = await admin.query(
+    'SELECT email, email_verified_at FROM users WHERE id = ?',
+    [account.user.id]
+  );
+  assert.equal(usersAfter[0].email, 'newbox@example.com');
+  assert.ok(usersAfter[0].email_verified_at);
+
+  const notice = latestEmailChangeNotice('oldbox@example.com');
+  assert.ok(notice);
+  assert.equal(notice.purpose, 'email-changed');
+  assert.match(notice.subject, /已被更换/);
+  assert.equal(notice.newEmail, 'newbox@example.com');
+
+  // 链接重复打开是幂等的
+  const reused = await call('/auth/verify-email-change', {
+    method: 'POST',
+    body: { token: changeToken },
+  });
+  assert.equal(reused.status, 200);
+  assert.equal(reused.json.alreadyChanged, true);
+  assert.equal(reused.json.email, 'newbox@example.com');
+
+  // 旧会话仍然有效且返回新邮箱
+  const meAfter = await call('/auth/me', { token });
+  assert.equal(meAfter.status, 200, meAfter.text);
+  assert.equal(meAfter.json.user.email, 'newbox@example.com');
+
+  // 旧邮箱无法登录，新邮箱加原密码可登录
+  const oldLogin = await call('/auth/login', {
+    method: 'POST',
+    body: { email: 'oldbox@example.com', password: 'password123' },
+  });
+  assert.equal(oldLogin.status, 401);
+  assert.equal(oldLogin.json.error.code, 'INVALID_CREDENTIALS');
+  const newLogin = await call('/auth/login', {
+    method: 'POST',
+    body: { email: 'newbox@example.com', password: 'password123' },
+  });
+  assert.equal(newLogin.status, 200, newLogin.text);
+  assert.equal(newLogin.json.user.id, account.user.id);
+});
+
+test('更换邮箱令牌过期、重发后旧令牌失效与验证时邮箱被占用', async () => {
+  const account = await register('exp@example.com', 'password123');
+  const token = account.token;
+
+  const first = await call('/account/email', {
+    method: 'POST',
+    token,
+    body: { newEmail: 'fresh1@example.com', currentPassword: 'password123' },
+  });
+  assert.equal(first.status, 200, first.text);
+  const firstToken = tokenFromEmailChangeEmail(latestEmailChangeEmail('fresh1@example.com'));
+  assert.ok(firstToken);
+
+  // 把申请时间拨到 2 分钟前，绕过 60 秒冷却
   await admin.execute(
-    'UPDATE login_attempts SET created_at = ? WHERE email = ? AND success = 0',
-    [formatUtcDateTime(new Date(Date.now() - 20 * 60 * 1000)), 'login-limit@example.com']
+    'UPDATE email_change_tokens SET created_at = ? WHERE new_email = ?',
+    [formatUtcDateTime(new Date(Date.now() - 2 * 60 * 1000)), 'fresh1@example.com']
   );
-  const recovered = await call('/auth/login', {
-    method: 'POST',
-    body: { email: 'login-limit@example.com', password: 'password123' },
-  });
-  assert.equal(recovered.status, 200, recovered.text);
 
-  const [failureRows] = await admin.query(
-    'SELECT COUNT(*) AS n FROM login_attempts WHERE email = ? AND success = 0',
-    ['login-limit@example.com']
+  const second = await call('/account/email', {
+    method: 'POST',
+    token,
+    body: { newEmail: 'fresh2@example.com', currentPassword: 'password123' },
+  });
+  assert.equal(second.status, 200, second.text);
+  const secondToken = tokenFromEmailChangeEmail(latestEmailChangeEmail('fresh2@example.com'));
+  assert.ok(secondToken);
+  assert.notEqual(secondToken, firstToken);
+
+  const oldLink = await call('/auth/verify-email-change', {
+    method: 'POST',
+    body: { token: firstToken },
+  });
+  assert.equal(oldLink.status, 400);
+  assert.equal(oldLink.json.error.code, 'INVALID_EMAIL_CHANGE_TOKEN');
+
+  // 过期令牌
+  await admin.execute(
+    'UPDATE email_change_tokens SET expires_at = ? WHERE token_hash = ?',
+    [formatUtcDateTime(new Date(Date.now() - 60 * 1000)), hashToken(secondToken)]
   );
-  assert.equal(Number(failureRows[0].n), 0, '成功登录后应清除该邮箱的失败计数');
+  const expired = await call('/auth/verify-email-change', {
+    method: 'POST',
+    body: { token: secondToken },
+  });
+  assert.equal(expired.status, 400);
+  assert.equal(expired.json.error.code, 'INVALID_EMAIL_CHANGE_TOKEN');
+  assert.match(expired.json.error.message, /过期/);
+
+  // 申请时邮箱可用，验证前被他人注册占用
+  const racer = await register('race@example.com', 'password123');
+  const raceRequest = await call('/account/email', {
+    method: 'POST',
+    token: racer.token,
+    body: { newEmail: 'race-target@example.com', currentPassword: 'password123' },
+  });
+  assert.equal(raceRequest.status, 200, raceRequest.text);
+  const raceToken = tokenFromEmailChangeEmail(latestEmailChangeEmail('race-target@example.com'));
+  assert.ok(raceToken);
+
+  const occupied = await call('/auth/register', {
+    method: 'POST',
+    body: { email: 'race-target@example.com', password: 'password456' },
+  });
+  assert.equal(occupied.status, 201, occupied.text);
+
+  const raceVerify = await call('/auth/verify-email-change', {
+    method: 'POST',
+    body: { token: raceToken },
+  });
+  assert.equal(raceVerify.status, 409);
+  assert.equal(raceVerify.json.error.code, 'EMAIL_TAKEN');
 });
 
-test('登录失败限流：同一来源 IP 连续失败 20 次后拒绝该 IP 登录', async () => {
-  await register('ip-limit@example.com', 'password123');
-  const blockedIp = '203.0.113.70';
+test('注销账号：需要密码，删除账号与全部关联数据且不影响其他用户', async () => {
+  const account = await register('delete@example.com', 'password123');
+  const keep = await register('keep@example.com', 'password123');
+  const token = account.token;
 
-  for (let i = 0; i < 20; i += 1) {
-    const failed = await call('/auth/login', {
-      method: 'POST',
-      body: { email: `ip-probe-${i}@example.com`, password: 'wrong-password' },
-      ip: blockedIp,
-    });
-    assert.equal(failed.status, 401, failed.text);
+  const beijing = place('北京', 39.91, 116.4);
+  await call('/favorites', { method: 'POST', token, body: { place: beijing } });
+  await call('/history', { method: 'POST', token, body: { place: beijing } });
+  await call('/favorites', {
+    method: 'POST',
+    token: keep.token,
+    body: { place: beijing },
+  });
+  await call('/auth/forgot-password', {
+    method: 'POST',
+    body: { email: 'delete@example.com' },
+  });
+  await call('/account/email', {
+    method: 'POST',
+    token,
+    body: { newEmail: 'delete-new@example.com', currentPassword: 'password123' },
+  });
+  const otherLogin = await call('/auth/login', {
+    method: 'POST',
+    body: { email: 'delete@example.com', password: 'password123' },
+  });
+  assert.equal(otherLogin.status, 200, otherLogin.text);
+
+  const noAuth = await call('/account', {
+    method: 'DELETE',
+    body: { password: 'password123' },
+  });
+  assert.equal(noAuth.status, 401);
+
+  const wrongPassword = await call('/account', {
+    method: 'DELETE',
+    token,
+    body: { password: 'wrong-password' },
+  });
+  assert.equal(wrongPassword.status, 400);
+  assert.equal(wrongPassword.json.error.code, 'INVALID_CURRENT_PASSWORD');
+  const [stillThere] = await admin.query('SELECT id FROM users WHERE id = ?', [account.user.id]);
+  assert.equal(stillThere.length, 1);
+
+  const deleted = await call('/account', {
+    method: 'DELETE',
+    token,
+    body: { password: 'password123' },
+  });
+  assert.equal(deleted.status, 200, deleted.text);
+  assert.equal(deleted.json.ok, true);
+
+  for (const table of [
+    'users',
+    'local_credentials',
+    'sessions',
+    'email_verifications',
+    'password_reset_tokens',
+    'email_change_tokens',
+    'favorites',
+    'city_history',
+  ]) {
+    const column = table === 'users' ? 'id' : 'user_id';
+    const [rows] = await admin.query(
+      `SELECT COUNT(*) AS n FROM ${table} WHERE ${column} = ?`,
+      [account.user.id]
+    );
+    assert.equal(Number(rows[0].n), 0, `${table} 应已清空`);
   }
 
-  const blocked = await call('/auth/login', {
-    method: 'POST',
-    body: { email: 'ip-limit@example.com', password: 'password123' },
-    ip: blockedIp,
-  });
-  assert.equal(blocked.status, 429);
-  assert.equal(blocked.json.error.code, 'TOO_MANY_ATTEMPTS');
+  // 另一个用户的数据不受影响
+  const keepData = await call('/data', { token: keep.token });
+  assert.equal(keepData.status, 200);
+  assert.equal(keepData.json.favorites.length, 1);
 
-  const otherIp = await call('/auth/login', {
+  const meAfter = await call('/auth/me', { token });
+  assert.equal(meAfter.status, 401);
+  const otherAfter = await call('/auth/me', { token: otherLogin.json.token });
+  assert.equal(otherAfter.status, 401);
+  const loginAfter = await call('/auth/login', {
     method: 'POST',
-    body: { email: 'ip-limit@example.com', password: 'password123' },
-    ip: '203.0.113.71',
+    body: { email: 'delete@example.com', password: 'password123' },
   });
-  assert.equal(otherIp.status, 200, otherIp.text);
+  assert.equal(loginAfter.status, 401);
+  assert.equal(loginAfter.json.error.code, 'INVALID_CREDENTIALS');
 });
 
-test('登录记录包含成功登录的设备信息，退出所有设备会撤销全部会话', async () => {
-  const account = await register('records@example.com', 'password123');
-  const secondLogin = await call('/auth/login', {
+test('导出账号数据：需要登录，包含资料、收藏与历史且不泄露密码和令牌', async () => {
+  const account = await register('export@example.com', 'password123');
+  const token = account.token;
+
+  await call('/account/profile', {
     method: 'POST',
-    body: { email: 'records@example.com', password: 'password123' },
-    ip: '203.0.113.80',
-    userAgent: 'TestBrowser/1.0 (TestOS)',
+    token,
+    body: { displayName: '导出测试', avatarUrl: 'preset:owl' },
   });
-  assert.equal(secondLogin.status, 200, secondLogin.text);
+  const chengdu = place('成都', 30.67, 104.07);
+  const beijing = place('北京', 39.91, 116.4);
+  await call('/favorites', { method: 'POST', token, body: { place: chengdu } });
+  await call('/favorites', { method: 'POST', token, body: { place: beijing } });
+  await call('/history', { method: 'POST', token, body: { place: beijing } });
 
-  const records = await call('/auth/login-records', { token: account.token });
-  assert.equal(records.status, 200, records.text);
-  assert.ok(Array.isArray(records.json.records));
-  assert.ok(records.json.records.length >= 2);
-  assert.ok(records.json.records.length <= 10);
+  const noAuth = await call('/account/export');
+  assert.equal(noAuth.status, 401);
 
-  const matched = records.json.records.find(
-    (record) => record.userAgent === 'TestBrowser/1.0 (TestOS)'
+  const exported = await call('/account/export', { token });
+  assert.equal(exported.status, 200, exported.text);
+  assert.ok(!Number.isNaN(Date.parse(exported.json.exportedAt)));
+  assert.equal(exported.json.account.id, account.user.id);
+  assert.equal(exported.json.account.email, 'export@example.com');
+  assert.equal(exported.json.account.displayName, '导出测试');
+  assert.equal(exported.json.account.avatarUrl, 'preset:owl');
+  assert.ok(exported.json.account.emailVerifiedAt);
+  assert.ok(exported.json.account.createdAt);
+  assert.deepEqual(
+    exported.json.favorites.map((item) => item.name).sort(),
+    ['北京', '成都']
   );
-  assert.ok(matched, '应返回带自定义 User-Agent 的登录记录');
-  assert.equal(matched.ip, '203.0.113.80');
-  assert.ok(matched.createdAt);
-  assert.ok(!Number.isNaN(Date.parse(matched.createdAt)));
-  const timestamps = records.json.records.map((record) => Date.parse(record.createdAt));
-  for (let i = 1; i < timestamps.length; i += 1) {
-    assert.ok(timestamps[i - 1] >= timestamps[i], '登录记录应按时间倒序');
-  }
+  assert.deepEqual(exported.json.history.map((item) => item.name), ['北京']);
+  assert.ok(Math.abs(exported.json.history[0].latitude - beijing.latitude) < 1e-9);
+  assert.ok(Array.isArray(exported.json.sessions));
+  assert.ok(exported.json.sessions.length >= 1);
+  assert.ok(exported.json.sessions[0].createdAt);
+  assert.equal(exported.json.sessions[0].tokenHash, undefined);
+  assert.equal(exported.json.sessions[0].token, undefined);
 
-  // 失败尝试不进入登录记录
-  const wrong = await call('/auth/login', {
-    method: 'POST',
-    body: { email: 'records@example.com', password: 'wrong-password' },
-  });
-  assert.equal(wrong.status, 401);
-  const recordsAfterFailure = await call('/auth/login-records', { token: account.token });
-  assert.equal(recordsAfterFailure.json.records.length, records.json.records.length);
-
-  const anonymous = await call('/auth/login-records');
-  assert.equal(anonymous.status, 401);
-
-  const logoutAll = await call('/auth/logout-all', { method: 'POST', token: account.token });
-  assert.equal(logoutAll.status, 204);
-  const firstMe = await call('/auth/me', { token: account.token });
-  assert.equal(firstMe.status, 401);
-  const secondMe = await call('/auth/me', { token: secondLogin.json.token });
-  assert.equal(secondMe.status, 401);
-
-  const relogin = await call('/auth/login', {
-    method: 'POST',
-    body: { email: 'records@example.com', password: 'password123' },
-  });
-  assert.equal(relogin.status, 200, relogin.text);
+  // 不应包含密码哈希或任何会话/验证令牌
+  assert.doesNotMatch(exported.text, /scrypt\$/);
+  assert.doesNotMatch(exported.text, /password_hash|token_hash|passwordHash|tokenHash/);
+  assert.equal(exported.text.includes(token), false);
 });

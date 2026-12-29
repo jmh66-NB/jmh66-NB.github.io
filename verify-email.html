@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#4f46e5">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%AE%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/site.css?v=2">
-  <link rel="stylesheet" href="css/account.css?v=4">
+  <link rel="stylesheet" href="css/account.css?v=3">
 </head>
 <body>
   <main class="verify-page">
@@ -24,16 +24,16 @@
 
       <div id="verify-success" class="verify-state" hidden>
         <div class="verify-icon verify-icon-success" aria-hidden="true">✓</div>
-        <h1>邮箱验证成功</h1>
+        <h1 id="verify-success-title">邮箱验证成功</h1>
         <p id="verify-success-text">现在可以返回首页登录了。</p>
         <a class="search-btn verify-action" href="./">返回首页登录</a>
       </div>
 
       <div id="verify-error" class="verify-state" hidden>
         <div class="verify-icon verify-icon-error" aria-hidden="true">!</div>
-        <h1>验证失败</h1>
+        <h1 id="verify-error-title">验证失败</h1>
         <p id="verify-error-text" role="alert">验证链接无效或已过期。</p>
-        <p class="verify-tip">请返回小项目基地的登录窗口，输入邮箱后重新发送验证邮件。</p>
+        <p id="verify-error-tip" class="verify-tip">请返回小项目基地的登录窗口，输入邮箱后重新发送验证邮件。</p>
         <a class="search-btn verify-action" href="./">返回首页</a>
       </div>
     </section>

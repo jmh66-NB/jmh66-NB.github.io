@@ -86,6 +86,65 @@ function buildPasswordResetEmail(to, resetUrl) {
   return { to, subject, text, html, resetUrl };
 }
 
+function buildEmailChangeVerificationEmail(to, verifyUrl, oldEmail) {
+  const safeUrl = escapeHtml(verifyUrl);
+  const safeOldEmail = escapeHtml(oldEmail || '原邮箱');
+  const safeNewEmail = escapeHtml(to);
+  const subject = '【小项目基地】请确认更换邮箱';
+  const text = [
+    '你好：',
+    '',
+    `你正在申请将「小项目基地」账号的登录邮箱从 ${oldEmail || '原邮箱'} 更换为 ${to}。`,
+    '请在 24 小时内打开下面的链接确认更换：',
+    verifyUrl,
+    '',
+    '如果这不是你本人的操作，请忽略这封邮件，你的邮箱不会被修改。',
+    '',
+    '小项目基地',
+  ].join('\n');
+
+  const html = [
+    '<div style="font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',\'Microsoft YaHei\',sans-serif;line-height:1.7;color:#1f2937">',
+    '<h2 style="color:#4f46e5">确认更换邮箱</h2>',
+    '<p>你好：</p>',
+    `<p>你正在申请将「小项目基地」账号的登录邮箱从 <strong>${safeOldEmail}</strong> 更换为 <strong>${safeNewEmail}</strong>。</p>`,
+    '<p>请在 24 小时内点击下面的按钮确认更换：</p>',
+    `<p><a href="${safeUrl}" style="display:inline-block;padding:10px 20px;border-radius:8px;background:#4f46e5;color:#ffffff;text-decoration:none">确认更换邮箱</a></p>`,
+    '<p>如果按钮无法点击，请复制下面的链接到浏览器打开：<br>',
+    `<span style="word-break:break-all;color:#4f46e5">${safeUrl}</span></p>`,
+    '<p>如果这不是你本人的操作，请忽略这封邮件，你的邮箱不会被修改。</p>',
+    '<p style="color:#6b7280">小项目基地</p>',
+    '</div>',
+  ].join('');
+
+  return { to, subject, text, html, verifyUrl, purpose: 'email-change' };
+}
+
+function buildEmailChangedNoticeEmail(to, newEmail) {
+  const safeNewEmail = escapeHtml(newEmail);
+  const subject = '【小项目基地】你的邮箱已被更换';
+  const text = [
+    '你好：',
+    '',
+    `你的「小项目基地」账号邮箱刚刚被更换为 ${newEmail}。`,
+    '如果这不是你本人的操作，请立即通过新邮箱使用“忘记密码”重置密码，并检查账号安全。',
+    '',
+    '小项目基地',
+  ].join('\n');
+
+  const html = [
+    '<div style="font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',\'Microsoft YaHei\',sans-serif;line-height:1.7;color:#1f2937">',
+    '<h2 style="color:#4f46e5">邮箱已更换</h2>',
+    '<p>你好：</p>',
+    `<p>你的「小项目基地」账号邮箱刚刚被更换为 <strong>${safeNewEmail}</strong>。</p>`,
+    '<p>如果这不是你本人的操作，请立即通过新邮箱使用“忘记密码”重置密码，并检查账号安全。</p>',
+    '<p style="color:#6b7280">小项目基地</p>',
+    '</div>',
+  ].join('');
+
+  return { to, subject, text, html, newEmail, purpose: 'email-changed' };
+}
+
 async function deliverEmail(message) {
   if (String(process.env.MAIL_TRANSPORT || '').toLowerCase() === 'capture') {
     capturedEmails.push(message);
@@ -134,4 +193,12 @@ export async function sendVerificationEmail({ to, verifyUrl }) {
 
 export async function sendPasswordResetEmail({ to, resetUrl }) {
   await deliverEmail(buildPasswordResetEmail(to, resetUrl));
+}
+
+export async function sendEmailChangeVerificationEmail({ to, verifyUrl, oldEmail }) {
+  await deliverEmail(buildEmailChangeVerificationEmail(to, verifyUrl, oldEmail));
+}
+
+export async function sendEmailChangedNotice({ to, newEmail }) {
+  await deliverEmail(buildEmailChangedNoticeEmail(to, newEmail));
 }
