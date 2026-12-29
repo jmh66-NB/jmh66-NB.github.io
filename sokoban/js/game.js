@@ -68,6 +68,29 @@
   function isSolved() {
     return !rows.some((row) => row.includes('$'));
   }
+  function validRows(data, levelText) {
+    if (!Array.isArray(data) || !data.length) return false;
+    const origin = parseLevel(levelText);
+    if (data.length !== origin.length) return false;
+    const width = origin[0].length;
+    let players = 0;
+    let boxes = 0;
+    let goals = 0;
+    let originGoals = 0;
+    for (let r = 0; r < origin.length; r += 1) {
+      const row = data[r];
+      if (!Array.isArray(row) || row.length !== width) return false;
+      for (let c = 0; c < width; c += 1) {
+        const ch = row[c];
+        if (ch === '@' || ch === '+') players += 1;
+        if (ch === '$' || ch === '*') boxes += 1;
+        if (ch === '.' || ch === '*' || ch === '+') goals += 1;
+        const oc = origin[r][c];
+        if (oc === '.' || oc === '*' || oc === '+') originGoals += 1;
+      }
+    }
+    return players === 1 && boxes > 0 && goals === originGoals;
+  }
   function currentMs() {
     return elapsed + (startTime != null ? Date.now() - startTime : 0);
   }
@@ -258,7 +281,7 @@
       history.push(rows.map((row) => [...row]));
       rows[br][bc] = rows[br][bc] === '.' ? '*' : '$';
       rows[r][c] = rows[r][c] === '.' ? '+' : '@';
-      rows[player[0]][player[1]] = ' ';
+      rows[player[0]][player[1]] = rows[player[0]][player[1]] === '+' ? '.' : ' ';
       pushed = { r: br, c: bc };
     } else {
       history.push(rows.map((row) => [...row]));
@@ -344,7 +367,8 @@
 
   void sdk.loadProgress('sokoban').then((saved) => {
     cleared = new Set(saved && Array.isArray(saved.cleared) ? saved.cleared : []);
-    if (saved && Array.isArray(saved.rows) && saved.rows.length && LEVELS[saved.activeLevel || 0]) {
+    const savedLevel = saved && LEVELS[Number(saved.activeLevel) || 0];
+    if (saved && savedLevel && validRows(saved.rows, savedLevel)) {
       activeLevel = Number(saved.activeLevel) || 0;
       rows = saved.rows;
       moves = Number(saved.moves) || 0;
@@ -354,6 +378,9 @@
       const tabs = document.querySelectorAll('.game-board-tab');
       if (tabs[activeLevel]) tabs[activeLevel].click();
       msgEl.textContent = `已恢复第 ${activeLevel + 1} 关进度`;
+    } else if (saved && LEVELS[Number(saved.activeLevel) || 0]) {
+      activeLevel = Number(saved.activeLevel) || 0;
+      switchLevel(activeLevel);
     } else switchLevel(0);
   });
 })();

@@ -1,0 +1,134 @@
+/* 扫雷专属表现层样式，全部规则限定在 .minesweeper-game 作用域 */
+.minesweeper-game .ms-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  display: flex;
+  justify-content: center;
+  padding: 10px 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 130, 160, .45) transparent;
+}
+.minesweeper-game .ms-scroll::-webkit-scrollbar { height: 6px; }
+.minesweeper-game .ms-scroll::-webkit-scrollbar-thumb { background: rgba(120, 130, 160, .45); border-radius: 3px; }
+
+.minesweeper-game #g-board {
+  --ms-cols: 9;
+  --ms-cell: 36px;
+  grid-template-columns: repeat(var(--ms-cols), var(--ms-cell));
+  grid-auto-rows: var(--ms-cell);
+  gap: 2px;
+  width: max-content;
+  margin: 0 auto;
+  padding: 8px;
+  border-radius: 16px;
+  background: #0c1622;
+  border: 1px solid rgba(255, 255, 255, .11);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .35);
+}
+
+.minesweeper-game .game-cell {
+  position: relative;
+  width: var(--ms-cell);
+  height: var(--ms-cell);
+  aspect-ratio: auto;
+  padding: 0;
+  border: 0;
+  border-radius: max(3px, calc(var(--ms-cell) * .16));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(145deg, #3f566f, #2a3c50);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 1px 2px rgba(0, 0, 0, .35);
+  font-size: calc(var(--ms-cell) * .56);
+  font-weight: 800;
+  line-height: 1;
+  color: #e8e6df;
+  cursor: pointer;
+  overflow: hidden;
+  transition: background .12s, transform .08s, box-shadow .18s;
+}
+@media (hover: hover) {
+  .minesweeper-game .game-cell:not(.is-open):hover { background: linear-gradient(145deg, #4a637d, #33485e); }
+}
+.minesweeper-game .game-cell:not(.is-open):active { transform: scale(.93); }
+
+.minesweeper-game .game-cell.is-open {
+  background: #172532;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .035);
+  cursor: default;
+}
+.minesweeper-game .game-cell.is-mine { background: #223347; }
+.minesweeper-game .game-cell.is-boom {
+  background: linear-gradient(145deg, #d0453a, #9c2b23) !important;
+  box-shadow: 0 0 14px rgba(255, 90, 80, .55);
+  animation: msBoom .4s ease;
+}
+.minesweeper-game .game-cell svg { width: 74%; height: 74%; display: block; pointer-events: none; }
+.minesweeper-game .game-cell .ms-num { pointer-events: none; }
+.ms-n1 { color: #5aa9ff; }
+.ms-n2 { color: #4cd07d; }
+.ms-n3 { color: #ff6b6b; }
+.ms-n4 { color: #b48cff; }
+.ms-n5 { color: #ffb04d; }
+.ms-n6 { color: #45d6d6; }
+.ms-n7 { color: #f07bd6; }
+.ms-n8 { color: #c2ccd8; }
+
+/* 波纹式翻开：按与点击点的距离递增延迟 */
+.minesweeper-game .game-cell.is-new {
+  animation: msFlip .26s ease backwards;
+  animation-delay: var(--ms-delay, 0ms);
+}
+@keyframes msFlip {
+  0% { transform: scale(.72) rotateX(-55deg); opacity: .35; }
+  60% { transform: scale(1.06) rotateX(0); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.minesweeper-game .game-cell.is-pop { animation: msPop .24s ease; }
+@keyframes msPop {
+  0% { transform: scale(.82); }
+  60% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+@keyframes msBoom {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+
+.minesweeper-game #g-board.is-shake { animation: msShake .3s ease; }
+@keyframes msShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+.minesweeper-game #g-board.is-celebrate .game-cell.is-open {
+  animation: msWin .6s ease backwards;
+  animation-delay: var(--ms-delay, 0ms);
+}
+@keyframes msWin {
+  0%, 100% { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .035); }
+  50% { box-shadow: 0 0 12px rgba(226, 178, 90, .75), inset 0 0 0 1px rgba(226, 178, 90, .5); }
+}
+
+.minesweeper-game .game-info-row strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 窄屏按可用宽度收缩格子：初级/中级尽量不横向滚动，列数多的难度仍由 .ms-scroll 兜底 */
+@media (max-width: 480px) {
+  .minesweeper-game #g-board {
+    --ms-cell: min(var(--ms-cell-max), max(22px, calc((100vw - 104px) / var(--ms-cols)))) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .minesweeper-game .game-cell,
+  .minesweeper-game #g-board { transition: none; }
+  .minesweeper-game .game-cell.is-new,
+  .minesweeper-game .game-cell.is-pop,
+  .minesweeper-game .game-cell.is-boom,
+  .minesweeper-game #g-board.is-shake,
+  .minesweeper-game #g-board.is-celebrate .game-cell.is-open { animation: none; }
+}

@@ -1,0 +1,247 @@
+/* 中国象棋专属表现层样式，全部规则限定在 .chess-game 作用域 */
+.chess-game #g-board {
+  --chess-cell: min(46px, max(26px, calc((100vw - 104px) / 9)));
+  --chess-pad: calc(var(--chess-cell) * 0.5);
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(9, var(--chess-cell));
+  grid-auto-rows: var(--chess-cell);
+  gap: 0;
+  width: max-content;
+  max-width: none;
+  margin: 14px auto;
+  padding: var(--chess-pad);
+  border-radius: 14px;
+  background: linear-gradient(160deg, #1b2c3b 0%, #152330 55%, #0e1923 100%);
+  border: 1px solid rgba(255, 255, 255, .12);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .03) inset;
+  overflow: hidden;
+}
+
+.chess-game .chess-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* 交互热区：90 个格子保留 data-r/data-c 与 .game-cell，透明无字 */
+.chess-game .game-cell {
+  position: relative;
+  width: var(--chess-cell);
+  height: var(--chess-cell);
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  color: transparent;
+  display: block;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.chess-game .game-cell::before,
+.chess-game .game-cell::after { content: ''; position: absolute; pointer-events: none; }
+.chess-game .game-cell .chess-mark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 88%;
+  height: 88%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+/* 上次走子的起点 / 终点角标 */
+.chess-game .game-cell.is-last-from::before,
+.chess-game .game-cell.is-last-to::before {
+  inset: 14%;
+  border: 2px solid rgba(226, 178, 90, .8);
+  border-radius: 3px;
+  box-shadow: 0 0 8px rgba(226, 178, 90, .3);
+}
+.chess-game .game-cell.is-last-to::before {
+  border-color: rgba(240, 197, 107, .95);
+  border-width: 3px;
+}
+
+/* 可落子点 */
+.chess-game .game-cell.is-target::after {
+  left: 50%;
+  top: 50%;
+  width: 26%;
+  height: 26%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(240, 197, 107, .9);
+  box-shadow: 0 0 10px rgba(240, 197, 107, .8);
+  animation: chessDot 1.4s ease-in-out infinite;
+}
+
+/* 选中 / 可吃子 / 被将军的圈 */
+.chess-game .game-cell.is-selected .chess-mark {
+  border: 3px solid #f0c56b;
+  box-shadow: 0 0 14px rgba(240, 197, 107, .9), inset 0 0 10px rgba(240, 197, 107, .25);
+  animation: chessPulse 1.2s ease-in-out infinite;
+}
+.chess-game .game-cell.is-capture .chess-mark { border: 3px dashed rgba(255, 120, 100, .92); }
+.chess-game .game-cell.is-check .chess-mark {
+  border: 3px solid rgba(255, 86, 76, .92);
+  box-shadow: 0 0 14px rgba(255, 80, 70, .85);
+  animation: chessCheck .8s ease-in-out infinite;
+}
+
+/* 棋子层：DOM 复用 + transform 平滑滑动 */
+.chess-game .chess-pieces,
+.chess-game .chess-fx {
+  position: absolute;
+  inset: var(--chess-pad);
+  pointer-events: none;
+}
+.chess-game .chess-pieces { z-index: 2; }
+.chess-game .chess-fx { z-index: 3; }
+.chess-game .chess-piece {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--chess-cell);
+  height: var(--chess-cell);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(calc(var(--c) * var(--chess-cell)), calc(var(--r) * var(--chess-cell)));
+  transition: transform .24s cubic-bezier(.22, .61, .36, 1);
+  will-change: transform;
+}
+.chess-game .chess-piece .face {
+  position: relative;
+  width: 86%;
+  height: 86%;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 calc(var(--chess-cell) * .5) / 1 "KaiTi", "STKaiti", "Kaiti SC", "SimSun", "Noto Serif SC", serif;
+  background: radial-gradient(circle at 32% 28%, #fbf3e0 0%, #eeddb9 55%, #c8ab78 100%);
+  border: max(1px, calc(var(--chess-cell) * .035)) solid #7a5a2e;
+  box-shadow: 0 3px 7px rgba(0, 0, 0, .45), inset 0 1px 2px rgba(255, 255, 255, .6);
+}
+.chess-game .chess-piece .face::before {
+  content: '';
+  position: absolute;
+  inset: 11%;
+  border-radius: 50%;
+  border: max(1px, calc(var(--chess-cell) * .025)) solid rgba(178, 45, 36, .78);
+}
+.chess-game .chess-piece.is-black .face::before { border-color: rgba(32, 42, 52, .78); }
+.chess-game .chess-piece.is-red .face { color: #b52b22; }
+.chess-game .chess-piece.is-black .face { color: #1b242e; }
+.chess-game .chess-piece.is-new .face { animation: chessAppear .3s ease backwards; }
+.chess-game .chess-piece.is-moving .face { animation: chessLift .26s ease; }
+.chess-game .chess-piece.is-captured { animation: chessCapture .26s ease forwards; }
+.chess-game .chess-piece.is-captured .face { box-shadow: 0 0 16px rgba(255, 120, 100, .8); }
+
+/* 落子涟漪与吃子粒子 */
+.chess-game .chess-ripple {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--chess-cell);
+  height: var(--chess-cell);
+  transform: translate(calc(var(--c) * var(--chess-cell)), calc(var(--r) * var(--chess-cell)));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.chess-game .chess-ripple::before {
+  content: '';
+  width: 30%;
+  height: 30%;
+  border-radius: 50%;
+  border: 2px solid rgba(240, 197, 107, .9);
+  animation: chessRipple .42s ease-out forwards;
+}
+.chess-game .chess-ripple.no-ring::before { content: none; }
+.chess-game .chess-spark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: rgba(255, 190, 120, .95);
+  animation: chessSpark .46s ease-out forwards;
+}
+
+.chess-game #g-board.is-shake { animation: chessShake .3s ease; }
+.chess-game #g-board.is-celebrate { animation: chessWin 1.1s ease; }
+
+.chess-game .game-info-row strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes chessDot {
+  0%, 100% { opacity: .65; transform: translate(-50%, -50%) scale(.85); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.18); }
+}
+@keyframes chessPulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(.94); }
+  50% { transform: translate(-50%, -50%) scale(1.04); }
+}
+@keyframes chessCheck {
+  0%, 100% { opacity: .7; transform: translate(-50%, -50%) scale(.96); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+}
+@keyframes chessAppear {
+  0% { transform: scale(.6); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes chessLift {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.1); box-shadow: 0 8px 16px rgba(0, 0, 0, .5); }
+  100% { transform: scale(1); }
+}
+@keyframes chessCapture {
+  0% { transform: translate(calc(var(--c) * var(--chess-cell)), calc(var(--r) * var(--chess-cell))) scale(1); opacity: 1; }
+  100% { transform: translate(calc(var(--c) * var(--chess-cell)), calc(var(--r) * var(--chess-cell))) scale(.4); opacity: 0; }
+}
+@keyframes chessRipple {
+  0% { transform: scale(.6); opacity: .95; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+@keyframes chessSpark {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; }
+}
+@keyframes chessShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+@keyframes chessWin {
+  0%, 100% { box-shadow: 0 18px 44px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .03) inset; }
+  50% { box-shadow: 0 18px 44px rgba(0, 0, 0, .55), 0 0 26px rgba(226, 178, 90, .7), 0 0 0 1px rgba(226, 178, 90, .5) inset; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chess-game .chess-piece { transition: none; }
+  .chess-game .game-cell.is-target::after,
+  .chess-game .game-cell.is-selected .chess-mark,
+  .chess-game .game-cell.is-check .chess-mark,
+  .chess-game .chess-piece.is-new .face,
+  .chess-game .chess-piece.is-moving .face,
+  .chess-game .chess-piece.is-captured,
+  .chess-game .chess-ripple::before,
+  .chess-game .chess-spark,
+  .chess-game #g-board.is-shake,
+  .chess-game #g-board.is-celebrate { animation: none; }
+}

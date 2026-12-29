@@ -36,6 +36,91 @@ for (const [key, title] of GAMES) {
   });
 }
 
+test('贪吃蛇：响应式高清棋盘、平滑动画与游客仅 sessionStorage 存档', async ({ page }) => {
+  const writes = [];
+  await page.route('**/api/games/result', (route) => { writes.push(route.request().postData()); route.abort(); });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/snake/');
+  const canvas = page.locator('#g-canvas');
+  await expect(page.locator('.snake-game .snake-wrap')).toBeVisible();
+  const box = await canvas.boundingBox();
+  expect(box.width).toBeGreaterThan(200);
+  expect(box.width).toBeLessThanOrEqual(375);
+  expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(1);
+  const attrs = await canvas.evaluate((el) => ({ w: el.width, h: el.height }));
+  expect(attrs.w).toBeGreaterThanOrEqual(Math.round(box.width));
+  expect(attrs.w).toBe(attrs.h);
+
+  const frameA = await canvas.evaluate((el) => el.toDataURL());
+  await page.click('#g-start');
+  await page.keyboard.press('ArrowUp');
+  await page.waitForTimeout(80);
+  const frameB = await canvas.evaluate((el) => el.toDataURL());
+  expect(frameB).not.toBe(frameA);
+  await page.keyboard.press(' ');
+  await expect(page.locator('#g-msg')).toContainText('已暂停');
+  expect(writes).toEqual([]);
+  expect(await page.evaluate(() => Object.keys(sessionStorage).some((k) => k.startsWith('game-guest:progress:snake')))).toBe(true);
+});
+
+test('俄罗斯方块：响应式高清棋盘、动态画面与初始计分口径', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/tetris/');
+  const canvas = page.locator('#g-canvas');
+  await expect(page.locator('.tetris-game')).toBeVisible();
+  const box = await canvas.boundingBox();
+  expect(box.width).toBeGreaterThan(180);
+  expect(box.width).toBeLessThanOrEqual(375);
+  expect(Math.abs(box.width / box.height - 1 / 2)).toBeLessThan(0.02);
+  const attrs = await canvas.evaluate((el) => ({ w: el.width, h: el.height }));
+  expect(attrs.w).toBeGreaterThanOrEqual(Math.round(box.width));
+  expect(Math.abs(attrs.w / attrs.h - 1 / 2)).toBeLessThan(0.02);
+  await expect(page.locator('#g-score')).toHaveText('0');
+  await expect(page.locator('#g-lines')).toHaveText('0');
+  await expect(page.locator('#g-level')).toHaveText('1');
+  const frameA = await canvas.evaluate((el) => el.toDataURL());
+  await page.click('#g-start');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowUp');
+  await page.waitForTimeout(160);
+  const frameB = await canvas.evaluate((el) => el.toDataURL());
+  expect(frameB).not.toBe(frameA);
+});
+
+test('飞机大战：响应式高清战场、动态画面与空格暂停', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/planes/');
+  const canvas = page.locator('#g-canvas');
+  await expect(page.locator('.planes-game .planes-wrap')).toBeVisible();
+  const box = await canvas.boundingBox();
+  expect(box.width).toBeGreaterThan(200);
+  expect(box.width).toBeLessThanOrEqual(375);
+  expect(Math.abs(box.width / box.height - 3 / 4)).toBeLessThan(0.02);
+  const attrs = await canvas.evaluate((el) => ({ w: el.width, h: el.height }));
+  expect(attrs.w).toBeGreaterThanOrEqual(Math.round(box.width));
+  expect(Math.abs(attrs.w / attrs.h - 3 / 4)).toBeLessThan(0.02);
+  const frameA = await canvas.evaluate((el) => el.toDataURL());
+  await page.click('#g-start');
+  await page.waitForTimeout(160);
+  const frameB = await canvas.evaluate((el) => el.toDataURL());
+  expect(frameB).not.toBe(frameA);
+  await expect(page.locator('#g-lives')).toHaveText('3');
+  await page.keyboard.press(' ');
+  await expect(page.locator('#g-msg')).toContainText('已暂停');
+});
+
+test('飞机大战：子弹可击落敌机并计 10 分', async ({ page }) => {
+  // 固定随机数让敌机稳定生成在玩家正上方，验证子弹碰撞判定生效
+  await page.addInitScript(() => { Math.random = () => 0.5; });
+  await page.route('**/api/games/result', (route) => route.abort());
+  await page.goto('/planes/');
+  await page.click('#g-start');
+  await expect(page.locator('#g-score')).not.toHaveText('0', { timeout: 8000 });
+  const score = Number(await page.locator('#g-score').textContent());
+  expect(score).toBeGreaterThan(0);
+  expect(score % 10).toBe(0);
+});
+
 test('2048：方向键可移动、可撤销，游客记录仅写入 sessionStorage', async ({ page }) => {
   const writes = [];
   await page.route('**/api/games/result', (route) => { writes.push(route.request().postData()); route.abort(); });
@@ -75,6 +160,83 @@ test('井字棋：玩家落子后 AI 会应手', async ({ page }) => {
   await expect(page.locator('#g-board')).toContainText('O');
 });
 
+test('井字棋：响应式棋盘、SVG 描边落子动画与两档胜场口径不变', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/tictactoe/');
+  await expect(page.locator('.tictactoe-game')).toBeVisible();
+  const board = page.locator('#g-board');
+  await expect(board.locator('.game-cell')).toHaveCount(9);
+  const box = await board.boundingBox();
+  expect(box.width).toBeLessThanOrEqual(375);
+  expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+
+  await board.locator('.game-cell').nth(4).click();
+  await expect(board.locator('.game-cell.is-x')).toHaveCount(1);
+  const anim = await board.locator('.game-cell.is-x .ttt-svg line').first()
+    .evaluate((el) => getComputedStyle(el).animationName);
+  expect(anim).toContain('tttDraw');
+  expect(await board.locator('.game-cell').nth(4)
+    .evaluate((el) => getComputedStyle(el).transitionDuration)).not.toBe('0s');
+  await expect(board).toContainText('O', { timeout: 10000 });
+  await expect(board.locator('.game-cell.is-o')).toHaveCount(1);
+  await expect(page.locator('.game-board-tab[data-board]')).toHaveCount(2);
+});
+
+test('井字棋：三连获胜时高亮三格并画出贯穿胜线', async ({ page }) => {
+  // 简单档会走错：随机数 0.3 让 AI 连续走偏，玩家顶行 0-1-2 稳定三连
+  await page.addInitScript(() => { Math.random = () => 0.3; });
+  await page.goto('/tictactoe/');
+  await page.locator('.game-board-tab[data-board="tictactoe:easy"]').click();
+  const cells = page.locator('#g-board .game-cell');
+  await cells.nth(0).click();
+  await expect(page.locator('#g-board .game-cell.is-o')).toHaveCount(1, { timeout: 5000 });
+  await cells.nth(1).click();
+  await expect(page.locator('#g-board .game-cell.is-o')).toHaveCount(2, { timeout: 5000 });
+  await cells.nth(2).click();
+  await expect(page.locator('#g-board .is-win')).toHaveCount(3);
+  await expect(page.locator('#g-winline')).toHaveClass(/show/);
+  await expect(page.locator('#g-msg')).toHaveClass(/win/);
+});
+
+test('数字记忆：响应式棋盘、亮起与进度动画，计分口径不变', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/memory/');
+  await expect(page.locator('.memory-game')).toBeVisible();
+  const board = page.locator('#g-board');
+  await expect(board.locator('.game-cell')).toHaveCount(9);
+  const box = await board.boundingBox();
+  expect(box.width).toBeLessThanOrEqual(375);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  expect(await board.locator('.game-cell').first()
+    .evaluate((el) => getComputedStyle(el).transitionDuration)).not.toBe('0s');
+
+  await page.click('#g-start');
+  await expect(board.locator('.game-cell.is-active')).toHaveCount(1, { timeout: 3000 });
+  await expect(page.locator('#g-msg')).toContainText('轮到你了', { timeout: 5000 });
+  await expect(page.locator('#g-round')).toHaveText('1');
+  await expect(page.locator('#g-score')).toHaveText('10');
+});
+
+test('数字记忆：答错红色抖动、答对绿色反馈，轮次与计分规则不变', async ({ page }) => {
+  await page.addInitScript(() => { Math.random = () => 0; });
+  await page.goto('/memory/');
+  await page.click('#g-start');
+  await expect(page.locator('#g-msg')).toContainText('轮到你了', { timeout: 5000 });
+  await expect(page.locator('#g-score')).toHaveText('10');
+
+  await page.locator('#g-board .game-cell').nth(1).click();
+  await expect(page.locator('#g-board .game-cell.is-wrong')).toHaveCount(1);
+  await expect(page.locator('#g-msg')).toHaveClass(/lose/);
+  await expect(page.locator('#g-msg')).toContainText('记错啦');
+
+  await page.click('#g-start');
+  await expect(page.locator('#g-msg')).toContainText('轮到你了', { timeout: 5000 });
+  await page.locator('#g-board .game-cell').first().click();
+  await expect(page.locator('#g-board .game-cell.is-correct')).toHaveCount(1);
+  await expect(page.locator('#g-msg')).toContainText('第 1 轮通过');
+});
+
 test('扫雷：可切换初中高三个难度并首次点击安全展开', async ({ page }) => {
   await page.goto('/minesweeper/');
   await expect(page.locator('.game-board-tab')).toHaveCount(3);
@@ -82,6 +244,40 @@ test('扫雷：可切换初中高三个难度并首次点击安全展开', async
   await expect(page.locator('#g-msg')).not.toContainText('踩到雷');
   await page.locator('.game-board-tab[data-board="minesweeper:hard"]').click();
   await expect(page.locator('#g-diff')).toHaveText('高级');
+});
+
+test('扫雷：响应式格子布局、波纹翻开与插旗动画，三档难度口径不变', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/minesweeper/');
+  const board = page.locator('#g-board');
+  await expect(page.locator('.minesweeper-game .ms-scroll')).toBeVisible();
+  await expect(page.locator('#g-board .game-cell')).toHaveCount(81);
+  expect(await board.evaluate((el) => el.style.getPropertyValue('--ms-cols'))).toBe('9');
+  expect(await board.evaluate((el) => el.style.getPropertyValue('--ms-cell'))).toBe('36px');
+  expect(await page.locator('#g-board .game-cell').first().evaluate((el) => getComputedStyle(el).transitionProperty)).toContain('transform');
+
+  // 右键插旗：SVG 旗图标 + 弹出动画，剩余雷数按原规则递减
+  await page.locator('#g-board .game-cell').first().click({ button: 'right' });
+  const flag = await page.locator('#g-board .game-cell').first().evaluate((el) => ({ svg: !!el.querySelector('svg'), pop: el.classList.contains('is-pop') }));
+  expect(flag.svg).toBe(true);
+  expect(flag.pop).toBe(true);
+  await expect(page.locator('#g-mines')).toHaveText('9');
+
+  // 首次点击安全展开：波纹式翻开，按与点击点的距离设置递增延迟
+  await page.locator('#g-board .game-cell').nth(1).click();
+  const wave = await page.evaluate(() => {
+    const els = [...document.querySelectorAll('#g-board .game-cell.is-new')];
+    return { count: els.length, delays: els.map((el) => el.style.getPropertyValue('--ms-delay')) };
+  });
+  expect(wave.count).toBeGreaterThan(2);
+  expect(wave.delays.every((d) => d.endsWith('ms'))).toBe(true);
+  expect(new Set(wave.delays).size).toBeGreaterThan(1);
+
+  // 高级难度：列数与格子尺寸自适应，难度标签口径不变
+  await page.locator('.game-board-tab[data-board="minesweeper:hard"]').click();
+  await expect(page.locator('#g-diff')).toHaveText('高级');
+  expect(await board.evaluate((el) => el.style.getPropertyValue('--ms-cols'))).toBe('30');
+  expect(await board.evaluate((el) => el.style.getPropertyValue('--ms-cell'))).toBe('24px');
 });
 
 test('推箱子：10 关可选，可移动与撤销且有滑动过渡', async ({ page }) => {
@@ -100,12 +296,67 @@ test('推箱子：10 关可选，可移动与撤销且有滑动过渡', async ({
   expect(await player.evaluate((el) => el.style.transform)).toBe(beforeTransform);
 });
 
+test('推箱子：玩家从目标点上推开箱子不会擦掉目标点，箱子进洞变绿并通关', async ({ page }) => {
+  await page.goto('/sokoban/');
+  // 第 7 关初始时玩家正站在目标点 (6,1) 上，向上推走箱子后目标点应保留
+  await page.locator('#g-levels [data-level="6"]').click();
+  await expect(page.locator('#g-grid .is-target')).toHaveCount(4);
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#g-moves')).toHaveText('1');
+  await expect(page.locator('#g-grid .is-target')).toHaveCount(4);
+
+  // 第 1 关向上一步把箱子推入目标点，应变色并判通关
+  await page.locator('#g-levels [data-level="0"]').click();
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#g-msg')).toContainText('通关');
+  await expect(page.locator('#g-entities .sokoban-box.is-on-goal')).toHaveCount(1);
+});
+
 test('象棋：红方走子后 AI 应手，棋盘恢复轮到红方', async ({ page }) => {
   await page.goto('/chess/');
   await expect(page.locator('#g-board .game-cell')).toHaveCount(90);
   await page.locator('#g-board [data-r="6"][data-c="4"]').click();
   await page.locator('#g-board [data-r="5"][data-c="4"]').click();
   await expect(page.locator('#g-turn')).toContainText('轮到你', { timeout: 10000 });
+});
+
+test('象棋：响应式棋盘、Canvas 线条与棋子平滑滑动，两档难度口径不变', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/chess/');
+  await expect(page.locator('.chess-game')).toBeVisible();
+  await expect(page.locator('#g-board .game-cell')).toHaveCount(90);
+  await expect(page.locator('#g-board .chess-piece')).toHaveCount(32);
+
+  const canvas = page.locator('#g-board .chess-lines');
+  const box = await canvas.boundingBox();
+  expect(box.width).toBeLessThanOrEqual(375);
+  const attrs = await canvas.evaluate((el) => ({ w: el.width, h: el.height }));
+  expect(attrs.w).toBeGreaterThanOrEqual(Math.round(box.width));
+  expect(attrs.h).toBeGreaterThanOrEqual(Math.round(box.height));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  const duration = await page.locator('#g-board .chess-piece').first()
+    .evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration));
+  expect(duration).toBeGreaterThan(0);
+
+  // 选中红兵出现可走点，走子后棋子复用 DOM 并变到目标坐标
+  await page.locator('#g-board [data-r="6"][data-c="4"]').click();
+  await expect(page.locator('#g-board [data-r="6"][data-c="4"].is-selected')).toHaveCount(1);
+  expect(await page.locator('#g-board .game-cell.is-target').count()).toBeGreaterThan(0);
+  const before = await page.evaluate(() => [...document.querySelectorAll('#g-board .chess-piece')]
+    .map((el) => `${el.style.getPropertyValue('--r')},${el.style.getPropertyValue('--c')},${el.querySelector('.face').textContent}`));
+  expect(before).toContain('6,4,兵');
+
+  await page.locator('#g-board [data-r="5"][data-c="4"]').click();
+  await expect(page.locator('#g-board [data-r="6"][data-c="4"].is-last-from')).toHaveCount(1);
+  await expect(page.locator('#g-board [data-r="5"][data-c="4"].is-last-to')).toHaveCount(1);
+  const after = await page.evaluate(() => [...document.querySelectorAll('#g-board .chess-piece')]
+    .map((el) => `${el.style.getPropertyValue('--r')},${el.style.getPropertyValue('--c')},${el.querySelector('.face').textContent}`));
+  expect(after).toContain('5,4,兵');
+  expect(after).not.toContain('6,4,兵');
+
+  await expect(page.locator('#g-turn')).toContainText('轮到你', { timeout: 10000 });
+  await expect(page.locator('#g-diff')).toHaveText('困难');
+  await expect(page.locator('.game-board-tab[data-board]')).toHaveCount(2);
 });
 
 test('鸡米花总榜：游客可查看并看到登录上榜标签', async ({ page }) => {

@@ -1,0 +1,181 @@
+/* 数字记忆专属表现层样式，全部规则限定在 .memory-game 作用域 */
+.memory-game {
+  --mem-gold-1: #e2b25a;
+  --mem-gold-2: #b9822a;
+  --mem-ink: #1d1508;
+}
+
+.memory-game .mem-shell {
+  position: relative;
+  width: min(86vw, 330px);
+  margin: 12px auto;
+}
+
+.memory-game #g-board {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 10px;
+  border-radius: 22px;
+  background: rgba(12, 22, 34, .72);
+  border: 1px solid rgba(255, 255, 255, .1);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(255, 255, 255, .03);
+}
+
+.memory-game #g-board .game-cell {
+  position: relative;
+  aspect-ratio: 1;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 15px;
+  border: 1px solid rgba(255, 255, 255, .08);
+  background: linear-gradient(145deg, rgba(255, 255, 255, .085), rgba(255, 255, 255, .035));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 2px 5px rgba(0, 0, 0, .28);
+  font-family: "DIN Alternate", "Bahnschrift", "Consolas", "Menlo", "Courier New", monospace;
+  font-weight: 700;
+  font-size: clamp(24px, 7.5vw, 36px);
+  color: #f2e7cf;
+  cursor: pointer;
+  transition: transform .1s, background .18s, border-color .2s, box-shadow .25s, color .18s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  .memory-game #g-board .game-cell:not(.is-active):hover {
+    background: linear-gradient(145deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .05));
+  }
+}
+.memory-game #g-board .game-cell:not(.is-active):active { transform: scale(.95); }
+
+/* 序列播放时亮起：金色渐变 + 脉冲光圈 */
+.memory-game #g-board .game-cell.is-active {
+  background: linear-gradient(135deg, var(--mem-gold-1), var(--mem-gold-2));
+  color: var(--mem-ink);
+  border-color: transparent;
+  transform: scale(1.06);
+  box-shadow: 0 0 24px rgba(226, 178, 90, .55), inset 0 0 12px rgba(255, 255, 255, .28);
+  animation: memFlash .26s ease;
+}
+.memory-game #g-board .game-cell.is-active::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 18px;
+  border: 2px solid rgba(226, 178, 90, .85);
+  animation: memRing .45s ease-out forwards;
+  pointer-events: none;
+}
+
+/* 输入正确 / 错误反馈 */
+.memory-game #g-board .game-cell.is-correct {
+  background: linear-gradient(135deg, #5fd08a, #2f9d63);
+  color: #06210f;
+  border-color: transparent;
+  box-shadow: 0 0 22px rgba(95, 208, 138, .5);
+  animation: memPop .3s ease;
+}
+.memory-game #g-board .game-cell.is-wrong {
+  background: linear-gradient(135deg, #ff7a7a, #c0392b);
+  color: #2a0606;
+  border-color: transparent;
+  animation: memShake .34s ease;
+}
+
+/* 通过一轮时棋盘泛光 */
+.memory-game #g-board.is-passed { animation: memBoardPass .65s ease; }
+
+/* 展示进度条 */
+.memory-game .mem-progress {
+  width: min(86vw, 330px);
+  height: 6px;
+  margin: -4px auto 10px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, .08);
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity .2s;
+}
+.memory-game .mem-progress.show { opacity: 1; }
+.memory-game .mem-progress i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--mem-gold-1), var(--mem-gold-2));
+  box-shadow: 0 0 10px rgba(226, 178, 90, .5);
+}
+
+/* 轻提示 */
+.memory-game .mem-toast {
+  position: absolute;
+  left: 50%;
+  top: 14%;
+  transform: translate(-50%, -50%) scale(.9);
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(8, 14, 24, .88);
+  color: #ffe9b0;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .2s, transform .2s;
+  z-index: 5;
+}
+.memory-game .mem-toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+.memory-game .game-info-row strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.memory-game #g-score.is-bump { animation: memBump .32s ease; }
+
+@keyframes memFlash {
+  0% { transform: scale(.94); }
+  60% { transform: scale(1.08); }
+  100% { transform: scale(1.06); }
+}
+@keyframes memRing {
+  from { transform: scale(.92); opacity: .9; }
+  to { transform: scale(1.22); opacity: 0; }
+}
+@keyframes memPop {
+  0% { transform: scale(.92); }
+  60% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+@keyframes memShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+@keyframes memBump {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+@keyframes memBoardPass {
+  0%, 100% { box-shadow: 0 18px 44px rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(255, 255, 255, .03); }
+  50% { box-shadow: 0 18px 44px rgba(0, 0, 0, .5), 0 0 26px rgba(95, 208, 138, .45), inset 0 0 0 1px rgba(95, 208, 138, .4); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .memory-game #g-board .game-cell,
+  .memory-game .mem-toast,
+  .memory-game .mem-progress { transition: none; }
+  .memory-game #g-board .game-cell.is-active,
+  .memory-game #g-board .game-cell.is-active::after,
+  .memory-game #g-board .game-cell.is-correct,
+  .memory-game #g-board .game-cell.is-wrong,
+  .memory-game #g-board.is-passed,
+  .memory-game #g-score.is-bump { animation: none; }
+}
