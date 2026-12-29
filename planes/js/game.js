@@ -14,7 +14,7 @@
         <canvas id="g-canvas" class="game-canvas" width="360" height="540" aria-label="飞机大战画面"></canvas>
       </div>
       <div class="game-controls"><button id="g-start" class="game-btn primary" type="button">开始 / 暂停</button><button id="g-restart" class="game-btn" type="button">重新开始</button></div>
-      <p id="g-msg" class="game-message">困难模式弹幕：敌机摇摆突进、追踪散射；击落一架仍得 10 分。</p>
+      <p id="g-msg" class="game-message">困难模式弹幕：得分越高敌机越多、火力越密、弹幕更宽，2000 分后封顶；击落一架仍得 10 分。</p>
     </div>`;
 
   const canvas = document.getElementById('g-canvas');
@@ -29,6 +29,51 @@
 
   /* 困难模式动画参数：取自参考文件的 hard 档，只驱动表现层节奏，不改计分口径与榜单端口 */
   const HARD = { spawnBase: 0.72, spawnMin: 0.26, speedMul: 1.14, fireMul: 0.72 };
+
+  /* 难度曲线：得分每升一级，敌机数量、生成密度、开火频率与弹幕规模同步上升，
+     到 2000 分（40 级）全部封顶。只影响生成/开火节奏，
+     计分口径（每架 10 分）、3 条命、planes 单榜端口一律不变。 */
+  const DIFFICULTY = Object.freeze({
+    scorePerLevel: 50,        // 每 50 分（5 架敌机）升一级
+    maxLevel: 40,             // 40 级封顶 => 阈值 2000 分
+    maxEnemiesBase: 8,        // 0 级场上敌机上限
+    maxEnemiesCap: 28,        // 封顶时场上敌机上限
+    spawnMin: HARD.spawnMin,  // 封顶时生成间隔
+    fireMulMin: 0.5,          // 封顶时开火间隔倍率（频率翻倍）
+    speedFactorCap: 1.32,     // 封顶时下落速度倍率
+    shotPairsPerLevels: 4,    // 每 4 级（200 分）增加一对扇形弹
+    shotPairsCap: 3,          // 最多 3 对 => fighter 7 发、bomber 9 发
+  });
+
+  function difficultyParams(currentScore) {
+    const level = Math.min(DIFFICULTY.maxLevel, Math.floor(Math.max(0, currentScore) / DIFFICULTY.scorePerLevel));
+    const t = level / DIFFICULTY.maxLevel; // 0..1 难度进度，1 即阈值
+    return {
+      level,
+      capped: level >= DIFFICULTY.maxLevel,
+      threshold: DIFFICULTY.maxLevel * DIFFICULTY.scorePerLevel,
+      maxEnemies: Math.round(DIFFICULTY.maxEnemiesBase + t * (DIFFICULTY.maxEnemiesCap - DIFFICULTY.maxEnemiesBase)),
+      spawnInterval: Math.max(DIFFICULTY.spawnMin, HARD.spawnBase - t * (HARD.spawnBase - DIFFICULTY.spawnMin)),
+      fireMul: Math.max(DIFFICULTY.fireMulMin, 1 - t * (1 - DIFFICULTY.fireMulMin)),
+      speedFactor: 1 + t * (DIFFICULTY.speedFactorCap - 1),
+      // 攻击数量：每 4 级多一对对称扇形弹，600 分达到 3 对后不再增加
+      shotPairs: Math.min(DIFFICULTY.shotPairsCap, Math.floor(level / DIFFICULTY.shotPairsPerLevels)),
+    };
+  }
+  /* 每次开火的角度偏移：bomber 自带三连，其余按 shotPairs 对称追加 */
+  function shotOffsets(look, shotPairs) {
+    const offsets = look === 'bomber' ? [-0.24, 0, 0.24] : [0];
+    for (let i = 1; i <= shotPairs; i += 1) {
+      const d = 0.24 + i * 0.14;
+      offsets.push(-d, d);
+    }
+    return offsets;
+  }
+
+  // 只读配置 + 纯函数，便于调难度与回归测试，不参与任何成绩上报
+  window.PlaneDifficulty = Object.freeze({
+    config: DIFFICULTY, paramsForScore: difficultyParams, shotOffsets,
+  });
   const ENEMY_DEFS = {
     scout:   { r: 13, speed: 118, fire: 0,   sway: 26, swaySpeed: 1.6 },
     fighter: { r: 17, speed: 84,  fire: 1.9, sway: 52, swaySpeed: 1.1 },
@@ -51,7 +96,6 @@
   let shakeTimer = null;
   let target = null;
   let lastTs = 0;
-  let gameTime = 0;
   let spawnTimer = 0;
 
   function rand(a, b) { return a + Math.random() * (b - a); }
@@ -325,9 +369,9 @@
     bullets = []; enemies = []; enemyBullets = [];
     particles = []; rings = []; floaters = [];
     hurtFlash = 0; invulnUntil = 0; target = null; lastTs = 0;
-    gameTime = 0; spawnTimer = 0;
+    spawnTimer = 0;
     score = 0; lives = 3; frame = 0; submitted = 0; over = false; running = false;
-    msgEl.textContent = '困难模式弹幕：敌机摇摆突进、追踪散射；击落一架仍得 10 分。';
+    msgEl.textContent = '困难模式弹幕：得分越高敌机越多、火力越密、弹幕更宽，2000 分后封顶；击落一架仍得 10 分。';
     msgEl.className = 'game-message';
     draw(performance.now());
   }
@@ -337,9 +381,9 @@
     if (frame % 12 === 0) bullets.push({ x: player.x, y: player.y - 18, vy: -7, w: 4, h: 12 });
   }
 
-  /* 敌机机型按存活时长分级，随等级提升出现更多大型机（视觉分布，不改变每架 10 分） */
+  /* 敌机机型按得分等级分级，等级越高大型机越多（视觉分布，不改变每架 10 分） */
   function pickEnemyLook() {
-    const lvl = 1 + Math.floor(gameTime / 25);
+    const lvl = difficultyParams(score).level + 1;
     const roll = Math.random();
     if (lvl <= 1) return roll < 0.85 ? 'scout' : 'fighter';
     if (lvl === 2) return roll < 0.62 ? 'scout' : (roll < 0.92 ? 'fighter' : 'bomber');
@@ -348,27 +392,28 @@
   }
 
   function spawnEnemy() {
+    const params = difficultyParams(score);
     const look = pickEnemyLook();
     const def = ENEMY_DEFS[look];
     const x = rand(24, W - 24);
     enemies.push({
       x, baseX: x, y: -24, w: 26, h: 26, // 碰撞体积沿用原值，保证击落一架 = 10 分不变
-      vy: def.speed * S * HARD.speedMul * (1 + gameTime * 0.006),
+      vy: def.speed * S * HARD.speedMul * params.speedFactor,
       look, flash: 0,
       sway: def.sway * S * 0.55, // 摇摆幅度按 360 宽画布缩放
       swaySpeed: def.swaySpeed,
       phase: Math.random() * Math.PI * 2,
       age: 0,
       fireInterval: def.fire > 0 ? def.fire * HARD.fireMul * rand(0.85, 1.15) : 0,
-      fireTimer: def.fire > 0 ? def.fire * HARD.fireMul * rand(0.5, 1.0) : 0,
+      fireTimer: def.fire > 0 ? def.fire * HARD.fireMul * params.fireMul * rand(0.5, 1.0) : 0,
     });
   }
 
-  /* 追踪弹 + 大型机三连散射，是困难模式最显眼的弹幕动画 */
-  function enemyShoot(e) {
+  /* 追踪弹 + 大型机三连散射；得分越高再对称追加扇形弹，攻击数量同步变多 */
+  function enemyShoot(e, shotPairs) {
     const ang = Math.atan2(player.y - e.y, player.x - e.x);
     const sp = (e.look === 'bomber' ? 168 : 190) * S;
-    const angles = e.look === 'bomber' ? [ang - 0.24, ang, ang + 0.24] : [ang];
+    const angles = shotOffsets(e.look, shotPairs).map((d) => ang + d);
     for (const a of angles) {
       enemyBullets.push({
         x: e.x + Math.cos(a) * (e.w * 0.2),
@@ -379,17 +424,17 @@
     }
   }
 
-  /* 困难模式生成节奏：时间驱动，间隔随等级缩短 */
+  /* 得分驱动生成节奏：等级越高，场上上限越大、生成间隔越短；到阈值后全部封顶 */
   function stepSpawner(dt) {
     spawnTimer -= dt;
-    if (spawnTimer > 0 || enemies.length >= 8) return;
+    const params = difficultyParams(score);
+    if (spawnTimer > 0 || enemies.length >= params.maxEnemies) return;
     spawnEnemy();
-    const lvl = 1 + Math.floor(gameTime / 25);
-    const base = Math.max(HARD.spawnMin, HARD.spawnBase - (lvl - 1) * 0.06);
-    spawnTimer = base * rand(0.8, 1.2);
+    spawnTimer = params.spawnInterval * rand(0.8, 1.2);
   }
 
   function stepEnemies(dt) {
+    const params = difficultyParams(score);
     for (const e of enemies) {
       e.age += dt;
       e.y += e.vy * dt;
@@ -401,8 +446,9 @@
       if (e.fireInterval > 0) {
         e.fireTimer -= dt;
         if (e.fireTimer <= 0 && e.y > 10 && e.y < H * 0.72) {
-          enemyShoot(e);
-          e.fireTimer = e.fireInterval * rand(0.85, 1.15);
+          enemyShoot(e, params.shotPairs);
+          // 场上已存在的敌机也随得分提升即时加密火力，封顶后保持不变
+          e.fireTimer = e.fireInterval * params.fireMul * rand(0.85, 1.15);
         }
       }
     }
@@ -427,7 +473,6 @@
     const dt = lastTs ? Math.min(0.05, (now - lastTs) / 1000) : 0;
     lastTs = now;
     frame += 1;
-    gameTime += dt;
     stepEffects(dt);
     const speed = 4.5;
     if (keys.has('ArrowLeft') || keys.has('a')) { player.x -= speed; target = null; }

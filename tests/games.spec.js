@@ -162,6 +162,63 @@ test('飞机大战：困难模式动画类型（摇摆敌机与追踪弹幕）',
   expect(bulletXs.size).toBeGreaterThan(3);
 });
 
+test('飞机大战：难度随得分上升并在 2000 分后封顶', async ({ page }) => {
+  await page.goto('/planes/');
+  await expect(page.locator('.planes-game .game-message')).toContainText('2000 分后封顶');
+  const { config, samples } = await page.evaluate(() => ({
+    config: window.PlaneDifficulty.config,
+    samples: [0, 200, 400, 600, 800, 1200, 1600, 2000, 2400, 5000].map((score) => ({
+      score, ...window.PlaneDifficulty.paramsForScore(score),
+    })),
+  }));
+
+  expect(config.scorePerLevel * config.maxLevel).toBe(2000);
+  expect(samples[0].level).toBe(0);
+  expect(samples[0].maxEnemies).toBe(8);
+  expect(samples[0].fireMul).toBe(1);
+  expect(samples[0].shotPairs).toBe(0);
+
+  // 敌人数量、生成密度、攻击频率、攻击数量、下落速度随得分单调上升
+  for (let i = 1; i < samples.length; i += 1) {
+    expect(samples[i].maxEnemies).toBeGreaterThanOrEqual(samples[i - 1].maxEnemies);
+    expect(samples[i].spawnInterval).toBeLessThanOrEqual(samples[i - 1].spawnInterval + 1e-9);
+    expect(samples[i].fireMul).toBeLessThanOrEqual(samples[i - 1].fireMul + 1e-9);
+    expect(samples[i].speedFactor).toBeGreaterThanOrEqual(samples[i - 1].speedFactor);
+    expect(samples[i].shotPairs).toBeGreaterThanOrEqual(samples[i - 1].shotPairs);
+  }
+
+  // 攻击数量在中段就明显增加，600 分达到 3 对（fighter 7 发、bomber 9 发）
+  expect(samples.find((s) => s.score === 200).shotPairs).toBe(1);
+  expect(samples.find((s) => s.score === 600).shotPairs).toBe(3);
+  const shots = await page.evaluate(() => {
+    const f = window.PlaneDifficulty.shotOffsets;
+    return {
+      fighter0: f('fighter', 0).length, fighter3: f('fighter', 3).length,
+      bomber0: f('bomber', 0).length, bomber3: f('bomber', 3).length,
+    };
+  });
+  expect(shots).toEqual({ fighter0: 1, fighter3: 7, bomber0: 3, bomber3: 9 });
+
+  // 阈值后所有难度参数完全不变
+  const capped = samples.find((s) => s.score === 2000);
+  expect(capped.capped).toBe(true);
+  expect(capped.threshold).toBe(2000);
+  expect(capped.level).toBe(40);
+  expect(capped.maxEnemies).toBe(28);
+  expect(capped.spawnInterval).toBeCloseTo(config.spawnMin, 5);
+  expect(capped.fireMul).toBeCloseTo(config.fireMulMin, 5); // 开火间隔减半、频率翻倍
+  expect(capped.speedFactor).toBeCloseTo(config.speedFactorCap, 5);
+  expect(capped.shotPairs).toBe(3);
+  for (const s of samples.filter((x) => x.score > 2000)) {
+    expect(s.level).toBe(capped.level);
+    expect(s.maxEnemies).toBe(capped.maxEnemies);
+    expect(s.spawnInterval).toBe(capped.spawnInterval);
+    expect(s.fireMul).toBe(capped.fireMul);
+    expect(s.speedFactor).toBe(capped.speedFactor);
+    expect(s.shotPairs).toBe(capped.shotPairs);
+  }
+});
+
 test('2048：方向键可移动、可撤销，游客记录仅写入 sessionStorage', async ({ page }) => {
   const writes = [];
   await page.route('**/api/games/result', (route) => { writes.push(route.request().postData()); route.abort(); });
