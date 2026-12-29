@@ -170,3 +170,14 @@ CREATE TABLE IF NOT EXISTS game_progress (
   CONSTRAINT fk_game_progress_user
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS gomoku_rooms (
+  code CHAR(6) NOT NULL PRIMARY KEY,
+  version INT UNSIGNED NOT NULL,
+  snapshot TEXT NOT NULL,
+  creator CHAR(64) NOT NULL,
+  created_ms BIGINT UNSIGNED NOT NULL,
+  expires_ms BIGINT UNSIGNED NOT NULL,
+  KEY idx_gomoku_expiry (expires_ms),
+  KEY idx_gomoku_creator (creator, created_ms)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

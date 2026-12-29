@@ -1,0 +1,14 @@
+{
+  "name": "starfall",
+  "private": true,
+  "scripts": {
+    "build": "esbuild main.ts --bundle --format=iife --target=es2020 --minify --legal-comments=inline --outfile=../../starfall/game.js",
+    "check": "tsc --noEmit --module esnext --moduleResolution bundler --target es2022 --skipLibCheck main.ts",
+    "test": "node check.cjs"
+  },
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "pixi.js": "8.24.0",
+    "typescript": "7.1.2"
+  }
+}

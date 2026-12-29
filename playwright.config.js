@@ -20,10 +20,15 @@ module.exports = defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
   ],
-  webServer: {
+  webServer: [{
     command: 'npx http-server . -p 8139 -c-1',
     url: 'http://127.0.0.1:8139/',
     reuseExistingServer: !process.env.CI,
     timeout: 30000,
-  },
+  }, {
+    command: 'node scripts/gomoku-demo.mjs',
+    url: 'http://127.0.0.1:8140/gomoku/',
+    reuseExistingServer: !process.env.CI,
+    timeout: 15000,
+  }],
 });

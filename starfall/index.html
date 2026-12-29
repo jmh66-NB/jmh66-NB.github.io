@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>星蚀领域 2.0 · STARFALL</title>
+<meta name="theme-color" content="#18162c">
+<link rel="icon" href="art/c0.webp">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app" data-screen="home">
+<section id="home">
+ <div class="sky"></div>
+ <div id="embers"></div>
+ <div class="corner"><a id="hub" class="plain" href="../"><i data-i="back"></i> 游戏大厅</a></div>
+ <div class="tools"><button data-act="sound" aria-label="切换声音" title="切换声音"></button><button data-act="full" aria-label="全屏" title="全屏"><i data-i="full"></i></button><button data-act="settings" aria-label="设置" title="设置"><i data-i="settings"></i></button></div>
+ <div class="mainmenu">
+  <div class="brand">
+   <svg viewBox="0 0 200 80" aria-hidden="true" class="crest" fill="none" stroke="currentColor">
+    <path fill="currentColor" stroke="none" d="M100 4Q102 34 114 40Q102 42 100 69Q98 42 86 40Q98 34 100 4M69 43A32 32 0 0 0 131 43Q121 66 100 65Q79 66 69 43"/>
+    <circle cx="100" cy="42" r="25" stroke-dasharray="30 9"/><ellipse cx="100" cy="42" rx="63" ry="10" transform="rotate(-16 100 42)"/>
+    <path d="M20 44h51M129 44h51M14 41l3 3-3 3-3-3ZM186 41l3 3-3 3-3-3ZM62 26l3 3-3 3-3-3ZM148 52l3 3-3 3-3-3Z"/>
+   </svg>
+   <h1>星蚀领域</h1>
+   <div class="roman">STARFALL</div>
+  </div>
+  <button class="primary" data-act="select"><i data-i="fight"></i>开始游戏<span>»</span></button>
+  <div class="extras">
+   <button data-act="gallery"><i data-i="cards"></i>角色图鉴</button><em></em>
+   <button data-act="guide"><i data-i="guide"></i>玩法指南</button>
+  </div>
+ </div>
+ <div class="foot"><a href="../leaderboard.html?board=starfall:hard#boards" style="color:inherit">🏆 击破榜</a><span>✦</span>  单人模式 <small>VER. 2.0</small></div>
+</section>
+<section id="select">
+ <div class="mist"></div>
+ <img id="portrait" data-act="art" alt="角色立绘">
+ <div class="back"><button class="plain" data-act="home"><i data-i="back"></i>返回</button><b id="sectionTitle"></b></div>
+ <div id="roster"></div>
+ <div id="details">
+  <div id="bio"></div>
+  <div class="preview"><div id="demo"></div><button id="try" data-act="try">释放技能</button></div>
+  <button class="primary" id="play" data-act="play"></button>
+ </div>
+</section>
+<section id="battle">
+ <div id="field"></div>
+ <div id="hud">
+  <div id="hero"></div>
+  <div class="timer"><strong id="time"></strong><span id="place"></span><small id="track"></small></div>
+  <button class="pause" data-act="pause" aria-label="暂停"><i data-i="pause"></i></button>
+  <div id="right"><canvas id="map" width="300" height="300"></canvas><div id="leaders"></div></div>
+  <div id="kills"></div><div id="msg"></div><div id="cut"></div><div id="hint">WASD 移动　·　鼠标瞄准　·　自动连射</div>
+  <div class="keys"><button id="dash" data-act="dash"></button><button id="skill" data-act="skill"></button></div>
+  <div id="stick"></div>
+ </div>
+</section>
+<div id="modal" hidden><section id="panel" role="dialog" aria-modal="true"></section></div>
+</main>
+<script src="../js/config.js"></script>
+<script src="../js/arcade.js"></script>
+<script src="game.js"></script>
+</body></html>

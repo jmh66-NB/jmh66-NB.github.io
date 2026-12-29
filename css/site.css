@@ -846,3 +846,13 @@ footer {
     animation-iteration-count: 1 !important;
   }
 }
+
+.game-card .board-link {
+  position: relative;
+  z-index: 1;
+  padding: .4rem .25rem;
+  color: inherit;
+  opacity: .82;
+  text-decoration: none;
+}
+.game-card .board-link:is(:hover,:focus-visible) { opacity: 1; text-decoration: underline; }

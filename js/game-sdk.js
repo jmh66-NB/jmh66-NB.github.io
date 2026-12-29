@@ -303,13 +303,16 @@
         button.classList.toggle('is-active', button.dataset.board === state.activeBoard);
       });
       if (!state.activeBoard) return;
+      const key=state.activeBoard;
       try {
-        const board = await getLeaderboard(state.activeBoard, 10);
+        const board = await getLeaderboard(key, 10);
+        if(key!==state.activeBoard)return;
         renderBoardTable(document.getElementById('game-board-table'), board, {
           currentUserId: state.session && state.session.user && state.session.user.id,
           format: formatValue,
         });
       } catch {
+        if(key!==state.activeBoard)return;
         const el = document.getElementById('game-board-table');
         if (el) el.innerHTML = '<p class="game-board-empty">榜单暂时无法加载，请稍后再试</p>';
       }

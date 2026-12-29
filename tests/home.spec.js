@@ -7,15 +7,14 @@ test('首页是十二个游戏位的游戏站，右上角有天气入口和账�
 
   await expect(page.locator('h1')).toHaveText('我的小项目基地');
   await expect(page.locator('.game-slot')).toHaveCount(12);
-  await expect(page.locator('.game-slot:not(.game-placeholder)')).toHaveCount(11);
-  await expect(page.locator('.game-placeholder')).toHaveCount(1);
+  await expect(page.locator('.game-slot:not(.game-placeholder)')).toHaveCount(12);
+  await expect(page.locator('.game-placeholder')).toHaveCount(0);
   await expect(page.locator('#game-grid a.card-link[href="./gomoku/"]')).toBeVisible();
   await expect(page.locator('#game-grid a.card-link[href="./eatkun/"]')).toBeVisible();
-  await expect(page.locator('#game-grid a.card-link')).toHaveCount(11);
+  await expect(page.locator('#game-grid a.card-link')).toHaveCount(12);
   await expect(page.locator('#game-grid a.card-link[href="./weather/"]')).toHaveCount(0);
   await expect(page.locator('#game-grid')).not.toContainText('知天气');
   await expect(page.locator('.game-placeholder a')).toHaveCount(0);
-  await expect(page.locator('.game-placeholder').first()).toHaveAttribute('aria-disabled', 'true');
 
   await expect(page.locator('#weather-btn')).toBeVisible();
   await expect(page.locator('#weather-btn')).toHaveAttribute('href', './weather/');

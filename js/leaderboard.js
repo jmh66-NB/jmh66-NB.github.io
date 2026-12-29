@@ -3,6 +3,7 @@
 
   const escapeHtml = window.GameSdk.escapeHtml;
   const BOARD_GROUPS = [
+    ...window.Arcade.groups,
     { group: '得分榜', boards: [
       ['snake', '贪吃蛇'], ['tetris', '俄罗斯方块'], ['2048', '2048'],
       ['memory', '数字记忆'], ['planes', '飞机大战'],
@@ -27,7 +28,9 @@
   const authChip = document.getElementById('lb-auth-state');
   const guestTip = document.getElementById('lb-guest-tip');
   const loginTag = document.getElementById('lb-login-tag');
-  let activeBoard = ALL_BOARDS[0][0];
+  const requested=new URL(location.href).searchParams.get('board');
+  let activeBoard = ALL_BOARDS.some(([id])=>id===requested)?requested:'snake';
+  let revision=0;
   let currentUserId = null;
 
   function formatMetric(metric, value) {
@@ -45,6 +48,7 @@
     boardTabsEl.querySelectorAll('[data-board]').forEach((btn) => {
       btn.addEventListener('click', () => {
         activeBoard = btn.dataset.board;
+        history.replaceState(null,'','?board='+encodeURIComponent(activeBoard)+'#boards');
         renderTabs();
         void loadBoard();
       });
@@ -53,7 +57,13 @@
 
   async function loadTotal() {
     try {
-      const data = await window.GameSdk.getTotalRanking(50);
+      const [legacy,arcade]=await Promise.allSettled([window.GameSdk.getTotalRanking(50),window.Arcade.snapshot()]);
+      if(legacy.status==='rejected' && arcade.status==='rejected')throw Error();
+      document.getElementById('lb-warning').textContent=legacy.status==='rejected'?'账号榜暂不可用，当前只显示星客积分。':
+        arcade.status==='rejected'?'星客榜暂不可用，当前只显示账号积分。':'';
+      const data={entries:[...(legacy.value?.entries||[]),...(arcade.value?.totals||[])]
+        .sort((a,b)=>b.totalPoints-a.totalPoints||b.boardCount-a.boardCount)
+        .slice(0,50).map((item,i)=>({...item,rank:i+1}))};
       if (!data.entries.length) {
         totalEl.innerHTML = '<p class="game-board-empty">还没有人上榜，去玩一局拿鸡米花分吧</p>';
         return;
@@ -74,13 +84,21 @@
   }
 
   async function loadBoard() {
+    const version=++revision;
+    boardTableEl.textContent='正在加载榜单…';
     try {
-      const board = await window.GameSdk.getLeaderboard(activeBoard, 10);
+      const key=activeBoard;
+      const board = window.Arcade.names.has(key)
+        ? (await window.Arcade.snapshot()).boards[key]
+        : await window.GameSdk.getLeaderboard(key, 10);
+      if(version!==revision)return;
+      if(!board)throw Error();
       window.GameSdk.renderBoardTable(boardTableEl, board, {
         currentUserId,
-        format: (value) => formatMetric(board.metric, value),
+        format: (value) => board.metric==='moves'? value+' 子':key.startsWith('starfall:')?value+' 击破':formatMetric(board.metric, value),
       });
     } catch {
+      if(version!==revision)return;
       boardTableEl.innerHTML = '<p class="game-board-empty">榜单暂时无法加载，请稍后再试</p>';
     }
   }

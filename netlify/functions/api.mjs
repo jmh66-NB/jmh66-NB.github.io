@@ -37,6 +37,8 @@ import {
   saveGameProgress,
   submitGameResult,
 } from '../lib/games.mjs';
+import { gomoku } from '../lib/gomoku.mjs';
+import { roomStore } from '../lib/gomoku-store.mjs';
 import {
   cityKey,
   MAX_FAVORITES,
@@ -1117,6 +1119,7 @@ async function gamesLeaderboard(request) {
 }
 
 const ROUTES = {
+  'POST /gomoku': request => gomoku(request, roomStore, getRequestIp(request)),
   'GET /health': health,
   'POST /auth/register': register,
   'POST /auth/login': login,

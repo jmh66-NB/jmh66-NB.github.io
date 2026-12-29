@@ -6,11 +6,11 @@ const GAMES = [
   ['planes', '飞机大战'], ['sokoban', '推箱子'], ['chess', '中国象棋'],
 ];
 
-test('首页展示 11 款游戏、12 个游戏位与鸡米花总榜入口', async ({ page }) => {
+test('首页展示 12 款游戏、12 个游戏位与鸡米花总榜入口', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#game-grid .game-slot')).toHaveCount(12);
-  await expect(page.locator('#game-grid .game-placeholder')).toHaveCount(1);
-  await expect(page.locator('.hero-stats')).toContainText('11');
+  await expect(page.locator('#game-grid .game-placeholder')).toHaveCount(0);
+  await expect(page.locator('#game-grid a[href="./starfall/"]')).toBeVisible();
   await expect(page.locator('.hero-stats')).toContainText('12');
   await expect(page.getByRole('link', { name: /鸡米花总榜/ })).toBeVisible();
   for (const [key] of GAMES) {
@@ -113,9 +113,10 @@ test('鸡米花总榜：游客可查看并看到登录上榜标签', async ({ pa
       : { boardKey: 'snake', label: '贪吃蛇 · 经典', metric: 'score', entries: [] };
     void route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
   });
+  await page.route('**/api/arcade',r=>r.fulfill({json:{boards:{},totals:[]}}));
   await page.goto('/leaderboard.html');
   await expect(page.locator('h1')).toHaveText('鸡米花总榜');
   await expect(page.locator('#lb-login-tag')).toBeVisible();
-  await expect(page.locator('#lb-board-tabs [data-board]')).toHaveCount(22);
+  await expect(page.locator('#lb-board-tabs [data-board]')).toHaveCount(29);
   await expect(page.locator('#lb-total-table')).toContainText('还没有人上榜');
 });

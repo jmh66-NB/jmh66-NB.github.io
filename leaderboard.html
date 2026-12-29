@@ -25,18 +25,19 @@
     <section class="game-hud">
       <p class="game-message">每个榜单的前十名按顺序获得鸡米花分：<strong>100 / 80 / 65 / 55 / 45 / 35 / 25 / 20 / 15 / 10</strong>。把你在所有榜单拿到的分数加起来，就是总榜积分。</p>
       <div class="game-hud-row">
-        <span id="lb-guest-tip" class="game-guest-tip">游客可以查看榜单；登录后成绩才会计入排名</span>
+        <span id="lb-guest-tip" class="game-guest-tip">经典九项登录后上榜，其他三款使用浏览器匿名编号</span>
         <a id="lb-login-tag" class="game-login-tag" href="./?auth=1">登录上榜</a>
       </div>
     </section>
 
     <section class="game-stage">
-      <h2>全站总榜</h2>
+      <p class="game-message">五子棋、鸡你太美和星蚀领域按本浏览器的「星客」编号计分，清除站点数据会更换编号。九款经典游戏使用原站账号。两种身份分开排名，积分不互转。</p>
+      <h2>全站总榜</h2><p id="lb-warning" role="status"></p>
       <div id="lb-total-table"><p class="game-board-empty">正在加载总榜…</p></div>
     </section>
 
     <section class="game-stage" style="margin-top: 18px;">
-      <h2>单项榜单</h2>
+      <h2 id="boards">单项榜单</h2>
       <div id="lb-board-tabs" class="game-level-list"></div>
       <div id="lb-board-table"><p class="game-board-empty">正在加载榜单…</p></div>
     </section>
@@ -45,6 +46,7 @@
   <script src="./js/config.js"></script>
   <script src="./js/api.js"></script>
   <script src="./js/game-sdk.js"></script>
+  <script src="./js/arcade.js"></script>
   <script src="./js/leaderboard.js"></script>
 </body>
 </html>

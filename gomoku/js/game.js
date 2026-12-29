@@ -25,7 +25,8 @@
   const MARGIN_RATIO = 0.075;
   const STAR_POINTS = [[3, 3], [3, 11], [7, 7], [11, 3], [11, 11]];
 
-  const state = {
+  let online = null;
+  let state = {
     board: AI.createBoard(),
     moves: [],
     winner: 0,
@@ -48,6 +49,7 @@
   }
 
   function isPlayerTurn() {
+    if (online) return online.canMove();
     return !state.gameOver && !state.aiThinking && state.moves.length % 2 === 0;
   }
 
@@ -270,12 +272,19 @@
     if (state.hover && isPlayerTurn() && state.board[state.hover.row][state.hover.col] === EMPTY) {
       ctx.save();
       ctx.globalAlpha = 0.36;
-      drawStone(state.hover.row, state.hover.col, BLACK);
+      drawStone(state.hover.row, state.hover.col, online ? online.color : BLACK);
       ctx.restore();
     }
   }
 
   function updateUI() {
+    const key = online ? 'online' : modeSelect.value;
+    document.querySelector('.back-link[href*="leaderboard"]').href = '../leaderboard.html?board=gomoku:' + key + '#boards';
+    if (online) {
+      moveCountEl.textContent = state.moves.length + ' 手';
+      canvas.classList.toggle('can-play', isPlayerTurn());
+      return;
+    }
     let statusText = '轮到你了';
     let statusState = 'player';
     let speech = '轮到你啦，我在看。';
@@ -307,6 +316,7 @@
 
     statusEl.textContent = statusText;
     statusEl.dataset.state = statusState;
+    modeSelect.disabled = state.moves.length > 0;
     moveCountEl.textContent = state.moves.length + ' 手';
     tipsEl.textContent = tip;
     fishSpeechEl.textContent = speech;
@@ -329,6 +339,7 @@
 
   function makeMove(row, col, player) {
     state.board[row][col] = player;
+    if (!state.moves.length) state.startMode = modeSelect.value;
     state.moves.push({ row: row, col: col, player: player });
     state.lastMove = { row: row, col: col };
     state.hover = null;
@@ -338,6 +349,10 @@
       state.gameOver = true;
       state.winner = player;
       state.winLine = winLine;
+      if (!online && player === BLACK && !state.ranked) {
+        state.ranked = true;
+        window.Arcade?.record('gomoku:' + state.startMode, (state.moves.length + 1) / 2);
+      }
       return;
     }
 
@@ -432,6 +447,8 @@
   }
 
   function resetGame() {
+    state.ranked = false;
+    document.getElementById('rank-note').textContent = '';
     if (state.aiTimer) {
       window.clearTimeout(state.aiTimer);
       state.aiTimer = null;
@@ -460,7 +477,8 @@
       return;
     }
 
-    playPlayerMove(cell.row, cell.col);
+    if (online) online.move(cell.row, cell.col);
+    else playPlayerMove(cell.row, cell.col);
   });
 
   canvas.addEventListener('pointermove', function (event) {
@@ -500,4 +518,36 @@
 
   resizeCanvas();
   updateUI();
+
+  // Keep the AI board independent, including an interrupted thinking turn.
+  const local = state;
+  window.setupGomokuOnline(function renderRoom(controller, room) {
+    if (!controller) {
+      online = null;
+      state = local;
+      if (state.aiThinking) startAI();
+    } else {
+      if (!online) {
+        window.clearTimeout(local.aiTimer);
+        local.aiTimer = null;
+        local.hover = null;
+      }
+      online = controller;
+      if (!room) {
+        state = { board: AI.createBoard(), moves: [], hover: null, geom: local.geom };
+        return;
+      }
+      if (state === local || state.version !== room.version || state.code !== room.code) {
+        state = { ...room, board: AI.createBoard(), geom: state.geom, hover: null,
+          lastMove: room.moves.at(-1), winLine: null };
+        for (const move of room.moves) state.board[move.row][move.col] = move.player;
+        if (room.reason === 'five') {
+          const { row, col, player } = state.lastMove;
+          state.winLine = AI.getWinningLine(state.board, row, col, player);
+        }
+      }
+    }
+    resizeCanvas();
+    updateUI();
+  });
 })();

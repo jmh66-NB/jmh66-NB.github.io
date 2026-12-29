@@ -1,0 +1,8 @@
+{
+  "name": "gomoku-friends",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "dependencies": { "@netlify/blobs": "11.1.15" },
+  "scripts": { "test": "node --test test.mjs" }
+}

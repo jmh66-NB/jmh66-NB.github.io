@@ -289,6 +289,7 @@ function showGameScoreLayer() {
     document.getElementById('GameScoreLayer-score').innerHTML = score_text;
     let bast = cookie('bast-score');
     if (deviation_time < 23000) {
+        if (_gameScore > 0) window.Arcade?.record('eatkun', _gameScore);
         if (!bast || _gameScore > bast) {
             bast = _gameScore;
             cookie('bast-score', bast, 100);
