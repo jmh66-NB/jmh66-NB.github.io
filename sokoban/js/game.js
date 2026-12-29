@@ -15,22 +15,29 @@
 
   const stage = document.getElementById('game-stage');
   stage.innerHTML = `
-    <div class="game-info-row"><span>关卡 <strong id="g-level">1 / 10</strong></span><span>步数 <strong id="g-moves">0</strong></span><span>用时 <strong id="g-time">0.0 秒</strong></span></div>
-    <div id="g-levels" class="game-level-list"></div>
-    <div id="g-board" class="game-grid-board"></div>
-    <div class="game-controls">
-      <button id="g-undo" class="game-btn" type="button">撤销一步</button>
-      <button id="g-reset" class="game-btn" type="button">重置本关</button>
-    </div>
-    <div class="game-dpad" aria-label="移动控制">
-      <button class="up" data-dir="up" type="button">↑</button>
-      <button class="left" data-dir="left" type="button">←</button>
-      <button class="down" data-dir="down" type="button">↓</button>
-      <button class="right" data-dir="right" type="button">→</button>
-    </div>
-    <p id="g-msg" class="game-message">把所有箱子推到目标点上即可通关；每关单独计时与排行。</p>`;
+    <div class="sokoban" id="g-root">
+      <div class="game-info-row"><span>关卡 <strong id="g-level">1 / 10</strong></span><span>步数 <strong id="g-moves">0</strong></span><span>用时 <strong id="g-time">0.0 秒</strong></span></div>
+      <div id="g-levels" class="game-level-list"></div>
+      <div id="g-board" class="sokoban-board" aria-label="推箱子棋盘">
+        <div id="g-grid" class="sokoban-grid"></div>
+        <div id="g-entities" class="sokoban-entities"></div>
+      </div>
+      <div class="game-controls">
+        <button id="g-undo" class="game-btn" type="button">撤销一步</button>
+        <button id="g-reset" class="game-btn" type="button">重置本关</button>
+      </div>
+      <div class="game-dpad" aria-label="移动控制">
+        <button class="up" data-dir="up" type="button">↑</button>
+        <button class="left" data-dir="left" type="button">←</button>
+        <button class="down" data-dir="down" type="button">↓</button>
+        <button class="right" data-dir="right" type="button">→</button>
+      </div>
+      <p id="g-msg" class="game-message">把所有箱子推到目标点上即可通关；每关单独计时与排行。</p>
+    </div>`;
 
   const boardEl = document.getElementById('g-board');
+  const gridEl = document.getElementById('g-grid');
+  const entitiesEl = document.getElementById('g-entities');
   const levelsEl = document.getElementById('g-levels');
   const levelLabel = document.getElementById('g-level');
   const movesEl = document.getElementById('g-moves');
@@ -45,6 +52,9 @@
   let ticker = null;
   let solved = false;
   let saveTimer = null;
+  let playerEl = null;
+  let boxEls = [];
+  let animTimers = [];
 
   function parseLevel(text) {
     return text.split('\n').map((line) => line.split(''));
@@ -70,20 +80,117 @@
     });
   }
 
-  function render() {
-    const cols = rows[0] ? rows[0].length : 1;
-    boardEl.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
-    boardEl.style.maxWidth = `${Math.min(cols * 36, 420)}px`;
-    boardEl.innerHTML = rows.flat().map((ch) => {
-      const cls = ch === '#' ? 'game-cell' : 'game-cell';
-      const bg = ch === '#' ? 'rgba(30,41,59,.85)' : (ch === '.' || ch === '*' || ch === '+') ? 'rgba(99,102,241,.24)' : 'rgba(120,130,160,.12)';
-      const icon = { '$': '📦', '*': '📦', '@': '🙂', '+': '🙂', '.': '•' }[ch] || '';
-      return `<div class="${cls}" style="background:${bg};font-size:${cols > 10 ? 15 : 19}px">${icon}</div>`;
-    }).join('');
+  function updateHud() {
     levelLabel.textContent = `${activeLevel + 1} / ${LEVELS.length}`;
     movesEl.textContent = moves;
     timeEl.textContent = `${(currentMs() / 1000).toFixed(1)} 秒`;
     renderLevels();
+  }
+
+  function renderTerrain() {
+    animTimers.forEach(clearTimeout);
+    animTimers = [];
+    const cols = rows[0] ? rows[0].length : 1;
+    const lineCount = rows.length || 1;
+    boardEl.style.setProperty('--cols', cols);
+    boardEl.style.setProperty('--rows', lineCount);
+    gridEl.innerHTML = rows.flat().map((ch) => {
+      const cls = ['sokoban-tile'];
+      if (ch === '#') cls.push('is-wall');
+      else if (ch === '.' || ch === '*' || ch === '+') cls.push('is-target');
+      return `<div class="${cls.join(' ')}"></div>`;
+    }).join('');
+    entitiesEl.innerHTML = '';
+    playerEl = null;
+    boxEls = [];
+  }
+
+  function placeEntity(el, r, c, animate) {
+    if (!animate) el.classList.add('no-anim');
+    el.style.transform = `translate(${c * 100}%, ${r * 100}%)`;
+    if (!animate) {
+      void el.offsetWidth;
+      el.classList.remove('no-anim');
+    }
+  }
+
+  function pulse(el, cls) {
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+    animTimers.push(setTimeout(() => el.classList.remove(cls), 220));
+  }
+
+  function syncEntities({ animate = true, pushed = null } = {}) {
+    const p = findPlayer();
+    const boxes = [];
+    for (let r = 0; r < rows.length; r += 1) {
+      for (let c = 0; c < rows[r].length; c += 1) {
+        const ch = rows[r][c];
+        if (ch === '$' || ch === '*') boxes.push({ r, c, onGoal: ch === '*' });
+      }
+    }
+
+    if (!playerEl) {
+      playerEl = document.createElement('div');
+      playerEl.className = 'sokoban-entity sokoban-player';
+      playerEl.innerHTML = '<div class="sokoban-entity-inner">🙂</div>';
+      entitiesEl.appendChild(playerEl);
+      placeEntity(playerEl, p ? p[0] : 0, p ? p[1] : 0, false);
+    } else if (p) {
+      placeEntity(playerEl, p[0], p[1], animate);
+      if (animate) pulse(playerEl, 'step');
+    }
+
+    const pool = boxEls.slice();
+    const matched = new Map();
+    boxes.forEach((box) => {
+      let bestIdx = -1;
+      let bestDist = Infinity;
+      pool.forEach((item, idx) => {
+        const d = Math.abs(item.r - box.r) + Math.abs(item.c - box.c);
+        if (d < bestDist) { bestDist = d; bestIdx = idx; }
+      });
+      if (bestIdx >= 0 && bestDist <= 3) {
+        matched.set(box, pool.splice(bestIdx, 1)[0]);
+      }
+    });
+    pool.forEach((item) => item.el.remove());
+    boxEls = [];
+
+    boxes.forEach((box) => {
+      let item = matched.get(box);
+      if (!item) {
+        const el = document.createElement('div');
+        el.className = 'sokoban-entity sokoban-box';
+        el.innerHTML = '<div class="sokoban-entity-inner">📦</div>';
+        entitiesEl.appendChild(el);
+        item = { el, r: box.r, c: box.c };
+        placeEntity(el, box.r, box.c, false);
+      } else if (animate) {
+        placeEntity(item.el, box.r, box.c, true);
+      }
+      const isPushed = pushed && pushed.r === box.r && pushed.c === box.c;
+      if (animate && (isPushed || (box.onGoal && (item.onGoal === false)))) {
+        pulse(item.el, 'settle');
+      }
+      item.el.classList.toggle('is-on-goal', box.onGoal);
+      item.r = box.r;
+      item.c = box.c;
+      item.onGoal = box.onGoal;
+      boxEls.push(item);
+    });
+  }
+
+  function renderFull() {
+    renderTerrain();
+    updateHud();
+    syncEntities({ animate: false });
+  }
+
+  function renderChange({ animate = true, pushed = null } = {}) {
+    updateHud();
+    syncEntities({ animate, pushed });
   }
 
   function scheduleSave() {
@@ -124,12 +231,16 @@
     }).catch(() => {});
     const next = { activeLevel, rows, moves, elapsed, cleared: [...cleared] };
     void sdk.saveProgress('sokoban', next);
-    render();
+    renderChange({ animate: true });
     if (activeLevel + 1 < LEVELS.length) {
       setTimeout(() => {
         if (solved && activeLevel + 1 < LEVELS.length) switchLevel(activeLevel + 1);
       }, 1800);
     }
+  }
+
+  function bump() {
+    if (playerEl) pulse(playerEl, 'bump');
   }
 
   function move(dir) {
@@ -138,15 +249,17 @@
     if (!player) return;
     const delta = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] }[dir];
     const r = player[0] + delta[0]; const c = player[1] + delta[1];
-    if (rows[r] == null || rows[r][c] == null || rows[r][c] === '#') return;
+    if (rows[r] == null || rows[r][c] == null || rows[r][c] === '#') { bump(); return; }
     const target = rows[r][c];
+    let pushed = null;
     if (target === '$' || target === '*') {
       const br = r + delta[0]; const bc = c + delta[1];
-      if (rows[br] == null || ![' ', '.'].includes(rows[br][bc])) return;
+      if (rows[br] == null || ![' ', '.'].includes(rows[br][bc])) { bump(); return; }
       history.push(rows.map((row) => [...row]));
       rows[br][bc] = rows[br][bc] === '.' ? '*' : '$';
       rows[r][c] = rows[r][c] === '.' ? '+' : '@';
       rows[player[0]][player[1]] = ' ';
+      pushed = { r: br, c: bc };
     } else {
       history.push(rows.map((row) => [...row]));
       rows[r][c] = target === '.' ? '+' : '@';
@@ -155,7 +268,7 @@
     moves += 1;
     startTicker();
     if (isSolved()) win();
-    else { render(); scheduleSave(); }
+    else { renderChange({ animate: true, pushed }); scheduleSave(); }
   }
 
   function switchLevel(index) {
@@ -169,7 +282,7 @@
     solved = false;
     msgEl.textContent = `第 ${index + 1} 关：把所有箱子推到圆点目标上。`;
     msgEl.className = 'game-message';
-    render();
+    renderFull();
     scheduleSave();
     const tabs = document.querySelectorAll('.game-board-tab');
     if (tabs[index]) tabs[index].click();
@@ -179,7 +292,7 @@
     if (!history.length || solved) return;
     rows = history.pop();
     moves = Math.max(0, moves - 1);
-    render();
+    renderChange({ animate: true });
     scheduleSave();
   }
 
@@ -198,6 +311,31 @@
       if (index !== activeLevel) switchLevel(index);
     });
   });
+
+  let sx = 0;
+  let sy = 0;
+  let tracking = false;
+  boardEl.addEventListener('pointerdown', (e) => {
+    tracking = true;
+    sx = e.clientX;
+    sy = e.clientY;
+    if (boardEl.setPointerCapture) {
+      try { boardEl.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    }
+  });
+  boardEl.addEventListener('pointerup', (e) => {
+    if (!tracking) return;
+    tracking = false;
+    const dx = e.clientX - sx;
+    const dy = e.clientY - sy;
+    const ax = Math.abs(dx);
+    const ay = Math.abs(dy);
+    if (Math.max(ax, ay) < 24) return;
+    if (ax > ay) move(dx > 0 ? 'right' : 'left');
+    else move(dy > 0 ? 'down' : 'up');
+  });
+  boardEl.addEventListener('pointercancel', () => { tracking = false; });
+
   window.addEventListener('visibilitychange', () => {
     if (document.hidden && !solved && rows.length) {
       void sdk.saveProgress('sokoban', { activeLevel, rows, moves, elapsed: currentMs(), cleared: [...cleared] });
@@ -212,7 +350,7 @@
       moves = Number(saved.moves) || 0;
       elapsed = Number(saved.elapsed) || 0;
       solved = isSolved();
-      render();
+      renderFull();
       const tabs = document.querySelectorAll('.game-board-tab');
       if (tabs[activeLevel]) tabs[activeLevel].click();
       msgEl.textContent = `已恢复第 ${activeLevel + 1} 关进度`;

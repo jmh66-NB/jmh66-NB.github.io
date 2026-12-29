@@ -33,18 +33,36 @@ for (const [key, title] of GAMES) {
   });
 }
 
-test('2048：方向键可移动，游客记录仅写入 sessionStorage', async ({ page }) => {
+test('2048：方向键可移动、可撤销，游客记录仅写入 sessionStorage', async ({ page }) => {
   const writes = [];
   await page.route('**/api/games/result', (route) => { writes.push(route.request().postData()); route.abort(); });
   await page.goto('/2048/');
-  await expect(page.locator('#g-board .game-cell')).toHaveCount(16);
-  const before = await page.locator('#g-board').innerHTML();
-  await page.keyboard.press('ArrowLeft');
-  await page.keyboard.press('ArrowDown');
-  await page.waitForTimeout(600);
-  expect(await page.locator('#g-board').innerHTML()).not.toBe(before);
+  await expect(page.locator('#g-board .g2048-cell')).toHaveCount(16);
+  await expect(page.locator('#g-board .g2048-tile')).toHaveCount(2);
+  const firstTile = page.locator('#g-board .g2048-tile').first();
+  expect(await firstTile.evaluate((el) => el.style.getPropertyValue('--r'))).not.toBe('');
+  expect(await firstTile.evaluate((el) => getComputedStyle(el).transitionDuration)).not.toBe('0s');
+  for (const key of ['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp']) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(180);
+  }
+  await expect(page.locator('#g-undo')).toBeEnabled();
+  const beforeUndo = await page.locator('#g-tiles').innerHTML();
+  await page.click('#g-undo');
+  await expect(page.locator('#g-undo')).toBeDisabled();
+  expect(await page.locator('#g-tiles').innerHTML()).not.toBe(beforeUndo);
   expect(writes).toEqual([]);
   expect(await page.evaluate(() => Object.keys(sessionStorage).some((k) => k.startsWith('game-guest:')))).toBe(true);
+});
+
+test('2048：残局挑战有 3 关并显示步数目标', async ({ page }) => {
+  await page.goto('/2048/');
+  await page.click('#g-tab-puzzle');
+  await expect(page.locator('.g2048-pz-item')).toHaveCount(3);
+  await page.locator('.g2048-pz-item .g2048-btn').first().click();
+  await expect(page.locator('#g-sub')).toContainText('目标 合成 256');
+  await expect(page.locator('#g-board .g2048-tile')).toHaveCount(15);
+  await expect(page.locator('#g-new')).toHaveText('重来');
 });
 
 test('井字棋：玩家落子后 AI 会应手', async ({ page }) => {
@@ -63,16 +81,20 @@ test('扫雷：可切换初中高三个难度并首次点击安全展开', async
   await expect(page.locator('#g-diff')).toHaveText('高级');
 });
 
-test('推箱子：10 关可选，可移动与撤销', async ({ page }) => {
+test('推箱子：10 关可选，可移动与撤销且有滑动过渡', async ({ page }) => {
   await page.goto('/sokoban/');
   await expect(page.locator('.game-board-tab')).toHaveCount(10);
   await expect(page.locator('#g-levels [data-level]')).toHaveCount(10);
-  const before = await page.locator('#g-board').innerHTML();
-  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#g-board .sokoban-player')).toHaveCount(1);
+  await expect(page.locator('#g-board .sokoban-box').first()).toHaveCSS('transition-property', 'transform');
+  const player = page.locator('#g-board .sokoban-player');
+  const beforeTransform = await player.evaluate((el) => el.style.transform);
+  await page.keyboard.press('ArrowRight');
   await expect(page.locator('#g-moves')).toHaveText('1');
-  expect(await page.locator('#g-board').innerHTML()).not.toBe(before);
+  expect(await player.evaluate((el) => el.style.transform)).not.toBe(beforeTransform);
   await page.click('#g-undo');
   await expect(page.locator('#g-moves')).toHaveText('0');
+  expect(await player.evaluate((el) => el.style.transform)).toBe(beforeTransform);
 });
 
 test('象棋：红方走子后 AI 应手，棋盘恢复轮到红方', async ({ page }) => {
