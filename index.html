@@ -32,7 +32,10 @@
           <span>鸡米花总榜</span>
         </a>
         <button id="account-btn" class="account-btn" type="button" title="登录" aria-label="登录或注册" hidden>
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <span id="account-chip-avatar" class="account-chip-avatar" aria-hidden="true" hidden>
+            <span id="account-chip-emoji" class="account-chip-emoji">🎮</span>
+          </span>
+          <svg class="account-guest-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="8" r="3.5"/>
             <path d="M5 20a7 7 0 0 1 14 0"/>
           </svg>
@@ -256,7 +259,6 @@
       <div class="account-profile-head">
         <div id="account-avatar" class="account-avatar" aria-hidden="true">
           <span id="account-avatar-emoji" class="account-avatar-emoji">🎮</span>
-          <img id="account-avatar-img" class="account-avatar-img" alt="" width="56" height="56" referrerpolicy="no-referrer" hidden>
         </div>
         <div class="account-profile-text">
           <h2 id="auth-user-name" class="auth-title account-name">我的账户</h2>
@@ -276,10 +278,8 @@
           </label>
           <div class="avatar-picker">
             <span class="auth-field-label">头像</span>
-            <div id="avatar-presets" class="avatar-presets" role="radiogroup" aria-label="选择预设头像"></div>
-            <label class="auth-field" for="profile-avatar-url">或填写图片链接（https:// 开头）
-              <input id="profile-avatar-url" name="avatar-url" type="url" maxlength="512" placeholder="https://example.com/avatar.png">
-            </label>
+            <div id="avatar-presets" class="avatar-presets" role="radiogroup" aria-label="选择头像"></div>
+            <p class="auth-hint avatar-pool-hint">头像为系统提供的默认头像，不支持自定义图片。</p>
             <button id="profile-avatar-clear" class="auth-link-btn" type="button">恢复默认头像</button>
           </div>
           <p id="profile-error" class="auth-error" role="alert" hidden></p>
@@ -360,6 +360,7 @@
   <script src="./js/config.js"></script>
   <script src="./js/api.js"></script>
   <script src="./js/password-toggle.js"></script>
+  <script src="./js/sensitive-words.js"></script>
   <script src="./js/account.js"></script>
   <script src="./js/home.js"></script>
 </body>

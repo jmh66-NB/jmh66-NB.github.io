@@ -111,14 +111,55 @@ test('飞机大战：响应式高清战场、动态画面与空格暂停', async
 
 test('飞机大战：子弹可击落敌机并计 10 分', async ({ page }) => {
   // 固定随机数让敌机稳定生成在玩家正上方，验证子弹碰撞判定生效
+  const submits = [];
   await page.addInitScript(() => { Math.random = () => 0.5; });
-  await page.route('**/api/games/result', (route) => route.abort());
+  await page.route('**/api/games/result', (route) => {
+    submits.push(route.request().postData());
+    route.abort();
+  });
   await page.goto('/planes/');
   await page.click('#g-start');
   await expect(page.locator('#g-score')).not.toHaveText('0', { timeout: 8000 });
   const score = Number(await page.locator('#g-score').textContent());
   expect(score).toBeGreaterThan(0);
   expect(score % 10).toBe(0);
+  // 端口契约不变：游客态不向后端发榜单请求，仍只写 game-guest:best:planes
+  expect(submits).toEqual([]);
+  const guestBest = await page.evaluate(() => sessionStorage.getItem('game-guest:best:planes'));
+  expect(guestBest).not.toBeNull();
+  expect(Number(JSON.parse(guestBest)) % 10).toBe(0);
+});
+
+test('飞机大战：困难模式动画类型（摇摆敌机与追踪弹幕）', async ({ page }) => {
+  // 用 Canvas API 记录绘制坐标：translate = 敌机中心，createRadialGradient = 敌机子弹
+  await page.addInitScript(() => {
+    Math.random = () => 0.9; // 固定为 fighter，稳定产生追踪弹
+    window.__planesTrace = { centers: [], bullets: [] };
+    const origTranslate = CanvasRenderingContext2D.prototype.translate;
+    CanvasRenderingContext2D.prototype.translate = function (x, y) {
+      if (y < 380) window.__planesTrace.centers.push([x, y]);
+      return origTranslate.call(this, x, y);
+    };
+    const origGradient = CanvasRenderingContext2D.prototype.createRadialGradient;
+    CanvasRenderingContext2D.prototype.createRadialGradient = function (...args) {
+      window.__planesTrace.bullets.push([args[0], args[1]]);
+      return origGradient.apply(this, args);
+    };
+  });
+  await page.route('**/api/games/result', (route) => route.abort());
+  await page.goto('/planes/');
+  await expect(page.locator('.planes-game .game-message')).toContainText('困难模式弹幕');
+  await page.click('#g-start');
+  await page.waitForTimeout(1900);
+  const trace = await page.evaluate(() => window.__planesTrace);
+
+  // 敌机不再直线下落：中心 x 随正弦摇摆出现多个取值
+  const centerXs = new Set(trace.centers.map(([x]) => x.toFixed(1)));
+  expect(centerXs.size).toBeGreaterThan(3);
+  // 敌机子弹朝玩家瞄准飞行：不再只有垂直下落，x 持续变化
+  expect(trace.bullets.length).toBeGreaterThan(0);
+  const bulletXs = new Set(trace.bullets.map(([x]) => x.toFixed(1)));
+  expect(bulletXs.size).toBeGreaterThan(3);
 });
 
 test('2048：方向键可移动、可撤销，游客记录仅写入 sessionStorage', async ({ page }) => {

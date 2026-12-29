@@ -1053,10 +1053,32 @@ test('修改昵称与头像：校验格式、持久化并在 /auth/me 中返回'
     assert.equal(badName.json.error.code, 'INVALID_DISPLAY_NAME');
   }
 
+  for (const displayName of ['傻逼', '傻*逼', 'ＦＵＣＫ', '色情', '杀人', '赌博', '僵尸']) {
+    const blocked = await call('/account/profile', {
+      method: 'POST',
+      token,
+      body: { displayName },
+    });
+    assert.equal(blocked.status, 400, `displayName=${JSON.stringify(displayName)}`);
+    assert.equal(blocked.json.error.code, 'INVALID_DISPLAY_NAME');
+    assert.match(blocked.json.error.message, /不适宜的词语/);
+  }
+
+  for (const displayName of ['不死鸟', '鬼影', '秒杀', 'avatar', '麻将']) {
+    const allowed = await call('/account/profile', {
+      method: 'POST',
+      token,
+      body: { displayName },
+    });
+    assert.equal(allowed.status, 200, `displayName=${JSON.stringify(displayName)} ${allowed.text}`);
+    assert.equal(allowed.json.user.displayName, displayName);
+  }
+
   for (const avatarUrl of [
     'preset:unknown',
     'javascript:alert(1)',
     'http://example.com/avatar.png',
+    'https://example.com/avatar.png',
     'data:image/png;base64,AAAA',
     `https://example.com/${'a'.repeat(512)}.png`,
   ]) {
@@ -1093,11 +1115,11 @@ test('修改昵称与头像：校验格式、持久化并在 /auth/me 中返回'
   const avatarOnly = await call('/account/profile', {
     method: 'POST',
     token,
-    body: { avatarUrl: 'https://example.com/avatar.png' },
+    body: { avatarUrl: 'preset:owl' },
   });
   assert.equal(avatarOnly.status, 200, avatarOnly.text);
   assert.equal(avatarOnly.json.user.displayName, '深海小鱼');
-  assert.equal(avatarOnly.json.user.avatarUrl, 'https://example.com/avatar.png');
+  assert.equal(avatarOnly.json.user.avatarUrl, 'preset:owl');
 
   const nameOnly = await call('/account/profile', {
     method: 'POST',
@@ -1106,7 +1128,7 @@ test('修改昵称与头像：校验格式、持久化并在 /auth/me 中返回'
   });
   assert.equal(nameOnly.status, 200, nameOnly.text);
   assert.equal(nameOnly.json.user.displayName, '新昵称');
-  assert.equal(nameOnly.json.user.avatarUrl, 'https://example.com/avatar.png');
+  assert.equal(nameOnly.json.user.avatarUrl, 'preset:owl');
 
   const resetAvatar = await call('/account/profile', {
     method: 'POST',

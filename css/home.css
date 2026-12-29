@@ -55,6 +55,24 @@ a { text-decoration: none; }
   gap: 7px;
 }
 .account-btn:hover { filter: brightness(1.1); }
+.account-btn.is-logged-in .account-guest-icon { display: none; }
+.account-chip-avatar {
+  display: grid;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  overflow: hidden;
+  background: #ffffff38;
+  border-radius: 50%;
+  place-items: center;
+}
+.account-chip-emoji { font-size: 16px; line-height: 1; }
+.account-label {
+  max-width: 11ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .hero {
   position: relative;
   isolation: isolate;
@@ -240,6 +258,7 @@ footer {
   .site-brand img { width: 36px; height: auto; }
   .header-actions { gap: 12px; font-size: 14px; }
   .account-btn { padding: 6px 13px; gap: 4px; }
+  .account-label { max-width: 6ch; }
   .header-actions a { justify-content: center; min-width: 36px; }
   .header-actions a span { display: none; }
   .hero { min-height: 210px; margin-top: 16px; border-radius: 18px; }

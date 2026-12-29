@@ -51,6 +51,7 @@ import {
   validatePasswordForLogin,
   validateNewPassword,
 } from '../lib/validation.mjs';
+import { findSensitiveWord } from '../lib/sensitive-words.mjs';
 
 const PLACE_COLUMNS = 'city_key, city_name, admin1, admin2, country, latitude, longitude, timezone';
 const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -276,7 +277,8 @@ async function register(request) {
         throw new ApiError(409, 'EMAIL_TAKEN', '这个邮箱已经注册过了');
       }
 
-      const displayName = email.split('@')[0].slice(0, 100) || '用户';
+      const rawDisplayName = email.split('@')[0].slice(0, 100) || '用户';
+      const displayName = findSensitiveWord(rawDisplayName) ? '玩家' : rawDisplayName;
       const [inserted] = await connection.execute(
         'INSERT INTO users (email, display_name) VALUES (?, ?)',
         [email, displayName]

@@ -334,6 +334,15 @@ function createFakeApi() {
               error: { code: 'INVALID_DISPLAY_NAME', message: '昵称最多 30 个字符' },
             });
           }
+          const blocked = ['傻逼', '色情', '杀人', '赌博', '僵尸', 'fuck'];
+          if (blocked.some((word) => name.toLowerCase().includes(word))) {
+            return respond(400, {
+              error: {
+                code: 'INVALID_DISPLAY_NAME',
+                message: '昵称包含不适宜的词语（辱骂、色情、暴力、赌博或恐怖相关内容），请更换后重试',
+              },
+            });
+          }
           updates.displayName = name;
         }
         if (body && body.avatarUrl !== undefined) {
@@ -350,18 +359,9 @@ function createFakeApi() {
             }
             updates.avatarUrl = raw;
           } else {
-            let parsed = null;
-            try {
-              parsed = new URL(raw);
-            } catch (error) {
-              parsed = null;
-            }
-            if (!parsed || parsed.protocol !== 'https:' || raw.length > 512) {
-              return respond(400, {
-                error: { code: 'INVALID_AVATAR', message: '头像图片链接需以 https:// 开头' },
-              });
-            }
-            updates.avatarUrl = raw;
+            return respond(400, {
+              error: { code: 'INVALID_AVATAR', message: '头像需从提供的头像中选择' },
+            });
           }
         }
         if (!Object.keys(updates).length) {

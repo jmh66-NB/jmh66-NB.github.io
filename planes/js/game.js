@@ -14,7 +14,7 @@
         <canvas id="g-canvas" class="game-canvas" width="360" height="540" aria-label="飞机大战画面"></canvas>
       </div>
       <div class="game-controls"><button id="g-start" class="game-btn primary" type="button">开始 / 暂停</button><button id="g-restart" class="game-btn" type="button">重新开始</button></div>
-      <p id="g-msg" class="game-message">移动躲避敌机与子弹，击落一架敌机得 10 分。</p>
+      <p id="g-msg" class="game-message">困难模式弹幕：敌机摇摆突进、追踪散射；击落一架仍得 10 分。</p>
     </div>`;
 
   const canvas = document.getElementById('g-canvas');
@@ -26,6 +26,14 @@
   const W = 360; const H = 540;
   const S = W / 480; // 精细绘制的设计坐标 480x640 与逻辑坐标 360x540 的缩放比
   const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* 困难模式动画参数：取自参考文件的 hard 档，只驱动表现层节奏，不改计分口径与榜单端口 */
+  const HARD = { spawnBase: 0.72, spawnMin: 0.26, speedMul: 1.14, fireMul: 0.72 };
+  const ENEMY_DEFS = {
+    scout:   { r: 13, speed: 118, fire: 0,   sway: 26, swaySpeed: 1.6 },
+    fighter: { r: 17, speed: 84,  fire: 1.9, sway: 52, swaySpeed: 1.1 },
+    bomber:  { r: 24, speed: 56,  fire: 2.6, sway: 0,  swaySpeed: 0 },
+  };
 
   let player = { x: W / 2, y: H - 46, w: 26, h: 30 };
   let bullets = []; let enemies = []; let enemyBullets = [];
@@ -43,6 +51,8 @@
   let shakeTimer = null;
   let target = null;
   let lastTs = 0;
+  let gameTime = 0;
+  let spawnTimer = 0;
 
   function rand(a, b) { return a + Math.random() * (b - a); }
 
@@ -315,26 +325,86 @@
     bullets = []; enemies = []; enemyBullets = [];
     particles = []; rings = []; floaters = [];
     hurtFlash = 0; invulnUntil = 0; target = null; lastTs = 0;
+    gameTime = 0; spawnTimer = 0;
     score = 0; lives = 3; frame = 0; submitted = 0; over = false; running = false;
-    msgEl.textContent = '移动躲避敌机与子弹，击落一架敌机得 10 分。';
+    msgEl.textContent = '困难模式弹幕：敌机摇摆突进、追踪散射；击落一架仍得 10 分。';
     msgEl.className = 'game-message';
     draw(performance.now());
   }
 
-  function fire() {
+  /* 玩家自动开火：帧节奏保持不变，计分与碰撞口径不动 */
+  function autoFire() {
     if (frame % 12 === 0) bullets.push({ x: player.x, y: player.y - 18, vy: -7, w: 4, h: 12 });
-    if (frame % 80 === 0 && enemies.length < 8) {
-      const roll = Math.random();
-      enemies.push({
-        x: 24 + Math.random() * (W - 48), y: -24, w: 26, h: 26,
-        vy: 1.6 + Math.random() * 1.6 + Math.min(score / 600, 2),
-        look: roll < 0.62 ? 'scout' : (roll < 0.92 ? 'fighter' : 'bomber'),
-        flash: 0,
+  }
+
+  /* 敌机机型按存活时长分级，随等级提升出现更多大型机（视觉分布，不改变每架 10 分） */
+  function pickEnemyLook() {
+    const lvl = 1 + Math.floor(gameTime / 25);
+    const roll = Math.random();
+    if (lvl <= 1) return roll < 0.85 ? 'scout' : 'fighter';
+    if (lvl === 2) return roll < 0.62 ? 'scout' : (roll < 0.92 ? 'fighter' : 'bomber');
+    if (lvl === 3) return roll < 0.5 ? 'scout' : (roll < 0.82 ? 'fighter' : 'bomber');
+    return roll < 0.42 ? 'scout' : (roll < 0.75 ? 'fighter' : 'bomber');
+  }
+
+  function spawnEnemy() {
+    const look = pickEnemyLook();
+    const def = ENEMY_DEFS[look];
+    const x = rand(24, W - 24);
+    enemies.push({
+      x, baseX: x, y: -24, w: 26, h: 26, // 碰撞体积沿用原值，保证击落一架 = 10 分不变
+      vy: def.speed * S * HARD.speedMul * (1 + gameTime * 0.006),
+      look, flash: 0,
+      sway: def.sway * S * 0.55, // 摇摆幅度按 360 宽画布缩放
+      swaySpeed: def.swaySpeed,
+      phase: Math.random() * Math.PI * 2,
+      age: 0,
+      fireInterval: def.fire > 0 ? def.fire * HARD.fireMul * rand(0.85, 1.15) : 0,
+      fireTimer: def.fire > 0 ? def.fire * HARD.fireMul * rand(0.5, 1.0) : 0,
+    });
+  }
+
+  /* 追踪弹 + 大型机三连散射，是困难模式最显眼的弹幕动画 */
+  function enemyShoot(e) {
+    const ang = Math.atan2(player.y - e.y, player.x - e.x);
+    const sp = (e.look === 'bomber' ? 168 : 190) * S;
+    const angles = e.look === 'bomber' ? [ang - 0.24, ang, ang + 0.24] : [ang];
+    for (const a of angles) {
+      enemyBullets.push({
+        x: e.x + Math.cos(a) * (e.w * 0.2),
+        y: e.y + Math.sin(a) * (e.w * 0.2) + 4,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        w: 6, h: 10,
       });
     }
-    if (frame % 65 === 0 && enemies.length) {
-      const e = enemies[Math.floor(Math.random() * enemies.length)];
-      enemyBullets.push({ x: e.x, y: e.y + 14, vy: 3.4, w: 6, h: 10 });
+  }
+
+  /* 困难模式生成节奏：时间驱动，间隔随等级缩短 */
+  function stepSpawner(dt) {
+    spawnTimer -= dt;
+    if (spawnTimer > 0 || enemies.length >= 8) return;
+    spawnEnemy();
+    const lvl = 1 + Math.floor(gameTime / 25);
+    const base = Math.max(HARD.spawnMin, HARD.spawnBase - (lvl - 1) * 0.06);
+    spawnTimer = base * rand(0.8, 1.2);
+  }
+
+  function stepEnemies(dt) {
+    for (const e of enemies) {
+      e.age += dt;
+      e.y += e.vy * dt;
+      if (e.sway) {
+        const swayX = Math.sin(e.age * e.swaySpeed + e.phase) * e.sway * Math.min(1, e.age * 1.4);
+        e.x = Math.max(e.w / 2, Math.min(W - e.w / 2, e.baseX + swayX));
+      }
+      if (e.flash > 0) e.flash -= dt;
+      if (e.fireInterval > 0) {
+        e.fireTimer -= dt;
+        if (e.fireTimer <= 0 && e.y > 10 && e.y < H * 0.72) {
+          enemyShoot(e);
+          e.fireTimer = e.fireInterval * rand(0.85, 1.15);
+        }
+      }
     }
   }
 
@@ -357,6 +427,7 @@
     const dt = lastTs ? Math.min(0.05, (now - lastTs) / 1000) : 0;
     lastTs = now;
     frame += 1;
+    gameTime += dt;
     stepEffects(dt);
     const speed = 4.5;
     if (keys.has('ArrowLeft') || keys.has('a')) { player.x -= speed; target = null; }
@@ -370,13 +441,15 @@
     }
     player.x = Math.max(16, Math.min(W - 16, player.x));
     player.y = Math.max(30, Math.min(H - 20, player.y));
-    fire();
+    autoFire();
+    stepSpawner(dt);
+    stepEnemies(dt);
     bullets.forEach((b) => { b.y += b.vy; });
-    enemyBullets.forEach((b) => { b.y += b.vy; });
-    enemies.forEach((e) => { e.y += e.vy; });
+    enemyBullets.forEach((b) => { b.x += b.vx * dt; b.y += b.vy * dt; });
 
     bullets = bullets.filter((b) => b.y > -10);
-    enemyBullets = enemyBullets.filter((b) => b.y < H + 10);
+    enemyBullets = enemyBullets.filter((b) =>
+      b.y > -14 && b.y < H + 14 && b.x > -14 && b.x < W + 14);
     enemies = enemies.filter((e) => e.y < H + 30);
 
     bullets.forEach((b) => {
@@ -386,8 +459,15 @@
         enemies.splice(idx, 1);
         b.y = -99;
         score += 10;
-        explode(e.x, e.y, 12, ['#fbbf24', '#fb923c', '#fca5a5', '#ffffff']);
-        addFloater(e.x, e.y - 6, '+10');
+        const isBomber = e.look === 'bomber';
+        explode(
+          e.x, e.y,
+          isBomber ? 26 : (e.look === 'fighter' ? 16 : 10),
+          isBomber
+            ? ['#f87171', '#fbbf24', '#ffffff', '#fb923c']
+            : ['#fbbf24', '#fb923c', '#fca5a5', '#ffffff']
+        );
+        addFloater(e.x, e.y - 6, '+10', isBomber ? '#fca5a5' : '#fde68a');
         if (score > submitted) {
           submitted = score;
           void sdk.submitResult({ gameKey: 'planes', boardKey: 'planes', metric: 'score', value: score });

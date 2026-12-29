@@ -1,4 +1,5 @@
 import { ApiError } from './http.mjs';
+import { findSensitiveWord, SENSITIVE_NAME_MESSAGE } from './sensitive-words.mjs';
 
 export const MAX_FAVORITES = 20;
 export const MAX_HISTORY = 20;
@@ -17,8 +18,7 @@ export function normalizeEmail(value) {
 }
 
 export const MAX_DISPLAY_NAME_LENGTH = 30;
-export const MAX_AVATAR_URL_LENGTH = 512;
-// 与前端 js/account.js 中的预设头像列表保持一致
+// 与前端 js/account.js 中 AVATAR_POOL 的 key 保持一致
 export const AVATAR_PRESETS = [
   'fish',
   'cat',
@@ -52,6 +52,9 @@ export function normalizeDisplayName(value) {
       `昵称最多 ${MAX_DISPLAY_NAME_LENGTH} 个字符`
     );
   }
+  if (findSensitiveWord(name)) {
+    throw new ApiError(400, 'INVALID_DISPLAY_NAME', SENSITIVE_NAME_MESSAGE);
+  }
   return name;
 }
 
@@ -63,25 +66,12 @@ export function normalizeAvatarUrl(value) {
   const avatar = value.trim();
   if (!avatar) return null;
 
-  if (avatar.startsWith('preset:')) {
-    const key = avatar.slice('preset:'.length);
-    if (!AVATAR_PRESETS.includes(key)) {
-      throw new ApiError(400, 'INVALID_AVATAR', '头像格式不正确');
-    }
-    return avatar;
+  if (!avatar.startsWith('preset:')) {
+    throw new ApiError(400, 'INVALID_AVATAR', '头像需从提供的头像中选择');
   }
-
-  if (avatar.length > MAX_AVATAR_URL_LENGTH) {
-    throw new ApiError(400, 'INVALID_AVATAR', '头像图片链接过长');
-  }
-  let parsed;
-  try {
-    parsed = new URL(avatar);
-  } catch (error) {
-    throw new ApiError(400, 'INVALID_AVATAR', '头像需为预设头像或 https 图片链接');
-  }
-  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
-    throw new ApiError(400, 'INVALID_AVATAR', '头像图片链接需以 https:// 开头');
+  const key = avatar.slice('preset:'.length);
+  if (!AVATAR_PRESETS.includes(key)) {
+    throw new ApiError(400, 'INVALID_AVATAR', '头像格式不正确');
   }
   return avatar;
 }

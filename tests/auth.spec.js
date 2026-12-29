@@ -89,7 +89,7 @@ test('游客收藏与历史在首页注册并验证邮箱后合并，刷新保�
   await page.click('#auth-submit');
 
   await expect(page.locator('#auth-dialog')).toBeHidden();
-  await expect(page.locator('#account-label')).toHaveText('账户');
+  await expect(page.locator('#account-label')).not.toHaveText('登录');
   // 首页登录自身不合并天气数据
   expect(
     fakeApi.state.calls.some((call) => call.method === 'POST' && call.path === '/sync')
@@ -124,7 +124,7 @@ test('游客收藏与历史在首页注册并验证邮箱后合并，刷新保�
 
   // 回到首页仍保持登录，可在首页退出
   await page.goto('/');
-  await expect(page.locator('#account-label')).toHaveText('账户');
+  await expect(page.locator('#account-label')).not.toHaveText('登录');
   await page.click('#account-btn');
   await expect(page.locator('#auth-user-view')).toBeVisible();
   await expect(page.locator('#auth-user-email')).toHaveText('newuser@example.com');
@@ -252,7 +252,7 @@ test('账户内修改密码：错误提示在表单内显示，成功后旧密�
   await page.fill('#auth-password', 'Weather2026!');
   await page.click('#auth-submit');
   await expect(page.locator('#auth-dialog')).toBeHidden();
-  await expect(page.locator('#account-label')).toHaveText('账户');
+  await expect(page.locator('#account-label')).not.toHaveText('登录');
 });
 
 test('首页登录后打开天气页会静默识别账号，收藏和清空历史同步到后端', async ({ page }) => {
@@ -271,7 +271,7 @@ test('首页登录后打开天气页会静默识别账号，收藏和清空历�
   await page.fill('#auth-password', 'password123');
   await page.click('#auth-submit');
   await expect(page.locator('#auth-dialog')).toBeHidden();
-  await expect(page.locator('#account-label')).toHaveText('账户');
+  await expect(page.locator('#account-label')).not.toHaveText('登录');
 
   await page.goto('/weather/');
   await expect(page.locator('.hero-name')).toHaveText('北京');
@@ -320,7 +320,7 @@ test('云端收藏失败时回滚并提示', async ({ page }) => {
   await page.fill('#auth-email', user.email);
   await page.fill('#auth-password', 'password123');
   await page.click('#auth-submit');
-  await expect(page.locator('#account-label')).toHaveText('账户');
+  await expect(page.locator('#account-label')).not.toHaveText('登录');
 
   await page.goto('/weather/');
   await expect(page.locator('.hero-name')).toHaveText('北京');
@@ -381,13 +381,13 @@ test('密码显示切换；取消记住我后只在当前标签页保持登录�
   await page.uncheck('#auth-remember');
   await page.click('#auth-submit');
   await expect(page.locator('#auth-dialog')).toBeHidden();
-  await expect(page.locator('#account-label')).toHaveText('账户');
+  await expect(page.locator('#account-label')).not.toHaveText('登录');
   expect(await page.evaluate(() => localStorage.getItem('weather-app:session'))).toBeNull();
   expect(await page.evaluate(() => sessionStorage.getItem('weather-app:session'))).not.toBeNull();
 
   // 同一标签页刷新仍然登录
   await page.reload();
-  await expect(page.locator('#account-label')).toHaveText('账户');
+  await expect(page.locator('#account-label')).not.toHaveText('登录');
 
   // 同一标签页打开天气页：读取 sessionStorage 并继续云同步
   await page.goto('/weather/');
@@ -464,7 +464,7 @@ test('忘记密码：从登录弹窗申请，重置页设置新密码后旧密�
   await page.fill('#auth-password', 'ResetUi2026!');
   await page.click('#auth-submit');
   await expect(page.locator('#auth-dialog')).toBeHidden();
-  await expect(page.locator('#account-label')).toHaveText('账户');
+  await expect(page.locator('#account-label')).not.toHaveText('登录');
 });
 
 test('重置密码页：无效或缺失令牌显示明确提示', async ({ page }) => {
@@ -485,7 +485,7 @@ test('重置密码页：无效或缺失令牌显示明确提示', async ({ page 
   await expect(page.locator('#reset-token-error-text')).toContainText('缺少必要参数');
 });
 
-test('我的账户可以修改昵称和预设/链接头像，刷新后保持', async ({ page }) => {
+test('我的账户可以修改昵称和池内头像，右上角同步展示，刷新后保持', async ({ page }) => {
   const fakeApi = createFakeApi();
   const user = fakeApi.seedUser('profile@example.com', 'password123');
   await mockConfig(page, '/__test_api');
@@ -498,6 +498,12 @@ test('我的账户可以修改昵称和预设/链接头像，刷新后保持', a
   await page.click('#auth-submit');
   await expect(page.locator('#auth-dialog')).toBeHidden();
 
+  // 右上角显示头像与昵称，游客图标隐藏
+  await expect(page.locator('#account-label')).toHaveText('profile');
+  await expect(page.locator('#account-chip-avatar')).toBeVisible();
+  await expect(page.locator('#account-chip-emoji')).toHaveText('p');
+  await expect(page.locator('.account-guest-icon')).toBeHidden();
+
   await page.click('#account-btn');
   await expect(page.locator('#auth-user-view')).toBeVisible();
   await expect(page.locator('#auth-user-email')).toHaveText(user.email);
@@ -506,6 +512,8 @@ test('我的账户可以修改昵称和预设/链接头像，刷新后保持', a
   await page.click('#profile-toggle');
   await expect(page.locator('#profile-form')).toBeVisible();
   await expect(page.locator('#profile-display-name')).toHaveValue('profile');
+  await expect(page.locator('#profile-avatar-url')).toHaveCount(0);
+  await expect(page.locator('.avatar-pool-hint')).toContainText('不支持自定义图片');
   await page.fill('#profile-display-name', '深海小鱼');
   await page.locator('.avatar-preset[data-avatar="preset:fish"]').click();
   await expect(page.locator('.avatar-preset[data-avatar="preset:fish"]')).toHaveAttribute(
@@ -518,48 +526,93 @@ test('我的账户可以修改昵称和预设/链接头像，刷新后保持', a
   await expect(page.locator('#profile-form')).toBeHidden();
   await expect(page.locator('#auth-user-name')).toHaveText('深海小鱼');
   await expect(page.locator('#account-avatar-emoji')).toHaveText('🐟');
+  await expect(page.locator('#account-label')).toHaveText('深海小鱼');
+  await expect(page.locator('#account-chip-emoji')).toHaveText('🐟');
   expect(fakeApi.state.users.get('profile@example.com').displayName).toBe('深海小鱼');
   expect(fakeApi.state.users.get('profile@example.com').avatarUrl).toBe('preset:fish');
 
-  // 刷新后通过 /auth/me 恢复昵称和头像
+  // 刷新后通过 /auth/me 恢复昵称和头像，右上角同步
   await page.reload();
-  await expect(page.locator('#account-label')).toHaveText('账户');
+  await expect(page.locator('#account-label')).toHaveText('深海小鱼');
+  await expect(page.locator('#account-chip-emoji')).toHaveText('🐟');
   await page.click('#account-btn');
   await expect(page.locator('#auth-user-name')).toHaveText('深海小鱼');
   await expect(page.locator('#account-avatar-emoji')).toHaveText('🐟');
 
-  // 支持 https 图片链接
-  await page.click('#profile-toggle');
-  await page.fill('#profile-avatar-url', 'https://example.com/avatar.png');
-  await page.click('#profile-submit');
-  await expect(page.locator('#profile-form')).toBeHidden();
-  expect(fakeApi.state.users.get('profile@example.com').avatarUrl).toBe(
-    'https://example.com/avatar.png'
-  );
-  await expect(page.locator('#account-avatar-img')).toHaveAttribute(
-    'src',
-    'https://example.com/avatar.png'
-  );
-
-  // 不安全的链接被前端拦下，不会发请求
-  await page.click('#profile-toggle');
-  await page.fill('#profile-avatar-url', 'javascript:alert(1)');
-  const profileCallsBefore = fakeApi.state.calls.filter(
-    (call) => call.path === '/account/profile'
-  ).length;
-  await page.click('#profile-submit');
-  await expect(page.locator('#profile-error')).toContainText('https://');
-  expect(
-    fakeApi.state.calls.filter((call) => call.path === '/account/profile').length
-  ).toBe(profileCallsBefore);
-
   // 恢复默认头像
+  await page.click('#profile-toggle');
   await page.click('#profile-avatar-clear');
   await expect(page.locator('.avatar-preset.is-selected')).toHaveCount(0);
   await page.click('#profile-submit');
   await expect(page.locator('#profile-form')).toBeHidden();
   expect(fakeApi.state.users.get('profile@example.com').avatarUrl).toBeNull();
   await expect(page.locator('#account-avatar-emoji')).toHaveText('深');
+  await expect(page.locator('#account-chip-emoji')).toHaveText('深');
+});
+
+test('昵称敏感词命中时不发请求并给出提醒，正常昵称可保存', async ({ page }) => {
+  const fakeApi = createFakeApi();
+  const user = fakeApi.seedUser('words@example.com', 'password123');
+  await mockConfig(page, '/__test_api');
+  await fakeApi.install(page);
+
+  await page.goto('/');
+  await page.click('#account-btn');
+  await page.fill('#auth-email', user.email);
+  await page.fill('#auth-password', 'password123');
+  await page.click('#auth-submit');
+  await expect(page.locator('#auth-dialog')).toBeHidden();
+  await page.click('#account-btn');
+  await page.click('#profile-toggle');
+
+  const profileCalls = () => fakeApi.state.calls.filter((call) => call.path === '/account/profile').length;
+  const before = profileCalls();
+
+  const blocked = ['傻逼', '傻*逼', 'ＦＵＣＫ', '色情', '杀人', '赌博', '僵尸'];
+  for (const name of blocked) {
+    await page.fill('#profile-display-name', name);
+    await page.click('#profile-submit');
+    await expect(page.locator('#profile-error')).toContainText('不适宜的词语');
+    await expect(page.locator('#profile-form')).toBeVisible();
+  }
+  expect(profileCalls()).toBe(before);
+
+  // 放宽后常见游戏昵称与英文词不再误伤
+  const allowed = ['不死鸟', '鬼影', '秒杀', '血月', '刀塔', 'avatar', 'sbird', '德州', '麻将', '扑克', '爆头'];
+  const falsePositives = await page.evaluate(
+    (list) => list.filter((value) => window.SensitiveWords.findSensitiveWord(value)),
+    allowed
+  );
+  expect(falsePositives).toEqual([]);
+
+  await page.fill('#profile-display-name', '晴天玩家');
+  await page.click('#profile-submit');
+  await expect(page.locator('#profile-form')).toBeHidden();
+  expect(profileCalls()).toBe(before + 1);
+  expect(fakeApi.state.users.get('words@example.com').displayName).toBe('晴天玩家');
+});
+
+test('前后端敏感词规则与头像池白名单保持一致', async ({ page }) => {
+  const backend = await import('../netlify/lib/sensitive-words.mjs');
+  const validation = await import('../netlify/lib/validation.mjs');
+  await mockConfig(page, '/__test_api');
+  await page.goto('/');
+
+  const samples = [
+    '傻逼', '傻*逼', 'ＦＵＣＫ', '晴天玩家', '色情', '杀人', '赌博', '僵尸', '2024player',
+    '不死鸟', '鬼影', '秒杀', '血月', '刀塔', 'avatar', 'sbird', '德州', '麻将', '扑克', '爆头',
+  ];
+  const front = await page.evaluate((list) => ({
+    words: window.SensitiveWords.SENSITIVE_WORDS,
+    keys: [...document.querySelectorAll('.avatar-preset')].map(
+      (button) => button.dataset.avatar.slice('preset:'.length)
+    ),
+    checks: list.map((value) => [value, window.SensitiveWords.findSensitiveWord(value)]),
+  }), samples);
+
+  expect(front.words).toEqual(backend.SENSITIVE_WORDS);
+  expect(front.keys).toEqual(validation.AVATAR_PRESETS);
+  expect(front.checks).toEqual(samples.map((value) => [value, backend.findSensitiveWord(value)]));
 });
 
 test('我的账户可以申请更换邮箱，验证链接确认后新旧邮箱登录切换', async ({ page }) => {
@@ -622,7 +675,7 @@ test('我的账户可以申请更换邮箱，验证链接确认后新旧邮箱�
 
   // 返回首页后会话仍有效，并刷新为新邮箱
   await page.goto('/');
-  await expect(page.locator('#account-label')).toHaveText('账户');
+  await expect(page.locator('#account-label')).not.toHaveText('登录');
   await page.click('#account-btn');
   await expect(page.locator('#auth-user-email')).toHaveText('newbox@example.com');
   await page.click('#auth-logout');
@@ -637,7 +690,7 @@ test('我的账户可以申请更换邮箱，验证链接确认后新旧邮箱�
   await page.fill('#auth-email', 'newbox@example.com');
   await page.click('#auth-submit');
   await expect(page.locator('#auth-dialog')).toBeHidden();
-  await expect(page.locator('#account-label')).toHaveText('账户');
+  await expect(page.locator('#account-label')).not.toHaveText('登录');
 });
 
 test('我的账户可以导出账号数据 JSON', async ({ page }) => {

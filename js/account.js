@@ -11,26 +11,31 @@
   const STORAGE_KEYS = {
     session: 'weather-app:session',
   };
-  // 与后端 netlify/lib/validation.mjs 中的 AVATAR_PRESETS 保持一致
-  const AVATAR_PRESETS = [
-    { key: 'fish', emoji: '🐟' },
-    { key: 'cat', emoji: '🐱' },
-    { key: 'dog', emoji: '🐶' },
-    { key: 'panda', emoji: '🐼' },
-    { key: 'fox', emoji: '🦊' },
-    { key: 'frog', emoji: '🐸' },
-    { key: 'owl', emoji: '🦉' },
-    { key: 'rabbit', emoji: '🐰' },
-    { key: 'bear', emoji: '🐻' },
-    { key: 'penguin', emoji: '🐧' },
-    { key: 'whale', emoji: '🐳' },
-    { key: 'dino', emoji: '🦖' },
+  // 默认头像池：用户只能从中选择，key 与后端 netlify/lib/validation.mjs 的 AVATAR_PRESETS 保持一致。
+  // 如需扩展头像，同时给这里和后端白名单加上同一 key 即可（有测试断言两边一致）。
+  const AVATAR_POOL = [
+    { key: 'fish', emoji: '🐟', label: '小鱼' },
+    { key: 'cat', emoji: '🐱', label: '小猫' },
+    { key: 'dog', emoji: '🐶', label: '小狗' },
+    { key: 'panda', emoji: '🐼', label: '熊猫' },
+    { key: 'fox', emoji: '🦊', label: '狐狸' },
+    { key: 'frog', emoji: '🐸', label: '青蛙' },
+    { key: 'owl', emoji: '🦉', label: '猫头鹰' },
+    { key: 'rabbit', emoji: '🐰', label: '兔子' },
+    { key: 'bear', emoji: '🐻', label: '小熊' },
+    { key: 'penguin', emoji: '🐧', label: '企鹅' },
+    { key: 'whale', emoji: '🐳', label: '鲸鱼' },
+    { key: 'dino', emoji: '🦖', label: '恐龙' },
   ];
   const MAX_DISPLAY_NAME_LENGTH = 30;
+  const SensitiveWords = window.SensitiveWords || null;
 
   const els = {
     accountBtn: $('#account-btn'),
     accountLabel: $('#account-label'),
+    accountChipAvatar: $('#account-chip-avatar'),
+    accountChipEmoji: $('#account-chip-emoji'),
+    accountGuestIcon: $('.account-guest-icon'),
     authDialog: $('#auth-dialog'),
     authClose: $('#auth-close'),
     authGuestView: $('#auth-guest-view'),
@@ -66,13 +71,11 @@
     authUserName: $('#auth-user-name'),
     accountAvatar: $('#account-avatar'),
     accountAvatarEmoji: $('#account-avatar-emoji'),
-    accountAvatarImg: $('#account-avatar-img'),
     authLogout: $('#auth-logout'),
     profileToggle: $('#profile-toggle'),
     profileForm: $('#profile-form'),
     profileDisplayName: $('#profile-display-name'),
     avatarPresets: $('#avatar-presets'),
-    profileAvatarUrl: $('#profile-avatar-url'),
     profileAvatarClear: $('#profile-avatar-clear'),
     profileError: $('#profile-error'),
     profileSubmit: $('#profile-submit'),
@@ -190,19 +193,8 @@
     );
   }
 
-  function avatarPresetEmoji(key) {
-    const preset = AVATAR_PRESETS.find((item) => item.key === key);
-    return preset ? preset.emoji : '';
-  }
-
-  function isHttpsImageUrl(value) {
-    if (typeof value !== 'string' || !value) return false;
-    try {
-      const parsed = new URL(value);
-      return parsed.protocol === 'https:' && !parsed.username && !parsed.password;
-    } catch (error) {
-      return false;
-    }
+  function avatarPoolItem(key) {
+    return AVATAR_POOL.find((item) => item.key === key) || null;
   }
 
   function fallbackAvatarEmoji(user) {
@@ -211,28 +203,23 @@
     return first || '🎮';
   }
 
-  function renderAvatar(user) {
-    const avatar = user && typeof user.avatarUrl === 'string' ? user.avatarUrl.trim() : '';
-    els.accountAvatarImg.hidden = true;
-    els.accountAvatarEmoji.hidden = false;
-    els.accountAvatar.classList.remove('has-image');
+  // 弹窗与右上角共用一套默认头像渲染：预设 emoji，未选头像时取昵称首字。
+  const avatarTargets = [els.accountAvatarEmoji, els.accountChipEmoji];
 
+  function avatarEmoji(user) {
+    const avatar = user && typeof user.avatarUrl === 'string' ? user.avatarUrl.trim() : '';
     if (avatar.startsWith('preset:')) {
-      const emoji = avatarPresetEmoji(avatar.slice('preset:'.length));
-      if (emoji) {
-        els.accountAvatarEmoji.textContent = emoji;
-        return;
-      }
+      const item = avatarPoolItem(avatar.slice('preset:'.length));
+      if (item) return item.emoji;
     }
-    if (isHttpsImageUrl(avatar)) {
-      els.accountAvatarEmoji.textContent = fallbackAvatarEmoji(user);
-      els.accountAvatarImg.src = avatar;
-      els.accountAvatarImg.hidden = false;
-      els.accountAvatarEmoji.hidden = true;
-      els.accountAvatar.classList.add('has-image');
-      return;
-    }
-    els.accountAvatarEmoji.textContent = fallbackAvatarEmoji(user);
+    return fallbackAvatarEmoji(user);
+  }
+
+  function renderAvatars(user) {
+    const emoji = avatarEmoji(user);
+    avatarTargets.forEach((target) => {
+      target.textContent = emoji;
+    });
   }
 
   function updateAuthUi() {
@@ -246,20 +233,25 @@
     }
 
     const loggedIn = Boolean(state.user);
-    els.accountLabel.textContent = loggedIn ? '账户' : '登录';
+    const displayName = loggedIn && typeof state.user.displayName === 'string'
+      ? state.user.displayName.trim()
+      : '';
+    els.accountLabel.textContent = loggedIn ? (displayName || '账户') : '登录';
     els.accountBtn.title = loggedIn
-      ? `已登录：${state.user.email || state.user.displayName || ''}`
+      ? `已登录：${displayName || state.user.email || ''}`
       : '登录 / 注册';
-    els.accountBtn.setAttribute('aria-label', loggedIn ? '打开账户' : '登录或注册');
+    els.accountBtn.setAttribute('aria-label', loggedIn ? `打开账户：${displayName || '我的账户'}` : '登录或注册');
     els.accountBtn.classList.toggle('is-logged-in', loggedIn);
+    els.accountChipAvatar.hidden = !loggedIn;
+    els.accountGuestIcon.hidden = loggedIn;
     els.authGuestView.hidden = loggedIn;
     els.authUserView.hidden = !loggedIn;
 
     if (loggedIn) {
-      els.authUserEmail.textContent = state.user.email || state.user.displayName || '';
-      els.authUserName.textContent = state.user.displayName || '我的账户';
-      renderAvatar(state.user);
+      els.authUserEmail.textContent = state.user.email || displayName || '';
+      els.authUserName.textContent = displayName || '我的账户';
     }
+    renderAvatars(loggedIn ? state.user : null);
     window.dispatchEvent(new CustomEvent('auth:changed', { detail: { loggedIn } }));
   }
 
@@ -492,20 +484,19 @@
     els.profileSubmit.disabled = busy;
     els.profileCancel.disabled = busy;
     els.profileDisplayName.disabled = busy;
-    els.profileAvatarUrl.disabled = busy;
     els.profileSubmit.textContent = busy ? '保存中…' : '保存资料';
   }
 
   function renderAvatarPresets() {
     if (!els.avatarPresets || els.avatarPresets.childElementCount) return;
-    AVATAR_PRESETS.forEach(({ key, emoji }) => {
+    AVATAR_POOL.forEach(({ key, emoji, label }) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'avatar-preset';
       button.dataset.avatar = `preset:${key}`;
       button.setAttribute('role', 'radio');
       button.setAttribute('aria-checked', 'false');
-      button.setAttribute('aria-label', `预设头像 ${emoji}`);
+      button.setAttribute('aria-label', `头像 ${label}`);
       button.textContent = emoji;
       els.avatarPresets.appendChild(button);
     });
@@ -538,12 +529,8 @@
     hideProfileError();
     els.profileDisplayName.value = state.user && state.user.displayName ? state.user.displayName : '';
     const avatar = state.user && typeof state.user.avatarUrl === 'string' ? state.user.avatarUrl.trim() : '';
-    els.profileAvatarUrl.value = '';
-    if (avatar.startsWith('preset:') && avatarPresetEmoji(avatar.slice('preset:'.length))) {
+    if (avatar.startsWith('preset:') && avatarPoolItem(avatar.slice('preset:'.length))) {
       selectPendingAvatar(avatar);
-    } else if (isHttpsImageUrl(avatar)) {
-      selectPendingAvatar(avatar);
-      els.profileAvatarUrl.value = avatar;
     } else {
       selectPendingAvatar(null);
     }
@@ -579,21 +566,12 @@
       els.profileDisplayName.focus();
       return;
     }
-    const urlValue = els.profileAvatarUrl.value.trim();
-    let avatarUrl = state.pendingAvatar;
-    if (urlValue) {
-      if (urlValue.length > 512) {
-        showProfileError('头像图片链接过长');
-        els.profileAvatarUrl.focus();
-        return;
-      }
-      if (!isHttpsImageUrl(urlValue)) {
-        showProfileError('头像图片链接需以 https:// 开头');
-        els.profileAvatarUrl.focus();
-        return;
-      }
-      avatarUrl = urlValue;
+    if (SensitiveWords && SensitiveWords.findSensitiveWord(displayName)) {
+      showProfileError(SensitiveWords.SENSITIVE_NAME_MESSAGE);
+      els.profileDisplayName.focus();
+      return;
     }
+    const avatarUrl = state.pendingAvatar;
     if (!WeatherApi || !WeatherApi.isConfigured || !state.token) {
       handleAuthExpired();
       return;
@@ -628,27 +606,11 @@
       ? event.target.closest('.avatar-preset')
       : null;
     if (!target) return;
-    els.profileAvatarUrl.value = '';
     selectPendingAvatar(target.dataset.avatar || null);
-  }
-
-  function handleAvatarUrlInput() {
-    if (state.profilePending) return;
-    const value = els.profileAvatarUrl.value.trim();
-    if (!value) {
-      selectPendingAvatar(null);
-      return;
-    }
-    if (isHttpsImageUrl(value)) {
-      selectPendingAvatar(value);
-    } else {
-      selectPendingAvatar(null);
-    }
   }
 
   function handleAvatarClear() {
     if (state.profilePending) return;
-    els.profileAvatarUrl.value = '';
     selectPendingAvatar(null);
     showToast('已恢复默认头像，保存后生效');
   }
@@ -1334,7 +1296,6 @@
       els.profileToggle.focus();
     });
     els.avatarPresets.addEventListener('click', handleAvatarPresetClick);
-    els.profileAvatarUrl.addEventListener('input', handleAvatarUrlInput);
     els.profileAvatarClear.addEventListener('click', handleAvatarClear);
     els.emailToggle.addEventListener('click', handleToggleEmail);
     els.emailForm.addEventListener('submit', handleEmailSubmit);
@@ -1350,12 +1311,6 @@
       if (state.deletePending) return;
       hideDeleteForm();
       els.deleteToggle.focus();
-    });
-    els.accountAvatarImg.addEventListener('error', () => {
-      els.accountAvatarImg.hidden = true;
-      els.accountAvatarEmoji.hidden = false;
-      els.accountAvatar.classList.remove('has-image');
-      els.accountAvatarEmoji.textContent = fallbackAvatarEmoji(state.user);
     });
   }
 
