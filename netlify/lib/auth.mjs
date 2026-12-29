@@ -85,6 +85,11 @@ export function generatePasswordResetToken() {
   return { token, tokenHash: hashToken(token) };
 }
 
+export function generateEmailChangeToken() {
+  const token = randomBytes(32).toString('base64url');
+  return { token, tokenHash: hashToken(token) };
+}
+
 export async function createSession(executor, userId) {
   const { token, tokenHash } = generateSessionToken();
   const expiresAt = new Date(Date.now() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000);

@@ -15,17 +15,25 @@ import {
   cleanupExpiredSessions,
   createSession,
   formatUtcDateTime,
+  generateEmailChangeToken,
   generateEmailVerificationToken,
   generatePasswordResetToken,
   hashToken,
   hashPassword,
   verifyPassword,
 } from '../lib/auth.mjs';
-import { sendPasswordResetEmail, sendVerificationEmail } from '../lib/mail.mjs';
+import {
+  sendEmailChangeVerificationEmail,
+  sendEmailChangedNotice,
+  sendPasswordResetEmail,
+  sendVerificationEmail,
+} from '../lib/mail.mjs';
 import {
   cityKey,
   MAX_FAVORITES,
   MAX_HISTORY,
+  normalizeAvatarUrl,
+  normalizeDisplayName,
   normalizeEmail,
   normalizePlace,
   rowToPlace,
@@ -35,6 +43,7 @@ import {
 
 const PLACE_COLUMNS = 'city_key, city_name, admin1, admin2, country, latitude, longitude, timezone';
 const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
+const EMAIL_CHANGE_TTL_MS = 24 * 60 * 60 * 1000;
 const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
 const EMAIL_SEND_COOLDOWN_MS = 60 * 1000;
 const EMAIL_SENDS_PER_HOUR = 5;
@@ -186,9 +195,25 @@ function getPasswordResetUrl(token) {
   return `${getPublicAppUrl()}/reset-password.html?token=${encodeURIComponent(token)}`;
 }
 
+function getEmailChangeUrl(token) {
+  return `${getPublicAppUrl()}/verify-email.html?type=email-change&token=${encodeURIComponent(token)}`;
+}
+
+function formatIsoDateTime(value) {
+  if (value == null) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+const RATE_LIMIT_COLUMNS = {
+  email_verifications: new Set(['email', 'request_ip', 'user_id']),
+  password_reset_tokens: new Set(['email', 'request_ip', 'user_id']),
+  email_change_tokens: new Set(['new_email', 'request_ip', 'user_id']),
+};
+
 async function countRecentTokenEmails(executor, table, column, value, windowMs) {
-  const allowedTables = new Set(['email_verifications', 'password_reset_tokens']);
-  if (!allowedTables.has(table) || (column !== 'email' && column !== 'request_ip')) {
+  const allowedColumns = RATE_LIMIT_COLUMNS[table];
+  if (!allowedColumns || !allowedColumns.has(column)) {
     throw new Error('invalid email rate-limit target');
   }
   const cutoff = formatUtcDateTime(new Date(Date.now() - windowMs));
@@ -205,6 +230,10 @@ function countVerificationEmails(executor, column, value, windowMs) {
 
 function countPasswordResetEmails(executor, column, value, windowMs) {
   return countRecentTokenEmails(executor, 'password_reset_tokens', column, value, windowMs);
+}
+
+function countEmailChangeEmails(executor, column, value, windowMs) {
+  return countRecentTokenEmails(executor, 'email_change_tokens', column, value, windowMs);
 }
 
 async function register(request) {
@@ -635,6 +664,320 @@ async function changePassword(request) {
   return jsonResponse({ ok: true, revokedSessions }, 200, request);
 }
 
+async function updateProfile(request) {
+  const auth = await authenticate(request);
+  const body = await readJson(request);
+  const fields = [];
+  const values = [];
+
+  if (body.displayName !== undefined) {
+    fields.push('display_name = ?');
+    values.push(normalizeDisplayName(body.displayName));
+  }
+  if (body.avatarUrl !== undefined) {
+    fields.push('avatar_url = ?');
+    values.push(normalizeAvatarUrl(body.avatarUrl));
+  }
+  if (!fields.length) {
+    throw new ApiError(400, 'INVALID_REQUEST', '没有需要保存的修改');
+  }
+
+  await getPool().execute(
+    `UPDATE users SET ${fields.join(', ')} WHERE id = ?`,
+    [...values, auth.user.id]
+  );
+
+  const [rows] = await getPool().execute(
+    'SELECT id, email, display_name, avatar_url FROM users WHERE id = ? LIMIT 1',
+    [auth.user.id]
+  );
+  if (!rows.length) {
+    throw new ApiError(401, 'UNAUTHORIZED', '登录已过期，请重新登录');
+  }
+  return jsonResponse({ user: toPublicUser(rows[0]) }, 200, request);
+}
+
+async function requestEmailChange(request) {
+  const auth = await authenticate(request);
+  const body = await readJson(request);
+  const newEmail = normalizeEmail(body.newEmail);
+  const currentEmail = String(auth.user.email || '').trim().toLowerCase();
+  const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+
+  if (!currentPassword || currentPassword.length > 128) {
+    throw new ApiError(400, 'INVALID_CURRENT_PASSWORD', '当前密码不正确');
+  }
+  if (newEmail === currentEmail) {
+    throw new ApiError(400, 'EMAIL_UNCHANGED', '新邮箱不能与当前邮箱相同');
+  }
+
+  const [credentials] = await getPool().execute(
+    'SELECT password_hash FROM local_credentials WHERE user_id = ? LIMIT 1',
+    [auth.user.id]
+  );
+  if (!credentials.length) {
+    throw new ApiError(400, 'PASSWORD_NOT_SET', '该账户尚未设置密码');
+  }
+  if (!(await verifyPassword(currentPassword, credentials[0].password_hash))) {
+    throw new ApiError(400, 'INVALID_CURRENT_PASSWORD', '当前密码不正确');
+  }
+
+  const [taken] = await getPool().execute(
+    'SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1',
+    [newEmail, auth.user.id]
+  );
+  if (taken.length) {
+    throw new ApiError(409, 'EMAIL_TAKEN', '这个邮箱已经注册过了');
+  }
+
+  const requestIp = getRequestIp(request);
+  const recentFromUser = await countEmailChangeEmails(
+    getPool(),
+    'user_id',
+    auth.user.id,
+    EMAIL_SEND_COOLDOWN_MS
+  );
+  const recentToNewEmail = await countEmailChangeEmails(
+    getPool(),
+    'new_email',
+    newEmail,
+    60 * 60 * 1000
+  );
+  const recentFromIp = await countEmailChangeEmails(
+    getPool(),
+    'request_ip',
+    requestIp,
+    60 * 60 * 1000
+  );
+  if (
+    recentFromUser > 0 ||
+    recentToNewEmail >= EMAIL_SENDS_PER_HOUR ||
+    recentFromIp >= IP_SENDS_PER_HOUR
+  ) {
+    throw new ApiError(429, 'RATE_LIMITED', '请求过于频繁，请稍后再试');
+  }
+
+  const { token, tokenHash } = generateEmailChangeToken();
+  const expiresAt = formatUtcDateTime(new Date(Date.now() + EMAIL_CHANGE_TTL_MS));
+  try {
+    // 先发信成功再写库，避免发信失败后留下无法使用的记录占住冷却时间
+    await sendEmailChangeVerificationEmail({
+      to: newEmail,
+      verifyUrl: getEmailChangeUrl(token),
+      oldEmail: auth.user.email || '',
+    });
+  } catch (error) {
+    console.error(
+      '[weather-api] email change verification send failed:',
+      error && error.code ? error.code : '',
+      error && error.message ? String(error.message).slice(0, 200) : ''
+    );
+    throw new ApiError(503, 'EMAIL_SEND_FAILED', '验证邮件发送失败，请稍后重试');
+  }
+
+  await withTransaction(async (connection) => {
+    await connection.execute(
+      'UPDATE email_change_tokens SET used_at = COALESCE(used_at, UTC_TIMESTAMP(3)) WHERE user_id = ? AND used_at IS NULL',
+      [auth.user.id]
+    );
+    await connection.execute(
+      `INSERT INTO email_change_tokens (user_id, old_email, new_email, token_hash, expires_at, request_ip)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [auth.user.id, currentEmail, newEmail, tokenHash, expiresAt, requestIp]
+    );
+  });
+
+  return jsonResponse(
+    {
+      ok: true,
+      pendingEmail: newEmail,
+      message: `验证邮件已发送到 ${newEmail}，请在 24 小时内完成验证`,
+    },
+    200,
+    request
+  );
+}
+
+async function verifyEmailChange(request) {
+  const body = await readJson(request);
+  const token = typeof body.token === 'string' ? body.token.trim() : '';
+  if (!token || token.length > 256) {
+    throw new ApiError(400, 'INVALID_EMAIL_CHANGE_TOKEN', '验证链接无效或已过期');
+  }
+  const tokenHash = hashToken(token);
+  let oldEmail = '';
+  let newEmail = '';
+  let alreadyChanged = false;
+
+  await withTransaction(async (connection) => {
+    const [rows] = await connection.execute(
+      `SELECT id, user_id, old_email, new_email, used_at, (expires_at <= UTC_TIMESTAMP(3)) AS expired
+       FROM email_change_tokens
+       WHERE token_hash = ?
+       LIMIT 1 FOR UPDATE`,
+      [tokenHash]
+    );
+    if (!rows.length) {
+      throw new ApiError(400, 'INVALID_EMAIL_CHANGE_TOKEN', '验证链接无效或已过期');
+    }
+    const row = rows[0];
+    oldEmail = row.old_email || '';
+    newEmail = row.new_email;
+
+    const [users] = await connection.execute(
+      'SELECT id, email FROM users WHERE id = ? LIMIT 1 FOR UPDATE',
+      [row.user_id]
+    );
+    if (!users.length) {
+      throw new ApiError(400, 'INVALID_EMAIL_CHANGE_TOKEN', '验证链接无效或已过期');
+    }
+    const user = users[0];
+
+    if (String(user.email || '').toLowerCase() === String(row.new_email).toLowerCase()) {
+      if (row.used_at == null) {
+        await connection.execute(
+          'UPDATE email_change_tokens SET used_at = COALESCE(used_at, UTC_TIMESTAMP(3)) WHERE user_id = ? AND used_at IS NULL',
+          [row.user_id]
+        );
+      }
+      alreadyChanged = true;
+      return;
+    }
+
+    if (row.used_at != null) {
+      throw new ApiError(400, 'INVALID_EMAIL_CHANGE_TOKEN', '验证链接无效或已过期');
+    }
+    if (Number(row.expired)) {
+      throw new ApiError(
+        400,
+        'INVALID_EMAIL_CHANGE_TOKEN',
+        '验证链接已过期，请在账户中重新申请更换邮箱'
+      );
+    }
+    if (String(user.email || '').toLowerCase() !== String(row.old_email).toLowerCase()) {
+      // 申请后邮箱已经通过其他链接改过，这个旧链接不再有效
+      throw new ApiError(400, 'INVALID_EMAIL_CHANGE_TOKEN', '验证链接无效或已过期');
+    }
+
+    const [taken] = await connection.execute(
+      'SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1',
+      [row.new_email, row.user_id]
+    );
+    if (taken.length) {
+      throw new ApiError(409, 'EMAIL_TAKEN', '这个邮箱已经注册过了');
+    }
+
+    try {
+      await connection.execute(
+        'UPDATE users SET email = ?, email_verified_at = COALESCE(email_verified_at, UTC_TIMESTAMP(3)) WHERE id = ?',
+        [row.new_email, row.user_id]
+      );
+    } catch (error) {
+      if (error && error.code === 'ER_DUP_ENTRY') {
+        throw new ApiError(409, 'EMAIL_TAKEN', '这个邮箱已经注册过了');
+      }
+      throw error;
+    }
+    await connection.execute(
+      'UPDATE email_change_tokens SET used_at = COALESCE(used_at, UTC_TIMESTAMP(3)) WHERE user_id = ? AND used_at IS NULL',
+      [row.user_id]
+    );
+  });
+
+  if (!alreadyChanged && oldEmail && newEmail && oldEmail.toLowerCase() !== newEmail.toLowerCase()) {
+    try {
+      await sendEmailChangedNotice({ to: oldEmail, newEmail });
+    } catch (error) {
+      // 通知旧邮箱失败不影响更换结果
+      console.error(
+        '[weather-api] email changed notice send failed:',
+        error && error.code ? error.code : '',
+        error && error.message ? String(error.message).slice(0, 200) : ''
+      );
+    }
+  }
+
+  return jsonResponse({ ok: true, changed: true, alreadyChanged, email: newEmail }, 200, request);
+}
+
+async function deleteAccount(request) {
+  const auth = await authenticate(request);
+  const body = await readJson(request);
+  const password = typeof body.password === 'string' ? body.password : '';
+
+  if (!password || password.length > 128) {
+    throw new ApiError(400, 'INVALID_CURRENT_PASSWORD', '密码不正确，无法注销账号');
+  }
+
+  const [credentials] = await getPool().execute(
+    'SELECT password_hash FROM local_credentials WHERE user_id = ? LIMIT 1',
+    [auth.user.id]
+  );
+  if (!credentials.length) {
+    throw new ApiError(400, 'PASSWORD_NOT_SET', '该账户尚未设置密码');
+  }
+  if (!(await verifyPassword(password, credentials[0].password_hash))) {
+    throw new ApiError(400, 'INVALID_CURRENT_PASSWORD', '密码不正确，无法注销账号');
+  }
+
+  await withTransaction(async (connection) => {
+    await connection.execute('DELETE FROM email_change_tokens WHERE user_id = ?', [auth.user.id]);
+    await connection.execute('DELETE FROM password_reset_tokens WHERE user_id = ?', [auth.user.id]);
+    await connection.execute('DELETE FROM email_verifications WHERE user_id = ?', [auth.user.id]);
+    await connection.execute('DELETE FROM sessions WHERE user_id = ?', [auth.user.id]);
+    await connection.execute('DELETE FROM favorites WHERE user_id = ?', [auth.user.id]);
+    await connection.execute('DELETE FROM city_history WHERE user_id = ?', [auth.user.id]);
+    await connection.execute('DELETE FROM oauth_accounts WHERE user_id = ?', [auth.user.id]);
+    await connection.execute('DELETE FROM local_credentials WHERE user_id = ?', [auth.user.id]);
+    await connection.execute('DELETE FROM users WHERE id = ?', [auth.user.id]);
+  });
+
+  return jsonResponse({ ok: true }, 200, request);
+}
+
+async function exportAccount(request) {
+  const auth = await authenticate(request);
+  const [userRows] = await getPool().execute(
+    `SELECT id, email, display_name, avatar_url, email_verified_at, created_at, updated_at
+     FROM users WHERE id = ? LIMIT 1`,
+    [auth.user.id]
+  );
+  if (!userRows.length) {
+    throw new ApiError(401, 'UNAUTHORIZED', '登录已过期，请重新登录');
+  }
+  const user = userRows[0];
+  const accountData = await getUserData(getPool(), auth.user.id);
+  const [sessionRows] = await getPool().execute(
+    `SELECT created_at, last_seen_at, expires_at
+     FROM sessions WHERE user_id = ? ORDER BY created_at DESC`,
+    [auth.user.id]
+  );
+
+  return jsonResponse(
+    {
+      exportedAt: new Date().toISOString(),
+      account: {
+        id: Number(user.id),
+        email: user.email || null,
+        displayName: user.display_name || '',
+        avatarUrl: user.avatar_url || null,
+        emailVerifiedAt: formatIsoDateTime(user.email_verified_at),
+        createdAt: formatIsoDateTime(user.created_at),
+        updatedAt: formatIsoDateTime(user.updated_at),
+      },
+      favorites: accountData.favorites,
+      history: accountData.history,
+      sessions: sessionRows.map((row) => ({
+        createdAt: formatIsoDateTime(row.created_at),
+        lastSeenAt: formatIsoDateTime(row.last_seen_at),
+        expiresAt: formatIsoDateTime(row.expires_at),
+      })),
+    },
+    200,
+    request
+  );
+}
+
 async function data(request) {
   const auth = await authenticate(request);
   const result = await getUserData(getPool(), auth.user.id);
@@ -730,9 +1073,14 @@ const ROUTES = {
   'POST /auth/resend-verification': resendVerification,
   'POST /auth/forgot-password': forgotPassword,
   'POST /auth/reset-password': resetPassword,
+  'POST /auth/verify-email-change': verifyEmailChange,
   'POST /auth/password': changePassword,
   'POST /auth/logout': logout,
   'GET /auth/me': me,
+  'POST /account/profile': updateProfile,
+  'POST /account/email': requestEmailChange,
+  'DELETE /account': deleteAccount,
+  'GET /account/export': exportAccount,
   'GET /data': data,
   'POST /favorites': addFavorite,
   'DELETE /favorites': deleteFavorite,

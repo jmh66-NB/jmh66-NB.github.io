@@ -82,6 +82,25 @@
     verifyEmail(token) {
       return request('/auth/verify-email', { method: 'POST', body: { token } });
     },
+    verifyEmailChange(token) {
+      return request('/auth/verify-email-change', { method: 'POST', body: { token } });
+    },
+    updateProfile(token, profile) {
+      return request('/account/profile', { method: 'POST', token, body: profile });
+    },
+    requestEmailChange(token, newEmail, currentPassword) {
+      return request('/account/email', {
+        method: 'POST',
+        token,
+        body: { newEmail, currentPassword },
+      });
+    },
+    exportAccount(token) {
+      return request('/account/export', { token });
+    },
+    deleteAccount(token, password) {
+      return request('/account', { method: 'DELETE', token, body: { password } });
+    },
     resendVerification(email) {
       return request('/auth/resend-verification', { method: 'POST', body: { email } });
     },

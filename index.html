@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#4f46e5">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A0%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="./css/site.css?v=2">
-  <link rel="stylesheet" href="./css/account.css?v=3">
+  <link rel="stylesheet" href="./css/account.css?v=4">
 </head>
 <body>
   <div class="wrap">
@@ -257,27 +257,105 @@
       </div>
     </div>
     <div id="auth-user-view" hidden>
-      <h2 class="auth-title">我的账户</h2>
-      <p id="auth-user-email" class="auth-user-email"></p>
+      <div class="account-profile-head">
+        <div id="account-avatar" class="account-avatar" aria-hidden="true">
+          <span id="account-avatar-emoji" class="account-avatar-emoji">🎮</span>
+          <img id="account-avatar-img" class="account-avatar-img" alt="" width="56" height="56" referrerpolicy="no-referrer" hidden>
+        </div>
+        <div class="account-profile-text">
+          <h2 id="auth-user-name" class="auth-title account-name">我的账户</h2>
+          <p id="auth-user-email" class="auth-user-email"></p>
+        </div>
+      </div>
       <p class="auth-hint">知天气的收藏城市和最近查看会同步到云端。</p>
-      <button id="auth-password-toggle" class="auth-text-btn" type="button" aria-expanded="false" aria-controls="auth-password-form">修改密码</button>
-      <form id="auth-password-form" class="auth-form auth-password-form" hidden novalidate>
-        <h3 class="auth-subtitle">修改密码</h3>
-        <label class="auth-field" for="auth-current-password">当前密码
-          <input id="auth-current-password" name="current-password" type="password" autocomplete="current-password" maxlength="128" required>
-        </label>
-        <label class="auth-field" for="auth-new-password">新密码
-          <input id="auth-new-password" name="new-password" type="password" autocomplete="new-password" maxlength="128" placeholder="8–128 位，含字母和数字" required>
-        </label>
-        <label class="auth-field" for="auth-new-password-confirm">确认新密码
-          <input id="auth-new-password-confirm" name="new-password-confirm" type="password" autocomplete="new-password" maxlength="128" required>
-        </label>
-        <p class="auth-field-hint">新密码需为 8–128 位，且至少包含一个字母和一个数字；保存后其他设备会退出登录。</p>
-        <p id="auth-password-error" class="auth-error" role="alert" hidden></p>
-        <button id="auth-password-submit" class="search-btn auth-submit" type="submit">保存新密码</button>
-        <button id="auth-password-cancel" class="auth-text-btn" type="button">取消</button>
-      </form>
-      <button id="auth-logout" class="search-btn auth-submit" type="button">退出登录</button>
+
+      <section class="account-section">
+        <div class="account-section-head">
+          <h3 class="auth-subtitle">个人资料</h3>
+          <button id="profile-toggle" class="account-section-toggle" type="button" aria-expanded="false" aria-controls="profile-form">修改昵称与头像</button>
+        </div>
+        <form id="profile-form" class="auth-form account-panel" hidden novalidate>
+          <label class="auth-field" for="profile-display-name">昵称
+            <input id="profile-display-name" name="display-name" type="text" maxlength="30" autocomplete="nickname" placeholder="1–30 个字符" required>
+          </label>
+          <div class="avatar-picker">
+            <span class="auth-field-label">头像</span>
+            <div id="avatar-presets" class="avatar-presets" role="radiogroup" aria-label="选择预设头像"></div>
+            <label class="auth-field" for="profile-avatar-url">或填写图片链接（https:// 开头）
+              <input id="profile-avatar-url" name="avatar-url" type="url" maxlength="512" placeholder="https://example.com/avatar.png">
+            </label>
+            <button id="profile-avatar-clear" class="auth-link-btn" type="button">恢复默认头像</button>
+          </div>
+          <p id="profile-error" class="auth-error" role="alert" hidden></p>
+          <button id="profile-submit" class="search-btn auth-submit" type="submit">保存资料</button>
+          <button id="profile-cancel" class="auth-text-btn" type="button">取消</button>
+        </form>
+      </section>
+
+      <section class="account-section">
+        <div class="account-section-head">
+          <h3 class="auth-subtitle">登录邮箱</h3>
+          <button id="email-toggle" class="account-section-toggle" type="button" aria-expanded="false" aria-controls="email-form">更换邮箱</button>
+        </div>
+        <form id="email-form" class="auth-form account-panel" hidden novalidate>
+          <label class="auth-field" for="email-new">新邮箱
+            <input id="email-new" name="new-email" type="email" autocomplete="email" maxlength="254" placeholder="name@example.com" required>
+          </label>
+          <label class="auth-field" for="email-current-password">当前密码
+            <input id="email-current-password" name="email-current-password" type="password" autocomplete="current-password" maxlength="128" required>
+          </label>
+          <p class="auth-field-hint">确认后会向新邮箱发送验证链接（24 小时内有效），验证完成后邮箱才会更换，旧邮箱会收到通知。</p>
+          <p id="email-message" class="auth-hint auth-verify-message" role="status" hidden></p>
+          <p id="email-error" class="auth-error" role="alert" hidden></p>
+          <button id="email-submit" class="search-btn auth-submit" type="submit">发送验证邮件</button>
+          <button id="email-cancel" class="auth-text-btn" type="button">取消</button>
+        </form>
+      </section>
+
+      <section class="account-section">
+        <div class="account-section-head">
+          <h3 class="auth-subtitle">登录密码</h3>
+          <button id="auth-password-toggle" class="account-section-toggle" type="button" aria-expanded="false" aria-controls="auth-password-form">修改密码</button>
+        </div>
+        <form id="auth-password-form" class="auth-form auth-password-form account-panel" hidden novalidate>
+          <label class="auth-field" for="auth-current-password">当前密码
+            <input id="auth-current-password" name="current-password" type="password" autocomplete="current-password" maxlength="128" required>
+          </label>
+          <label class="auth-field" for="auth-new-password">新密码
+            <input id="auth-new-password" name="new-password" type="password" autocomplete="new-password" maxlength="128" placeholder="8–128 位，含字母和数字" required>
+          </label>
+          <label class="auth-field" for="auth-new-password-confirm">确认新密码
+            <input id="auth-new-password-confirm" name="new-password-confirm" type="password" autocomplete="new-password" maxlength="128" required>
+          </label>
+          <p class="auth-field-hint">新密码需为 8–128 位，且至少包含一个字母和一个数字；保存后其他设备会退出登录。</p>
+          <p id="auth-password-error" class="auth-error" role="alert" hidden></p>
+          <button id="auth-password-submit" class="search-btn auth-submit" type="submit">保存新密码</button>
+          <button id="auth-password-cancel" class="auth-text-btn" type="button">取消</button>
+        </form>
+      </section>
+
+      <section class="account-section">
+        <div class="account-section-head">
+          <h3 class="auth-subtitle">数据与隐私</h3>
+        </div>
+        <button id="export-data" class="search-btn auth-submit account-secondary-btn" type="button">导出我的数据（JSON）</button>
+        <p id="export-error" class="auth-error account-export-error" role="alert" hidden></p>
+        <button id="delete-toggle" class="auth-text-btn auth-danger-toggle" type="button" aria-expanded="false" aria-controls="delete-form">注销账号</button>
+        <form id="delete-form" class="auth-form account-panel account-danger-panel" hidden novalidate>
+          <p class="auth-field-hint">注销后会立即永久删除账号、登录邮箱、密码、收藏城市、最近查看和全部登录会话，无法恢复。如需保留数据，请先导出。</p>
+          <label class="auth-field" for="delete-password">当前密码
+            <input id="delete-password" name="delete-password" type="password" autocomplete="current-password" maxlength="128" required>
+          </label>
+          <label class="auth-field" for="delete-confirm">确认注销，请输入「注销」
+            <input id="delete-confirm" name="delete-confirm" type="text" autocomplete="off" maxlength="2" placeholder="注销" required>
+          </label>
+          <p id="delete-error" class="auth-error" role="alert" hidden></p>
+          <button id="delete-submit" class="search-btn auth-submit auth-danger-btn" type="submit">永久注销账号</button>
+          <button id="delete-cancel" class="auth-text-btn" type="button">取消</button>
+        </form>
+      </section>
+
+      <button id="auth-logout" class="search-btn auth-submit account-logout-btn" type="button">退出登录</button>
     </div>
   </dialog>
 

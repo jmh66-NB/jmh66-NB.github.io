@@ -128,7 +128,7 @@ Netlify 站点环境变量中已配置 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER
 
 见仓库根目录 `.env.example`。任何真实密码、数据库账号和 `MYSQL_SSL_CA` 都只应放在本地 `.env` 或 Netlify 环境变量中，不要写进前端或提交到 GitHub。
 
-新环境执行 `npm run db:init` 建表；已有数据库升级时执行 `npm run db:migrate`。迁移会新增 `users.email_verified_at`、`email_verifications` 与 `password_reset_tokens` 表，并只在首次加列时把已有账号标记为已验证，重复执行不会放行新注册的未验证账号。
+新环境执行 `npm run db:init` 建表；已有数据库升级时执行 `npm run db:migrate`。迁移会新增 `users.email_verified_at`、`email_verifications`、`password_reset_tokens` 与 `email_change_tokens` 表，并只在首次加列时把已有账号标记为已验证，重复执行不会放行新注册的未验证账号。
 
 #### 已实现的 API
 
@@ -138,12 +138,17 @@ Netlify 站点环境变量中已配置 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER
 | `POST /api/auth/register` | 否 | 邮箱 + 密码注册（需 8–128 位且含字母和数字）；创建未验证账号并发送验证邮件，**不返回登录令牌** |
 | `POST /api/auth/login` | 否 | 邮箱 + 密码登录；未验证邮箱返回 `403 EMAIL_NOT_VERIFIED` |
 | `POST /api/auth/verify-email` | 否 | 提交邮件中的一次性令牌完成邮箱验证（由验证页以 POST 调用） |
+| `POST /api/auth/verify-email-change` | 否 | 提交更换邮箱令牌；成功后把账号邮箱更换为新邮箱（链接 24 小时一次性，重复打开幂等），并向旧邮箱发送提醒 |
 | `POST /api/auth/resend-verification` | 否 | 重发验证邮件；对未知/已验证邮箱返回相同通用响应，带发送频率限制 |
 | `POST /api/auth/forgot-password` | 否 | 申请重置密码：对已注册邮箱发送 30 分钟有效的一次性链接；对未知/未注册邮箱返回相同通用响应，带发送频率限制 |
 | `POST /api/auth/reset-password` | 否 | 用一次性令牌设置新密码；成功后撤销该账号全部会话，并把邮箱视为已验证 |
 | `POST /api/auth/password` | Bearer | 校验当前密码后修改密码；保留当前会话并撤销其他会话 |
 | `POST /api/auth/logout` | Bearer | 退出并删除当前会话 |
 | `GET /api/auth/me` | Bearer | 获取当前用户 |
+| `POST /api/account/profile` | Bearer | 修改昵称（1–30 个字符，不含控制字符）与头像（12 个 `preset:*` 预设头像或 https 图片链接，传 `null` 恢复默认） |
+| `POST /api/account/email` | Bearer | 校验当前密码后向新邮箱发送 24 小时一次性更换链接；验证前邮箱不变；带 60 秒冷却与发送限流 |
+| `DELETE /api/account` | Bearer | 校验当前密码后永久删除账号及密码、会话、令牌、收藏、历史等全部关联数据 |
+| `GET /api/account/export` | Bearer | 导出当前账号资料、收藏、最近查看与会话时间（JSON，不含密码哈希与任何令牌） |
 | `GET /api/data` | Bearer | 获取收藏和最近查看 |
 | `POST /api/favorites` | Bearer | 新增/更新收藏（最多 20 个） |
 | `DELETE /api/favorites` | Bearer | 取消收藏 |
@@ -151,7 +156,7 @@ Netlify 站点环境变量中已配置 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER
 | `DELETE /api/history` | Bearer | 清空最近查看 |
 | `POST /api/sync` | Bearer | 合并游客收藏/历史并返回云端列表 |
 
-安全设计：参数化 SQL、每个用户的数据查询都带 `user_id`、密码 scrypt 加盐哈希、会话令牌与邮箱验证/重置令牌只存 SHA-256 哈希、会话 30 天过期、验证令牌 24 小时一次性、重置令牌 30 分钟一次性、改密后撤销其他会话、重置密码后撤销全部会话、邮件发送限流、CORS 来源白名单、请求体大小限制、`Cache-Control: no-store`。登录会话根据“记住我”存放在 `localStorage`（30 天）或 `sessionStorage`（仅当前浏览器标签页）。当前版本**仍未实现**验证码、登录/改密的暴力破解限流和账号注销；生产环境需要按需继续补充。免费数据库也没有自动备份，重要数据应自行导出或升级套餐。
+安全设计：参数化 SQL、每个用户的数据查询都带 `user_id`、密码 scrypt 加盐哈希、会话令牌与邮箱验证/重置/更换邮箱令牌只存 SHA-256 哈希、会话 30 天过期、验证令牌 24 小时一次性、重置令牌 30 分钟一次性、更换邮箱令牌 24 小时一次性、改密后撤销其他会话、重置密码后撤销全部会话、邮件发送限流、CORS 来源白名单、请求体大小限制、`Cache-Control: no-store`。登录会话根据“记住我”存放在 `localStorage`（30 天）或 `sessionStorage`（仅当前浏览器标签页）。当前版本**仍未实现**验证码、登录/改密的暴力破解限流和 OAuth/QQ 登录；生产环境需要按需继续补充。免费数据库也没有自动备份，重要数据应自行导出或升级套餐。
 
 ## 数据来源
 
@@ -237,7 +242,7 @@ API 集成测试直接调用共享 API handler 和真实 MySQL（CI 中使用 `m
 4. **原生 SVG 趋势图**：按当前小时截取未来 24 小时数据，用 Catmull-Rom 转贝塞尔生成平滑曲线，并用 `ResizeObserver` 根据容器宽度重绘坐标；不依赖图表库，切换单位后统一渲染。
 5. **PWA 缓存策略**：区分页面导航、同源静态资源、API 与跨域请求，分别采用 network-first、cache-first、直通策略；缓存名带版本号，激活时清理旧缓存。
 6. **离线数据兜底**：天气数据单独缓存到 `localStorage`，断网或接口失败时展示缓存与时间戳；通过 `online`/`offline` 事件自动恢复刷新。
-7. **登录认证与账户安全**：Node `crypto.scrypt` 加盐哈希密码；登录生成 32 字节随机 token，数据库只保存 SHA-256 哈希；每个请求通过 `Authorization: Bearer` 校验会话，会话默认 30 天，“记住我”由前端选择 localStorage 或 sessionStorage。注册要求邮箱验证，验证令牌 24 小时有效且只存哈希；修改密码需要当前密码，并在同一事务中撤销其他会话；忘记密码使用 30 分钟一次性重置令牌，申请接口对未知邮箱返回相同响应，重置成功后撤销全部会话并把邮箱标为已验证。MySQL 没有 RLS，因此权限隔离由 API 的所有查询强制带上 `user_id` 实现，并用集成测试覆盖跨用户访问。
+7. **登录认证与账户安全**：Node `crypto.scrypt` 加盐哈希密码；登录生成 32 字节随机 token，数据库只保存 SHA-256 哈希；每个请求通过 `Authorization: Bearer` 校验会话，会话默认 30 天，“记住我”由前端选择 localStorage 或 sessionStorage。注册要求邮箱验证，验证令牌 24 小时有效且只存哈希；修改密码需要当前密码，并在同一事务中撤销其他会话；忘记密码使用 30 分钟一次性重置令牌，申请接口对未知邮箱返回相同响应，重置成功后撤销全部会话并把邮箱标为已验证；更换邮箱同样需要当前密码确认，新邮箱收到 24 小时一次性链接后才生效并通知旧邮箱；注销账号需要当前密码并在事务里删除全部关联数据；导出接口只返回资料、收藏、历史与会话时间，不含密码哈希与令牌。MySQL 没有 RLS，因此权限隔离由 API 的所有查询强制带上 `user_id` 实现，并用集成测试覆盖跨用户访问。
 8. **游客数据合并**：游客收藏和历史先存本地；首页登录后，天气页在下次打开时检测到游客数据，通过一次 `POST /api/sync` 事务合并；成功后才清理本地游客数据；使用 `city_key` 去重，收藏上限 20、服务端历史裁剪为 20 条。
 9. **前后端分离与 CORS**：前端仍在 GitHub Pages，后端独立部署在 Netlify Functions（仓库也保留了 Vercel 备用入口）；用令牌而不是 Cookie，避免跨站 Cookie 限制；CORS 只对白名单来源开放。
 10. **天气主题与温度区间条**：`themeFor(code, isDay)` 切换 8 套渐变背景；7 日温度条按整体最低/最高温计算百分比位置，切换 °F 后图形不错位。
@@ -249,6 +254,7 @@ API 集成测试直接调用共享 API handler 和真实 MySQL（CI 中使用 `m
 - **后端需要一直付费吗？** 目前使用 Netlify 免费版 + TiDB Cloud Starter 免费 MySQL；免费层有额度、性能和备份限制，个人课程项目足够。
 - **QQ 登录呢？** 本轮没有实现。QQ 互联网站应用需要自有域名、QQ 互联开发者与网站应用审核（标准流程还要求 ICP 备案），后续有资质时可在 `oauth_accounts` 基础上新增 OAuth 接口。
 - **忘记密码怎么办？** 在首页登录窗口点击“忘记密码？”，输入注册邮箱，系统会通过 QQ 邮箱发送重置密码链接；链接 30 分钟内有效且只能使用一次。设置新密码后，原来的所有登录设备都会退出，需要用新密码重新登录。如果没有收到邮件，请检查垃圾邮件箱，或等待 60 秒后重新申请。
+- **修改昵称、头像、邮箱或注销账号在哪里？** 全部在首页右上角的“我的账户”弹窗里：个人资料可改昵称和头像；登录邮箱可申请更换（需当前密码，新邮箱验证后生效）；数据与隐私里可导出 JSON，或输入当前密码与「注销」永久注销账号。
 - **为什么注册后还不能登录？** 新账号需要先点击验证邮件中的链接（24 小时内有效）；如果没收到，可以在登录窗口重新发送，也请检查垃圾邮件箱。已有老账号在迁移时已标记为已验证，不会被锁住。
 - **搜索没有结果？** 尝试完整城市名，例如“成都”“London”“Tokyo”。
 - **离线时显示的是旧数据？** 是的，离线模式下显示最近一次成功获取并缓存的数据；横幅上会标注缓存时间，恢复网络后自动刷新。

@@ -3,6 +3,7 @@
 
   /* ============================================================
      全站账号：登录、注册、邮箱验证、修改密码、退出
+     我的账户：修改昵称/头像、更换邮箱、导出数据、注销账号
      会话与知天气共用 weather-app:session，天气页只静默读取
      ============================================================ */
 
@@ -10,6 +11,22 @@
   const STORAGE_KEYS = {
     session: 'weather-app:session',
   };
+  // 与后端 netlify/lib/validation.mjs 中的 AVATAR_PRESETS 保持一致
+  const AVATAR_PRESETS = [
+    { key: 'fish', emoji: '🐟' },
+    { key: 'cat', emoji: '🐱' },
+    { key: 'dog', emoji: '🐶' },
+    { key: 'panda', emoji: '🐼' },
+    { key: 'fox', emoji: '🦊' },
+    { key: 'frog', emoji: '🐸' },
+    { key: 'owl', emoji: '🦉' },
+    { key: 'rabbit', emoji: '🐰' },
+    { key: 'bear', emoji: '🐻' },
+    { key: 'penguin', emoji: '🐧' },
+    { key: 'whale', emoji: '🐳' },
+    { key: 'dino', emoji: '🦖' },
+  ];
+  const MAX_DISPLAY_NAME_LENGTH = 30;
 
   const els = {
     accountBtn: $('#account-btn'),
@@ -46,7 +63,37 @@
     authResetSubmit: $('#auth-reset-submit'),
     authResetBack: $('#auth-reset-back'),
     authUserEmail: $('#auth-user-email'),
+    authUserName: $('#auth-user-name'),
+    accountAvatar: $('#account-avatar'),
+    accountAvatarEmoji: $('#account-avatar-emoji'),
+    accountAvatarImg: $('#account-avatar-img'),
     authLogout: $('#auth-logout'),
+    profileToggle: $('#profile-toggle'),
+    profileForm: $('#profile-form'),
+    profileDisplayName: $('#profile-display-name'),
+    avatarPresets: $('#avatar-presets'),
+    profileAvatarUrl: $('#profile-avatar-url'),
+    profileAvatarClear: $('#profile-avatar-clear'),
+    profileError: $('#profile-error'),
+    profileSubmit: $('#profile-submit'),
+    profileCancel: $('#profile-cancel'),
+    emailToggle: $('#email-toggle'),
+    emailForm: $('#email-form'),
+    emailNew: $('#email-new'),
+    emailCurrentPassword: $('#email-current-password'),
+    emailMessage: $('#email-message'),
+    emailError: $('#email-error'),
+    emailSubmit: $('#email-submit'),
+    emailCancel: $('#email-cancel'),
+    exportData: $('#export-data'),
+    exportError: $('#export-error'),
+    deleteToggle: $('#delete-toggle'),
+    deleteForm: $('#delete-form'),
+    deletePassword: $('#delete-password'),
+    deleteConfirm: $('#delete-confirm'),
+    deleteError: $('#delete-error'),
+    deleteSubmit: $('#delete-submit'),
+    deleteCancel: $('#delete-cancel'),
     authPasswordToggle: $('#auth-password-toggle'),
     authPasswordForm: $('#auth-password-form'),
     authCurrentPassword: $('#auth-current-password'),
@@ -63,12 +110,18 @@
   const state = {
     user: null,
     token: null,
+    remember: true,
     authMode: 'login',
     authPending: false,
     pendingVerificationEmail: null,
     resendCooldownUntil: 0,
     resetCooldownUntil: 0,
     passwordPending: false,
+    profilePending: false,
+    emailPending: false,
+    deletePending: false,
+    exportPending: false,
+    pendingAvatar: null,
   };
 
   let toastTimer = null;
@@ -137,6 +190,51 @@
     );
   }
 
+  function avatarPresetEmoji(key) {
+    const preset = AVATAR_PRESETS.find((item) => item.key === key);
+    return preset ? preset.emoji : '';
+  }
+
+  function isHttpsImageUrl(value) {
+    if (typeof value !== 'string' || !value) return false;
+    try {
+      const parsed = new URL(value);
+      return parsed.protocol === 'https:' && !parsed.username && !parsed.password;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function fallbackAvatarEmoji(user) {
+    const name = user && typeof user.displayName === 'string' ? user.displayName.trim() : '';
+    const first = Array.from(name)[0];
+    return first || '🎮';
+  }
+
+  function renderAvatar(user) {
+    const avatar = user && typeof user.avatarUrl === 'string' ? user.avatarUrl.trim() : '';
+    els.accountAvatarImg.hidden = true;
+    els.accountAvatarEmoji.hidden = false;
+    els.accountAvatar.classList.remove('has-image');
+
+    if (avatar.startsWith('preset:')) {
+      const emoji = avatarPresetEmoji(avatar.slice('preset:'.length));
+      if (emoji) {
+        els.accountAvatarEmoji.textContent = emoji;
+        return;
+      }
+    }
+    if (isHttpsImageUrl(avatar)) {
+      els.accountAvatarEmoji.textContent = fallbackAvatarEmoji(user);
+      els.accountAvatarImg.src = avatar;
+      els.accountAvatarImg.hidden = false;
+      els.accountAvatarEmoji.hidden = true;
+      els.accountAvatar.classList.add('has-image');
+      return;
+    }
+    els.accountAvatarEmoji.textContent = fallbackAvatarEmoji(user);
+  }
+
   function updateAuthUi() {
     const configured = Boolean(WeatherApi && WeatherApi.isConfigured);
     els.accountBtn.hidden = !configured;
@@ -159,6 +257,8 @@
 
     if (loggedIn) {
       els.authUserEmail.textContent = state.user.email || state.user.displayName || '';
+      els.authUserName.textContent = state.user.displayName || '我的账户';
+      renderAvatar(state.user);
     }
   }
 
@@ -376,11 +476,455 @@
     hidePasswordError();
   }
 
+  function showProfileError(message) {
+    els.profileError.textContent = message;
+    els.profileError.hidden = false;
+  }
+
+  function hideProfileError() {
+    els.profileError.hidden = true;
+    els.profileError.textContent = '';
+  }
+
+  function setProfileBusy(busy) {
+    state.profilePending = busy;
+    els.profileSubmit.disabled = busy;
+    els.profileCancel.disabled = busy;
+    els.profileDisplayName.disabled = busy;
+    els.profileAvatarUrl.disabled = busy;
+    els.profileSubmit.textContent = busy ? '保存中…' : '保存资料';
+  }
+
+  function renderAvatarPresets() {
+    if (!els.avatarPresets || els.avatarPresets.childElementCount) return;
+    AVATAR_PRESETS.forEach(({ key, emoji }) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'avatar-preset';
+      button.dataset.avatar = `preset:${key}`;
+      button.setAttribute('role', 'radio');
+      button.setAttribute('aria-checked', 'false');
+      button.setAttribute('aria-label', `预设头像 ${emoji}`);
+      button.textContent = emoji;
+      els.avatarPresets.appendChild(button);
+    });
+  }
+
+  function selectPendingAvatar(value) {
+    state.pendingAvatar = value || null;
+    const presetValue = typeof value === 'string' && value.startsWith('preset:') ? value : '';
+    if (!els.avatarPresets) return;
+    els.avatarPresets.querySelectorAll('.avatar-preset').forEach((button) => {
+      const selected = button.dataset.avatar === presetValue;
+      button.classList.toggle('is-selected', selected);
+      button.setAttribute('aria-checked', String(selected));
+    });
+  }
+
+  function hideProfileForm() {
+    els.profileForm.reset();
+    els.profileForm.hidden = true;
+    els.profileToggle.setAttribute('aria-expanded', 'false');
+    els.profileToggle.textContent = '修改昵称与头像';
+    selectPendingAvatar(null);
+    hideProfileError();
+  }
+
+  function openProfileForm() {
+    hidePasswordForm();
+    hideEmailForm();
+    hideDeleteForm();
+    hideProfileError();
+    els.profileDisplayName.value = state.user && state.user.displayName ? state.user.displayName : '';
+    const avatar = state.user && typeof state.user.avatarUrl === 'string' ? state.user.avatarUrl.trim() : '';
+    els.profileAvatarUrl.value = '';
+    if (avatar.startsWith('preset:') && avatarPresetEmoji(avatar.slice('preset:'.length))) {
+      selectPendingAvatar(avatar);
+    } else if (isHttpsImageUrl(avatar)) {
+      selectPendingAvatar(avatar);
+      els.profileAvatarUrl.value = avatar;
+    } else {
+      selectPendingAvatar(null);
+    }
+    els.profileForm.hidden = false;
+    els.profileToggle.setAttribute('aria-expanded', 'true');
+    els.profileToggle.textContent = '收起';
+    els.profileDisplayName.focus();
+  }
+
+  function handleToggleProfile() {
+    if (state.profilePending) return;
+    if (els.profileForm.hidden) {
+      openProfileForm();
+    } else {
+      hideProfileForm();
+      els.profileToggle.focus();
+    }
+  }
+
+  async function handleProfileSubmit(event) {
+    event.preventDefault();
+    if (state.profilePending) return;
+    hideProfileError();
+
+    const displayName = els.profileDisplayName.value.trim();
+    if (!displayName) {
+      showProfileError('昵称不能为空');
+      els.profileDisplayName.focus();
+      return;
+    }
+    if (Array.from(displayName).length > MAX_DISPLAY_NAME_LENGTH) {
+      showProfileError(`昵称最多 ${MAX_DISPLAY_NAME_LENGTH} 个字符`);
+      els.profileDisplayName.focus();
+      return;
+    }
+    const urlValue = els.profileAvatarUrl.value.trim();
+    let avatarUrl = state.pendingAvatar;
+    if (urlValue) {
+      if (urlValue.length > 512) {
+        showProfileError('头像图片链接过长');
+        els.profileAvatarUrl.focus();
+        return;
+      }
+      if (!isHttpsImageUrl(urlValue)) {
+        showProfileError('头像图片链接需以 https:// 开头');
+        els.profileAvatarUrl.focus();
+        return;
+      }
+      avatarUrl = urlValue;
+    }
+    if (!WeatherApi || !WeatherApi.isConfigured || !state.token) {
+      handleAuthExpired();
+      return;
+    }
+
+    setProfileBusy(true);
+    try {
+      const result = await WeatherApi.updateProfile(state.token, {
+        displayName,
+        avatarUrl: avatarUrl || null,
+      });
+      if (!result || !result.user) {
+        throw new Error('服务器返回的资料不完整，请刷新页面后重试');
+      }
+      updateCurrentUser(result.user);
+      hideProfileForm();
+      showToast('资料已保存');
+    } catch (error) {
+      if (error && error.status === 401) {
+        handleAuthExpired();
+        return;
+      }
+      showProfileError(error && error.message ? error.message : '保存失败，请稍后重试');
+    } finally {
+      setProfileBusy(false);
+    }
+  }
+
+  function handleAvatarPresetClick(event) {
+    if (state.profilePending) return;
+    const target = event.target && typeof event.target.closest === 'function'
+      ? event.target.closest('.avatar-preset')
+      : null;
+    if (!target) return;
+    els.profileAvatarUrl.value = '';
+    selectPendingAvatar(target.dataset.avatar || null);
+  }
+
+  function handleAvatarUrlInput() {
+    if (state.profilePending) return;
+    const value = els.profileAvatarUrl.value.trim();
+    if (!value) {
+      selectPendingAvatar(null);
+      return;
+    }
+    if (isHttpsImageUrl(value)) {
+      selectPendingAvatar(value);
+    } else {
+      selectPendingAvatar(null);
+    }
+  }
+
+  function handleAvatarClear() {
+    if (state.profilePending) return;
+    els.profileAvatarUrl.value = '';
+    selectPendingAvatar(null);
+    showToast('已恢复默认头像，保存后生效');
+  }
+
+  function showEmailError(message) {
+    els.emailError.textContent = message;
+    els.emailError.hidden = false;
+  }
+
+  function hideEmailError() {
+    els.emailError.hidden = true;
+    els.emailError.textContent = '';
+  }
+
+  function showEmailMessage(message) {
+    els.emailMessage.textContent = message || '';
+    els.emailMessage.hidden = !message;
+  }
+
+  function hideEmailMessage() {
+    els.emailMessage.hidden = true;
+    els.emailMessage.textContent = '';
+  }
+
+  function setEmailBusy(busy) {
+    state.emailPending = busy;
+    els.emailSubmit.disabled = busy;
+    els.emailCancel.disabled = busy;
+    els.emailNew.disabled = busy;
+    els.emailCurrentPassword.disabled = busy;
+    els.emailSubmit.textContent = busy ? '发送中…' : '发送验证邮件';
+  }
+
+  function hideEmailForm() {
+    els.emailForm.reset();
+    els.emailForm.hidden = true;
+    els.emailToggle.setAttribute('aria-expanded', 'false');
+    els.emailToggle.textContent = '更换邮箱';
+    hideEmailError();
+    hideEmailMessage();
+  }
+
+  function openEmailForm() {
+    hidePasswordForm();
+    hideProfileForm();
+    hideDeleteForm();
+    hideEmailError();
+    hideEmailMessage();
+    els.emailNew.value = '';
+    els.emailCurrentPassword.value = '';
+    els.emailForm.hidden = false;
+    els.emailToggle.setAttribute('aria-expanded', 'true');
+    els.emailToggle.textContent = '收起';
+    els.emailNew.focus();
+  }
+
+  function handleToggleEmail() {
+    if (state.emailPending) return;
+    if (els.emailForm.hidden) {
+      openEmailForm();
+    } else {
+      hideEmailForm();
+      els.emailToggle.focus();
+    }
+  }
+
+  async function handleEmailSubmit(event) {
+    event.preventDefault();
+    if (state.emailPending) return;
+    hideEmailError();
+    hideEmailMessage();
+
+    const newEmail = els.emailNew.value.trim();
+    const password = els.emailCurrentPassword.value;
+    if (!isValidEmailClient(newEmail)) {
+      showEmailError('请输入有效的新邮箱地址');
+      els.emailNew.focus();
+      return;
+    }
+    if (
+      state.user &&
+      state.user.email &&
+      newEmail.toLowerCase() === String(state.user.email).toLowerCase()
+    ) {
+      showEmailError('新邮箱不能与当前邮箱相同');
+      els.emailNew.focus();
+      return;
+    }
+    if (!password) {
+      showEmailError('请输入当前密码');
+      els.emailCurrentPassword.focus();
+      return;
+    }
+    if (!WeatherApi || !WeatherApi.isConfigured || !state.token) {
+      handleAuthExpired();
+      return;
+    }
+
+    setEmailBusy(true);
+    try {
+      const result = await WeatherApi.requestEmailChange(state.token, newEmail, password);
+      els.emailCurrentPassword.value = '';
+      showEmailMessage(
+        result && result.message
+          ? result.message
+          : `验证邮件已发送到 ${newEmail}，请在 24 小时内完成验证`
+      );
+    } catch (error) {
+      if (error && error.status === 401) {
+        handleAuthExpired();
+        return;
+      }
+      showEmailError(error && error.message ? error.message : '发送失败，请稍后重试');
+    } finally {
+      setEmailBusy(false);
+    }
+  }
+
+  function showDeleteError(message) {
+    els.deleteError.textContent = message;
+    els.deleteError.hidden = false;
+  }
+
+  function hideDeleteError() {
+    els.deleteError.hidden = true;
+    els.deleteError.textContent = '';
+  }
+
+  function setDeleteBusy(busy) {
+    state.deletePending = busy;
+    els.deleteSubmit.disabled = busy;
+    els.deleteCancel.disabled = busy;
+    els.deletePassword.disabled = busy;
+    els.deleteConfirm.disabled = busy;
+    els.deleteSubmit.textContent = busy ? '注销中…' : '永久注销账号';
+  }
+
+  function hideDeleteForm() {
+    els.deleteForm.reset();
+    els.deleteForm.hidden = true;
+    els.deleteToggle.setAttribute('aria-expanded', 'false');
+    els.deleteToggle.textContent = '注销账号';
+    hideDeleteError();
+  }
+
+  function openDeleteForm() {
+    hidePasswordForm();
+    hideProfileForm();
+    hideEmailForm();
+    hideDeleteError();
+    els.deletePassword.value = '';
+    els.deleteConfirm.value = '';
+    els.deleteForm.hidden = false;
+    els.deleteToggle.setAttribute('aria-expanded', 'true');
+    els.deleteToggle.textContent = '收起';
+    els.deleteConfirm.focus();
+  }
+
+  function handleToggleDelete() {
+    if (state.deletePending) return;
+    if (els.deleteForm.hidden) {
+      openDeleteForm();
+    } else {
+      hideDeleteForm();
+      els.deleteToggle.focus();
+    }
+  }
+
+  async function handleDeleteSubmit(event) {
+    event.preventDefault();
+    if (state.deletePending) return;
+    hideDeleteError();
+
+    const password = els.deletePassword.value;
+    const confirm = els.deleteConfirm.value.trim();
+    if (confirm !== '注销') {
+      showDeleteError('请输入「注销」两个字以确认');
+      els.deleteConfirm.focus();
+      return;
+    }
+    if (!password) {
+      showDeleteError('请输入当前密码');
+      els.deletePassword.focus();
+      return;
+    }
+    if (!WeatherApi || !WeatherApi.isConfigured || !state.token) {
+      handleAuthExpired();
+      return;
+    }
+
+    setDeleteBusy(true);
+    try {
+      await WeatherApi.deleteAccount(state.token, password);
+      clearSessionState();
+      resetAuthForm();
+      closeAuthDialog();
+      showToast('账号已注销，相关数据已删除');
+    } catch (error) {
+      if (error && error.status === 401) {
+        handleAuthExpired();
+        return;
+      }
+      showDeleteError(error && error.message ? error.message : '注销失败，请稍后重试');
+    } finally {
+      setDeleteBusy(false);
+    }
+  }
+
+  function showExportError(message) {
+    els.exportError.textContent = message;
+    els.exportError.hidden = false;
+  }
+
+  function hideExportError() {
+    els.exportError.hidden = true;
+    els.exportError.textContent = '';
+  }
+
+  function setExportBusy(busy) {
+    state.exportPending = busy;
+    els.exportData.disabled = busy;
+    els.exportData.textContent = busy ? '导出中…' : '导出我的数据（JSON）';
+  }
+
+  async function handleExportData() {
+    if (state.exportPending) return;
+    hideExportError();
+    if (!WeatherApi || !WeatherApi.isConfigured || !state.token) {
+      handleAuthExpired();
+      return;
+    }
+
+    setExportBusy(true);
+    try {
+      const data = await WeatherApi.exportAccount(state.token);
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const now = new Date();
+      const stamp = [
+        now.getFullYear(),
+        String(now.getMonth() + 1).padStart(2, '0'),
+        String(now.getDate()).padStart(2, '0'),
+      ].join('');
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `account-data-${stamp}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('数据已导出');
+    } catch (error) {
+      if (error && error.status === 401) {
+        handleAuthExpired();
+        return;
+      }
+      showExportError(error && error.message ? error.message : '导出失败，请稍后重试');
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
+  function hideAccountPanels() {
+    hidePasswordForm();
+    hideProfileForm();
+    hideEmailForm();
+    hideDeleteForm();
+    hideExportError();
+  }
+
   function resetAuthForm() {
     els.authForm.reset();
     resetResetState();
     showAuthFormView();
-    hidePasswordForm();
+    hideAccountPanels();
     setAuthMode('login');
   }
 
@@ -389,7 +933,7 @@
 
     updateAuthUi();
     if (!state.user) resetAuthForm();
-    else hidePasswordForm();
+    else hideAccountPanels();
 
     if (typeof els.authDialog.showModal === 'function') {
       els.authDialog.showModal();
@@ -405,7 +949,7 @@
   }
 
   function closeAuthDialog() {
-    hidePasswordForm();
+    hideAccountPanels();
     if (els.authDialog.open) {
       els.authDialog.close();
     }
@@ -414,7 +958,16 @@
   function applySession(result, remember = true) {
     state.token = result.token;
     state.user = result.user;
-    writeStoredSession({ token: result.token, user: result.user }, remember);
+    state.remember = remember !== false;
+    writeStoredSession({ token: result.token, user: result.user }, state.remember);
+  }
+
+  function updateCurrentUser(user) {
+    state.user = user;
+    if (state.token) {
+      writeStoredSession({ token: state.token, user }, state.remember);
+    }
+    updateAuthUi();
   }
 
   function clearSessionState() {
@@ -616,6 +1169,9 @@
   function handleTogglePasswordForm() {
     if (state.passwordPending) return;
     if (els.authPasswordForm.hidden) {
+      hideProfileForm();
+      hideEmailForm();
+      hideDeleteForm();
       hidePasswordError();
       els.authPasswordForm.hidden = false;
       els.authPasswordToggle.setAttribute('aria-expanded', 'true');
@@ -723,6 +1279,7 @@
     const restoredToken = session.token;
     state.token = restoredToken;
     state.user = session.user;
+    state.remember = remember !== false;
     updateAuthUi();
 
     try {
@@ -730,7 +1287,7 @@
       // 请求期间用户可能已退出或切换账号，旧请求不能把登录状态又写回来
       if (state.token !== restoredToken) return;
       state.user = meResult.user;
-      writeStoredSession({ token: restoredToken, user: state.user }, remember);
+      writeStoredSession({ token: restoredToken, user: state.user }, state.remember);
       updateAuthUi();
     } catch (error) {
       if (state.token !== restoredToken) return;
@@ -767,13 +1324,45 @@
       hidePasswordForm();
       els.authPasswordToggle.focus();
     });
-    els.authDialog.addEventListener('close', hidePasswordForm);
+    els.authDialog.addEventListener('close', hideAccountPanels);
+    els.profileToggle.addEventListener('click', handleToggleProfile);
+    els.profileForm.addEventListener('submit', handleProfileSubmit);
+    els.profileCancel.addEventListener('click', () => {
+      if (state.profilePending) return;
+      hideProfileForm();
+      els.profileToggle.focus();
+    });
+    els.avatarPresets.addEventListener('click', handleAvatarPresetClick);
+    els.profileAvatarUrl.addEventListener('input', handleAvatarUrlInput);
+    els.profileAvatarClear.addEventListener('click', handleAvatarClear);
+    els.emailToggle.addEventListener('click', handleToggleEmail);
+    els.emailForm.addEventListener('submit', handleEmailSubmit);
+    els.emailCancel.addEventListener('click', () => {
+      if (state.emailPending) return;
+      hideEmailForm();
+      els.emailToggle.focus();
+    });
+    els.exportData.addEventListener('click', handleExportData);
+    els.deleteToggle.addEventListener('click', handleToggleDelete);
+    els.deleteForm.addEventListener('submit', handleDeleteSubmit);
+    els.deleteCancel.addEventListener('click', () => {
+      if (state.deletePending) return;
+      hideDeleteForm();
+      els.deleteToggle.focus();
+    });
+    els.accountAvatarImg.addEventListener('error', () => {
+      els.accountAvatarImg.hidden = true;
+      els.accountAvatarEmoji.hidden = false;
+      els.accountAvatar.classList.remove('has-image');
+      els.accountAvatarEmoji.textContent = fallbackAvatarEmoji(state.user);
+    });
   }
 
   function init() {
     if (typeof window.enhancePasswordFields === 'function') {
       window.enhancePasswordFields(document);
     }
+    renderAvatarPresets();
     updateAuthUi();
     bindEvents();
     void restoreSession();

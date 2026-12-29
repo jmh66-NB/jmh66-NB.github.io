@@ -1,3 +1,4 @@
+const fs = require('fs');
 const { test, expect } = require('@playwright/test');
 const { mockWeatherApis } = require('./helpers');
 const { mockConfig, makePlace, createFakeApi } = require('./auth-mock');
@@ -482,4 +483,248 @@ test('重置密码页：无效或缺失令牌显示明确提示', async ({ page 
   await page.goto('/reset-password.html');
   await expect(page.locator('#reset-token-error')).toBeVisible();
   await expect(page.locator('#reset-token-error-text')).toContainText('缺少必要参数');
+});
+
+test('我的账户可以修改昵称和预设/链接头像，刷新后保持', async ({ page }) => {
+  const fakeApi = createFakeApi();
+  const user = fakeApi.seedUser('profile@example.com', 'password123');
+  await mockConfig(page, '/__test_api');
+  await fakeApi.install(page);
+
+  await page.goto('/');
+  await page.click('#account-btn');
+  await page.fill('#auth-email', user.email);
+  await page.fill('#auth-password', 'password123');
+  await page.click('#auth-submit');
+  await expect(page.locator('#auth-dialog')).toBeHidden();
+
+  await page.click('#account-btn');
+  await expect(page.locator('#auth-user-view')).toBeVisible();
+  await expect(page.locator('#auth-user-email')).toHaveText(user.email);
+  await expect(page.locator('#account-avatar-emoji')).toHaveText('p');
+
+  await page.click('#profile-toggle');
+  await expect(page.locator('#profile-form')).toBeVisible();
+  await expect(page.locator('#profile-display-name')).toHaveValue('profile');
+  await page.fill('#profile-display-name', '深海小鱼');
+  await page.locator('.avatar-preset[data-avatar="preset:fish"]').click();
+  await expect(page.locator('.avatar-preset[data-avatar="preset:fish"]')).toHaveAttribute(
+    'aria-checked',
+    'true'
+  );
+  await page.click('#profile-submit');
+
+  await expect(page.locator('#toast')).toContainText('资料已保存');
+  await expect(page.locator('#profile-form')).toBeHidden();
+  await expect(page.locator('#auth-user-name')).toHaveText('深海小鱼');
+  await expect(page.locator('#account-avatar-emoji')).toHaveText('🐟');
+  expect(fakeApi.state.users.get('profile@example.com').displayName).toBe('深海小鱼');
+  expect(fakeApi.state.users.get('profile@example.com').avatarUrl).toBe('preset:fish');
+
+  // 刷新后通过 /auth/me 恢复昵称和头像
+  await page.reload();
+  await expect(page.locator('#account-label')).toHaveText('账户');
+  await page.click('#account-btn');
+  await expect(page.locator('#auth-user-name')).toHaveText('深海小鱼');
+  await expect(page.locator('#account-avatar-emoji')).toHaveText('🐟');
+
+  // 支持 https 图片链接
+  await page.click('#profile-toggle');
+  await page.fill('#profile-avatar-url', 'https://example.com/avatar.png');
+  await page.click('#profile-submit');
+  await expect(page.locator('#profile-form')).toBeHidden();
+  expect(fakeApi.state.users.get('profile@example.com').avatarUrl).toBe(
+    'https://example.com/avatar.png'
+  );
+  await expect(page.locator('#account-avatar-img')).toHaveAttribute(
+    'src',
+    'https://example.com/avatar.png'
+  );
+
+  // 不安全的链接被前端拦下，不会发请求
+  await page.click('#profile-toggle');
+  await page.fill('#profile-avatar-url', 'javascript:alert(1)');
+  const profileCallsBefore = fakeApi.state.calls.filter(
+    (call) => call.path === '/account/profile'
+  ).length;
+  await page.click('#profile-submit');
+  await expect(page.locator('#profile-error')).toContainText('https://');
+  expect(
+    fakeApi.state.calls.filter((call) => call.path === '/account/profile').length
+  ).toBe(profileCallsBefore);
+
+  // 恢复默认头像
+  await page.click('#profile-avatar-clear');
+  await expect(page.locator('.avatar-preset.is-selected')).toHaveCount(0);
+  await page.click('#profile-submit');
+  await expect(page.locator('#profile-form')).toBeHidden();
+  expect(fakeApi.state.users.get('profile@example.com').avatarUrl).toBeNull();
+  await expect(page.locator('#account-avatar-emoji')).toHaveText('深');
+});
+
+test('我的账户可以申请更换邮箱，验证链接确认后新旧邮箱登录切换', async ({ page }) => {
+  const fakeApi = createFakeApi();
+  const user = fakeApi.seedUser('oldbox@example.com', 'password123');
+  await mockConfig(page, '/__test_api');
+  await fakeApi.install(page);
+
+  await page.goto('/');
+  await page.click('#account-btn');
+  await page.fill('#auth-email', user.email);
+  await page.fill('#auth-password', 'password123');
+  await page.click('#auth-submit');
+  await expect(page.locator('#auth-dialog')).toBeHidden();
+
+  await page.click('#account-btn');
+  await page.click('#email-toggle');
+  await expect(page.locator('#email-form')).toBeVisible();
+
+  // 新邮箱与当前邮箱相同，前端直接提示
+  await page.fill('#email-new', 'oldbox@example.com');
+  await page.fill('#email-current-password', 'password123');
+  await page.click('#email-submit');
+  await expect(page.locator('#email-error')).toContainText('不能与当前邮箱相同');
+  expect(fakeApi.state.calls.some((call) => call.path === '/account/email')).toBe(false);
+
+  // 密码错误由服务端拒绝
+  await page.fill('#email-new', 'newbox@example.com');
+  await page.fill('#email-current-password', 'wrong-password');
+  await page.click('#email-submit');
+  await expect(page.locator('#email-error')).toHaveText('当前密码不正确');
+
+  await page.fill('#email-current-password', 'password123');
+  await page.click('#email-submit');
+  await expect(page.locator('#email-message')).toContainText('newbox@example.com');
+  const changeEmail = fakeApi.latestEmail('newbox@example.com', 'email-change');
+  expect(changeEmail).toBeTruthy();
+  // 验证前旧邮箱仍可用、账号邮箱未变
+  expect(fakeApi.state.users.has('oldbox@example.com')).toBe(true);
+
+  // 无效的更换链接有明确提示
+  await page.goto('/verify-email.html?type=email-change&token=not-a-real-token');
+  await expect(page.locator('#verify-error-title')).toHaveText('更换邮箱失败');
+  await expect(page.locator('#verify-error-text')).toContainText('无效或已过期');
+
+  await page.goto(
+    `/verify-email.html?type=email-change&token=${encodeURIComponent(changeEmail.token)}`
+  );
+  await expect(page.locator('#verify-success')).toBeVisible();
+  await expect(page.locator('#verify-success-title')).toHaveText('邮箱更换成功');
+  await expect(page.locator('#verify-success-text')).toContainText('newbox@example.com');
+  expect(new URL(page.url()).search).toBe('');
+  expect(fakeApi.state.users.has('oldbox@example.com')).toBe(false);
+  expect(fakeApi.state.users.has('newbox@example.com')).toBe(true);
+  expect(
+    fakeApi.state.emails.some(
+      (mail) => mail.type === 'email-changed' && mail.to === 'oldbox@example.com'
+    )
+  ).toBe(true);
+
+  // 返回首页后会话仍有效，并刷新为新邮箱
+  await page.goto('/');
+  await expect(page.locator('#account-label')).toHaveText('账户');
+  await page.click('#account-btn');
+  await expect(page.locator('#auth-user-email')).toHaveText('newbox@example.com');
+  await page.click('#auth-logout');
+  await expect(page.locator('#account-label')).toHaveText('登录');
+
+  // 旧邮箱无法登录，新邮箱 + 原密码可以登录
+  await page.click('#account-btn');
+  await page.fill('#auth-email', 'oldbox@example.com');
+  await page.fill('#auth-password', 'password123');
+  await page.click('#auth-submit');
+  await expect(page.locator('#auth-error')).toContainText('邮箱或密码错误');
+  await page.fill('#auth-email', 'newbox@example.com');
+  await page.click('#auth-submit');
+  await expect(page.locator('#auth-dialog')).toBeHidden();
+  await expect(page.locator('#account-label')).toHaveText('账户');
+});
+
+test('我的账户可以导出账号数据 JSON', async ({ page }) => {
+  const fakeApi = createFakeApi();
+  const user = fakeApi.seedUser('export@example.com', 'password123', {
+    displayName: '导出测试',
+  });
+  fakeApi.seedFavorites(user, [makePlace('成都', 30.66667, 104.06667)]);
+  fakeApi.seedHistory(user, [makePlace('北京', 39.9042, 116.4074)]);
+  await mockConfig(page, '/__test_api');
+  await fakeApi.install(page);
+
+  await page.goto('/');
+  await page.click('#account-btn');
+  await page.fill('#auth-email', user.email);
+  await page.fill('#auth-password', 'password123');
+  await page.click('#auth-submit');
+  await expect(page.locator('#auth-dialog')).toBeHidden();
+
+  await page.click('#account-btn');
+  const downloadPromise = page.waitForEvent('download');
+  await page.click('#export-data');
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^account-data-\d{8}\.json$/);
+  const filePath = await download.path();
+  const exported = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  expect(exported.exportedAt).toBeTruthy();
+  expect(exported.account.email).toBe('export@example.com');
+  expect(exported.account.displayName).toBe('导出测试');
+  expect(exported.favorites.map((place) => place.name)).toEqual(['成都']);
+  expect(exported.history.map((place) => place.name)).toEqual(['北京']);
+  await expect(page.locator('#toast')).toContainText('数据已导出');
+  await expect(page.locator('#export-data')).toBeEnabled();
+});
+
+test('注销账号需要密码和确认文字，成功后清除会话与数据且无法再登录', async ({ page }) => {
+  const fakeApi = createFakeApi();
+  const user = fakeApi.seedUser('goodbye@example.com', 'password123');
+  fakeApi.seedFavorites(user, [makePlace('成都', 30.66667, 104.06667)]);
+  fakeApi.seedHistory(user, [makePlace('成都', 30.66667, 104.06667)]);
+  fakeApi.state.sessions.set('other-device-token', user.id);
+  await mockConfig(page, '/__test_api');
+  await fakeApi.install(page);
+
+  await page.goto('/');
+  await page.click('#account-btn');
+  await page.fill('#auth-email', user.email);
+  await page.fill('#auth-password', 'password123');
+  await page.click('#auth-submit');
+  await expect(page.locator('#auth-dialog')).toBeHidden();
+
+  await page.click('#account-btn');
+  await page.click('#delete-toggle');
+  await expect(page.locator('#delete-form')).toBeVisible();
+
+  // 确认文字不对，前端拦截
+  await page.fill('#delete-password', 'password123');
+  await page.fill('#delete-confirm', '取消');
+  await page.click('#delete-submit');
+  await expect(page.locator('#delete-error')).toContainText('请输入「注销」');
+  expect(
+    fakeApi.state.calls.some((call) => call.method === 'DELETE' && call.path === '/account')
+  ).toBe(false);
+
+  // 密码错误，服务端拒绝
+  await page.fill('#delete-confirm', '注销');
+  await page.fill('#delete-password', 'wrong-password');
+  await page.click('#delete-submit');
+  await expect(page.locator('#delete-error')).toHaveText('密码不正确，无法注销账号');
+  expect(fakeApi.state.users.has('goodbye@example.com')).toBe(true);
+
+  // 正确填写后注销成功
+  await page.fill('#delete-password', 'password123');
+  await page.click('#delete-submit');
+  await expect(page.locator('#auth-dialog')).toBeHidden();
+  await expect(page.locator('#account-label')).toHaveText('登录');
+  await expect(page.locator('#toast')).toContainText('账号已注销');
+  expect(await page.evaluate(() => localStorage.getItem('weather-app:session'))).toBeNull();
+  expect(fakeApi.state.users.has('goodbye@example.com')).toBe(false);
+  expect(fakeApi.state.sessions.size).toBe(0);
+  expect(fakeApi.state.favorites.has(user.id)).toBe(false);
+  expect(fakeApi.state.history.has(user.id)).toBe(false);
+
+  // 旧账号无法再登录
+  await page.click('#account-btn');
+  await page.fill('#auth-email', 'goodbye@example.com');
+  await page.fill('#auth-password', 'password123');
+  await page.click('#auth-submit');
+  await expect(page.locator('#auth-error')).toContainText('邮箱或密码错误');
 });
