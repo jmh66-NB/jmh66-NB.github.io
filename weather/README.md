@@ -128,7 +128,7 @@ Netlify 站点环境变量中已配置 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER
 
 见仓库根目录 `.env.example`。任何真实密码、数据库账号和 `MYSQL_SSL_CA` 都只应放在本地 `.env` 或 Netlify 环境变量中，不要写进前端或提交到 GitHub。
 
-新环境执行 `npm run db:init` 建表；已有数据库升级时执行 `npm run db:migrate`。迁移会新增 `users.email_verified_at`、`email_verifications`、`password_reset_tokens` 与 `email_change_tokens` 表，并只在首次加列时把已有账号标记为已验证，重复执行不会放行新注册的未验证账号。
+新环境执行 `npm run db:init` 建表；已有数据库升级时执行 `npm run db:migrate`。迁移会新增 `users.email_verified_at`、`email_verifications`、`password_reset_tokens`、`email_change_tokens` 与小游戏的 `game_stats`、`game_progress` 表，并只在首次加列时把已有账号标记为已验证，重复执行不会放行新注册的未验证账号。
 
 #### 已实现的 API
 
@@ -155,6 +155,10 @@ Netlify 站点环境变量中已配置 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER
 | `POST /api/history` | Bearer | 写入最近查看（服务端保留 20 条） |
 | `DELETE /api/history` | Bearer | 清空最近查看 |
 | `POST /api/sync` | Bearer | 合并游客收藏/历史并返回云端列表 |
+| `GET /api/games/me` | Bearer | 获取当前用户全部小游戏战绩与可续玩进度 |
+| `POST /api/games/result` | Bearer | 提交一局成绩（得分取最高、用时取最短、胜场累加） |
+| `GET/PUT/DELETE /api/games/progress` | Bearer | 读取、保存、清除单个游戏的进度快照 |
+| `GET /api/games/leaderboard` | 否 | `?board=<key>` 查单项前十榜；`?scope=total` 查鸡米花分全站总榜 |
 
 安全设计：参数化 SQL、每个用户的数据查询都带 `user_id`、密码 scrypt 加盐哈希、会话令牌与邮箱验证/重置/更换邮箱令牌只存 SHA-256 哈希、会话 30 天过期、验证令牌 24 小时一次性、重置令牌 30 分钟一次性、更换邮箱令牌 24 小时一次性、改密后撤销其他会话、重置密码后撤销全部会话、邮件发送限流、CORS 来源白名单、请求体大小限制、`Cache-Control: no-store`。登录会话根据“记住我”存放在 `localStorage`（30 天）或 `sessionStorage`（仅当前浏览器标签页）。当前版本**仍未实现**验证码、登录/改密的暴力破解限流和 OAuth/QQ 登录；生产环境需要按需继续补充。免费数据库也没有自动备份，重要数据应自行导出或升级套餐。
 

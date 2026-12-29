@@ -29,6 +29,15 @@ import {
   sendVerificationEmail,
 } from '../lib/mail.mjs';
 import {
+  deleteGameProgress,
+  getBoardLeaderboard,
+  getGameProgress,
+  getMyGames,
+  getTotalRanking,
+  saveGameProgress,
+  submitGameResult,
+} from '../lib/games.mjs';
+import {
   cityKey,
   MAX_FAVORITES,
   MAX_HISTORY,
@@ -928,6 +937,8 @@ async function deleteAccount(request) {
     await connection.execute('DELETE FROM favorites WHERE user_id = ?', [auth.user.id]);
     await connection.execute('DELETE FROM city_history WHERE user_id = ?', [auth.user.id]);
     await connection.execute('DELETE FROM oauth_accounts WHERE user_id = ?', [auth.user.id]);
+    await connection.execute('DELETE FROM game_stats WHERE user_id = ?', [auth.user.id]);
+    await connection.execute('DELETE FROM game_progress WHERE user_id = ?', [auth.user.id]);
     await connection.execute('DELETE FROM local_credentials WHERE user_id = ?', [auth.user.id]);
     await connection.execute('DELETE FROM users WHERE id = ?', [auth.user.id]);
   });
@@ -952,6 +963,7 @@ async function exportAccount(request) {
      FROM sessions WHERE user_id = ? ORDER BY created_at DESC`,
     [auth.user.id]
   );
+  const gamesData = await getMyGames(auth.user.id);
 
   return jsonResponse(
     {
@@ -967,6 +979,7 @@ async function exportAccount(request) {
       },
       favorites: accountData.favorites,
       history: accountData.history,
+      games: gamesData,
       sessions: sessionRows.map((row) => ({
         createdAt: formatIsoDateTime(row.created_at),
         lastSeenAt: formatIsoDateTime(row.last_seen_at),
@@ -1065,6 +1078,44 @@ async function sync(request) {
   return jsonResponse(result, 200, request);
 }
 
+async function gamesMe(request) {
+  const auth = await authenticate(request);
+  return jsonResponse(await getMyGames(auth.user.id), 200, request);
+}
+
+async function gamesResult(request) {
+  const auth = await authenticate(request);
+  const body = await readJson(request);
+  return jsonResponse(await submitGameResult(auth.user.id, body), 200, request);
+}
+
+async function gamesProgressGet(request) {
+  const auth = await authenticate(request);
+  const url = new URL(request.url);
+  return jsonResponse(await getGameProgress(auth.user.id, url.searchParams.get('game') || ''), 200, request);
+}
+
+async function gamesProgressPut(request) {
+  const auth = await authenticate(request);
+  const body = await readJson(request);
+  return jsonResponse(await saveGameProgress(auth.user.id, body), 200, request);
+}
+
+async function gamesProgressDelete(request) {
+  const auth = await authenticate(request);
+  const url = new URL(request.url);
+  return jsonResponse(await deleteGameProgress(auth.user.id, url.searchParams.get('game') || ''), 200, request);
+}
+
+async function gamesLeaderboard(request) {
+  const url = new URL(request.url);
+  if (url.searchParams.get('scope') === 'total') {
+    return jsonResponse(await getTotalRanking(url.searchParams.get('limit') || 50), 200, request);
+  }
+  const boardKey = url.searchParams.get('board') || '';
+  return jsonResponse(await getBoardLeaderboard(boardKey, url.searchParams.get('limit') || 10), 200, request);
+}
+
 const ROUTES = {
   'GET /health': health,
   'POST /auth/register': register,
@@ -1087,6 +1138,12 @@ const ROUTES = {
   'POST /history': addHistory,
   'DELETE /history': clearHistory,
   'POST /sync': sync,
+  'GET /games/me': gamesMe,
+  'POST /games/result': gamesResult,
+  'GET /games/progress': gamesProgressGet,
+  'PUT /games/progress': gamesProgressPut,
+  'DELETE /games/progress': gamesProgressDelete,
+  'GET /games/leaderboard': gamesLeaderboard,
 };
 
 const VERCEL_PATH_PARAM = '__weather_path';

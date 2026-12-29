@@ -144,3 +144,29 @@ CREATE TABLE IF NOT EXISTS city_history (
   CONSTRAINT fk_city_history_user
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- 小游戏战绩：每个榜单（含扫雷难度、井字棋/象棋难度、推箱子每关）每用户一行
+CREATE TABLE IF NOT EXISTS game_stats (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id BIGINT UNSIGNED NOT NULL,
+  game_key VARCHAR(32) NOT NULL,
+  board_key VARCHAR(64) NOT NULL,
+  metric VARCHAR(16) NOT NULL,
+  best_value BIGINT UNSIGNED NOT NULL,
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_game_stats_user_board (user_id, board_key),
+  KEY idx_game_stats_board_value (board_key, best_value),
+  CONSTRAINT fk_game_stats_user
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 登录用户的可续玩游戏进度快照
+CREATE TABLE IF NOT EXISTS game_progress (
+  user_id BIGINT UNSIGNED NOT NULL,
+  game_key VARCHAR(32) NOT NULL,
+  state_json JSON NOT NULL,
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (user_id, game_key),
+  CONSTRAINT fk_game_progress_user
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

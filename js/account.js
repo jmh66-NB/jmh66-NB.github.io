@@ -260,6 +260,7 @@
       els.authUserName.textContent = state.user.displayName || '我的账户';
       renderAvatar(state.user);
     }
+    window.dispatchEvent(new CustomEvent('auth:changed', { detail: { loggedIn } }));
   }
 
   function showAuthError(message) {
@@ -1358,6 +1359,24 @@
     });
   }
 
+  function handleAuthReturn() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('auth') !== '1') return;
+    const target = params.get('return') || '';
+    const safeTarget = target.startsWith('/') && !target.startsWith('//') ? target : '';
+    if (state.user) {
+      if (safeTarget) window.location.replace(safeTarget);
+      return;
+    }
+    const onChanged = (event) => {
+      if (event.detail && event.detail.loggedIn && safeTarget) {
+        window.location.replace(safeTarget);
+      }
+    };
+    window.addEventListener('auth:changed', onChanged);
+    openAuthDialog();
+  }
+
   function init() {
     if (typeof window.enhancePasswordFields === 'function') {
       window.enhancePasswordFields(document);
@@ -1365,7 +1384,7 @@
     renderAvatarPresets();
     updateAuthUi();
     bindEvents();
-    void restoreSession();
+    void restoreSession().finally(handleAuthReturn);
   }
 
   init();

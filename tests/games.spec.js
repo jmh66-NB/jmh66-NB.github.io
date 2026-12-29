@@ -1,0 +1,99 @@
+const { test, expect } = require('@playwright/test');
+
+const GAMES = [
+  ['snake', '贪吃蛇'], ['tetris', '俄罗斯方块'], ['2048', '2048'],
+  ['memory', '数字记忆'], ['minesweeper', '扫雷'], ['tictactoe', '井字棋'],
+  ['planes', '飞机大战'], ['sokoban', '推箱子'], ['chess', '中国象棋'],
+];
+
+test('首页展示 11 款游戏、12 个游戏位与鸡米花总榜入口', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#game-grid .game-slot')).toHaveCount(12);
+  await expect(page.locator('#game-grid .game-placeholder')).toHaveCount(1);
+  await expect(page.locator('.hero-stats')).toContainText('11');
+  await expect(page.locator('.hero-stats')).toContainText('12');
+  await expect(page.getByRole('link', { name: /鸡米花总榜/ })).toBeVisible();
+  for (const [key] of GAMES) {
+    await expect(page.locator(`#game-grid a[href="./${key}/"]`)).toBeVisible();
+  }
+});
+
+for (const [key, title] of GAMES) {
+  test(`${title}：页面可打开、共享栏正常、游客显示登录上榜标签`, async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(`/${key}/`);
+    await expect(page.locator('#game-topbar h1')).toHaveText(title);
+    await expect(page.locator('#game-hud')).toContainText('鸡米花分');
+    await expect(page.locator('#game-guest-tip')).toBeVisible();
+    await expect(page.locator('#game-login-tag')).toBeVisible();
+    await expect(page.locator('#game-stage')).not.toBeEmpty();
+    await page.waitForTimeout(300);
+    expect(errors, `页面错误：${errors.join('; ')}`).toEqual([]);
+  });
+}
+
+test('2048：方向键可移动，游客记录仅写入 sessionStorage', async ({ page }) => {
+  const writes = [];
+  await page.route('**/api/games/result', (route) => { writes.push(route.request().postData()); route.abort(); });
+  await page.goto('/2048/');
+  await expect(page.locator('#g-board .game-cell')).toHaveCount(16);
+  const before = await page.locator('#g-board').innerHTML();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(600);
+  expect(await page.locator('#g-board').innerHTML()).not.toBe(before);
+  expect(writes).toEqual([]);
+  expect(await page.evaluate(() => Object.keys(sessionStorage).some((k) => k.startsWith('game-guest:')))).toBe(true);
+});
+
+test('井字棋：玩家落子后 AI 会应手', async ({ page }) => {
+  await page.goto('/tictactoe/');
+  await expect(page.locator('#g-board .game-cell')).toHaveCount(9);
+  await page.locator('#g-board .game-cell').nth(4).click();
+  await expect(page.locator('#g-board')).toContainText('O');
+});
+
+test('扫雷：可切换初中高三个难度并首次点击安全展开', async ({ page }) => {
+  await page.goto('/minesweeper/');
+  await expect(page.locator('.game-board-tab')).toHaveCount(3);
+  await page.locator('#g-board .game-cell').first().click();
+  await expect(page.locator('#g-msg')).not.toContainText('踩到雷');
+  await page.locator('.game-board-tab[data-board="minesweeper:hard"]').click();
+  await expect(page.locator('#g-diff')).toHaveText('高级');
+});
+
+test('推箱子：10 关可选，可移动与撤销', async ({ page }) => {
+  await page.goto('/sokoban/');
+  await expect(page.locator('.game-board-tab')).toHaveCount(10);
+  await expect(page.locator('#g-levels [data-level]')).toHaveCount(10);
+  const before = await page.locator('#g-board').innerHTML();
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#g-moves')).toHaveText('1');
+  expect(await page.locator('#g-board').innerHTML()).not.toBe(before);
+  await page.click('#g-undo');
+  await expect(page.locator('#g-moves')).toHaveText('0');
+});
+
+test('象棋：红方走子后 AI 应手，棋盘恢复轮到红方', async ({ page }) => {
+  await page.goto('/chess/');
+  await expect(page.locator('#g-board .game-cell')).toHaveCount(90);
+  await page.locator('#g-board [data-r="6"][data-c="4"]').click();
+  await page.locator('#g-board [data-r="5"][data-c="4"]').click();
+  await expect(page.locator('#g-turn')).toContainText('轮到你', { timeout: 10000 });
+});
+
+test('鸡米花总榜：游客可查看并看到登录上榜标签', async ({ page }) => {
+  await page.route('**/api/games/leaderboard*', (route) => {
+    const url = new URL(route.request().url());
+    const body = url.searchParams.get('scope') === 'total'
+      ? { pointsTable: [100, 80], entries: [] }
+      : { boardKey: 'snake', label: '贪吃蛇 · 经典', metric: 'score', entries: [] };
+    void route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  });
+  await page.goto('/leaderboard.html');
+  await expect(page.locator('h1')).toHaveText('鸡米花总榜');
+  await expect(page.locator('#lb-login-tag')).toBeVisible();
+  await expect(page.locator('#lb-board-tabs [data-board]')).toHaveCount(22);
+  await expect(page.locator('#lb-total-table')).toContainText('还没有人上榜');
+});

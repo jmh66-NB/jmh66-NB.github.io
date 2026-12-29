@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>鸡米花总榜 · 我的小项目基地</title>
+  <link rel="stylesheet" href="./css/site.css?v=2">
+  <link rel="stylesheet" href="./css/game.css">
+</head>
+<body>
+  <div class="game-page">
+    <header class="game-topbar">
+      <div class="game-topbar-inner">
+        <a class="game-back" href="./">← 返回小项目基地</a>
+        <div class="game-title-wrap">
+          <span class="game-title-icon" aria-hidden="true">🏆</span>
+          <div><h1>鸡米花总榜</h1><p>各个小游戏前十名的特殊积分，汇总成全站排名</p></div>
+        </div>
+        <div class="game-topbar-actions">
+          <span id="lb-auth-state" class="game-auth-chip">游客</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="game-hud">
+      <p class="game-message">每个榜单的前十名按顺序获得鸡米花分：<strong>100 / 80 / 65 / 55 / 45 / 35 / 25 / 20 / 15 / 10</strong>。把你在所有榜单拿到的分数加起来，就是总榜积分。</p>
+      <div class="game-hud-row">
+        <span id="lb-guest-tip" class="game-guest-tip">游客可以查看榜单；登录后成绩才会计入排名</span>
+        <a id="lb-login-tag" class="game-login-tag" href="./?auth=1">登录上榜</a>
+      </div>
+    </section>
+
+    <section class="game-stage">
+      <h2>全站总榜</h2>
+      <div id="lb-total-table"><p class="game-board-empty">正在加载总榜…</p></div>
+    </section>
+
+    <section class="game-stage" style="margin-top: 18px;">
+      <h2>单项榜单</h2>
+      <div id="lb-board-tabs" class="game-level-list"></div>
+      <div id="lb-board-table"><p class="game-board-empty">正在加载榜单…</p></div>
+    </section>
+  </div>
+
+  <script src="./js/config.js"></script>
+  <script src="./js/api.js"></script>
+  <script src="./js/game-sdk.js"></script>
+  <script src="./js/leaderboard.js"></script>
+</body>
+</html>

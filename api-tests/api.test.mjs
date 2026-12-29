@@ -186,6 +186,8 @@ before(async () => {
 beforeEach(async () => {
   await admin.query('SET FOREIGN_KEY_CHECKS = 0');
   for (const table of [
+    'game_stats',
+    'game_progress',
     'password_reset_tokens',
     'email_change_tokens',
     'email_verifications',
@@ -1467,4 +1469,131 @@ test('导出账号数据：需要登录，包含资料、收藏与历史且不�
   assert.doesNotMatch(exported.text, /scrypt\$/);
   assert.doesNotMatch(exported.text, /password_hash|token_hash|passwordHash|tokenHash/);
   assert.equal(exported.text.includes(token), false);
+});
+
+test('小游戏战绩：得分取最高、用时取最短、胜场累加与榜单鸡米花分', async () => {
+  const a = await register('gamer-a@example.com', 'password123');
+  const b = await register('gamer-b@example.com', 'password123');
+  const c = await register('gamer-c@example.com', 'password123');
+
+  const noAuth = await call('/games/result', { method: 'POST', body: { boardKey: 'snake', value: 100 } });
+  assert.equal(noAuth.status, 401);
+
+  const invalidBoard = await call('/games/result', {
+    method: 'POST', token: a.token, body: { gameKey: 'snake', boardKey: 'unknown', value: 100 },
+  });
+  assert.equal(invalidBoard.status, 400);
+  assert.equal(invalidBoard.json.error.code, 'INVALID_GAME_BOARD');
+
+  const invalidValue = await call('/games/result', {
+    method: 'POST', token: a.token, body: { gameKey: 'snake', boardKey: 'snake', value: -10 },
+  });
+  assert.equal(invalidValue.status, 400);
+
+  const first = await call('/games/result', {
+    method: 'POST', token: a.token, body: { gameKey: 'snake', boardKey: 'snake', metric: 'score', value: 120 },
+  });
+  assert.equal(first.status, 200, first.text);
+  assert.equal(first.json.stat.bestValue, 120);
+
+  const lower = await call('/games/result', {
+    method: 'POST', token: a.token, body: { gameKey: 'snake', boardKey: 'snake', metric: 'score', value: 80 },
+  });
+  assert.equal(lower.status, 200);
+  assert.equal(lower.json.stat.bestValue, 120);
+
+  const higher = await call('/games/result', {
+    method: 'POST', token: a.token, body: { gameKey: 'snake', boardKey: 'snake', metric: 'score', value: 260 },
+  });
+  assert.equal(higher.json.stat.bestValue, 260);
+
+  await call('/games/result', {
+    method: 'POST', token: b.token, body: { gameKey: 'snake', boardKey: 'snake', metric: 'score', value: 400 },
+  });
+  await call('/games/result', {
+    method: 'POST', token: c.token, body: { gameKey: 'snake', boardKey: 'snake', metric: 'score', value: 90 },
+  });
+
+  const snakeBoard = await call('/games/leaderboard?board=snake');
+  assert.equal(snakeBoard.status, 200, snakeBoard.text);
+  assert.deepEqual(snakeBoard.json.entries.map((e) => e.bestValue || e.value), [400, 260, 90]);
+  assert.deepEqual(snakeBoard.json.entries.map((e) => e.jimihuaPoints), [100, 80, 65]);
+
+  // 用时越短越好
+  await call('/games/result', {
+    method: 'POST', token: a.token,
+    body: { gameKey: 'sokoban', boardKey: 'sokoban:01', metric: 'time', value: 24000 },
+  });
+  await call('/games/result', {
+    method: 'POST', token: a.token,
+    body: { gameKey: 'sokoban', boardKey: 'sokoban:01', metric: 'time', value: 12500 },
+  });
+  const sokoban = await call('/games/leaderboard?board=sokoban%3A01');
+  assert.equal(sokoban.json.entries[0].value, 12500);
+
+  // 胜场累加，简单与困难分别记录
+  for (let i = 0; i < 2; i += 1) {
+    const win = await call('/games/result', {
+      method: 'POST', token: a.token,
+      body: { gameKey: 'tictactoe', boardKey: 'tictactoe:easy', metric: 'wins', delta: 1 },
+    });
+    assert.equal(win.status, 200, win.text);
+  }
+  const easyWins = await call('/games/leaderboard?board=tictactoe%3Aeasy');
+  assert.equal(easyWins.json.entries[0].value, 2);
+  const hardWins = await call('/games/leaderboard?board=tictactoe%3Ahard');
+  assert.equal(hardWins.json.entries.length, 0);
+
+  // 鸡米花总榜：按所有榜单前十积分汇总
+  const total = await call('/games/leaderboard?scope=total');
+  assert.equal(total.status, 200, total.text);
+  assert.deepEqual(total.json.pointsTable, [100, 80, 65, 55, 45, 35, 25, 20, 15, 10]);
+  assert.equal(total.json.entries[0].userId, b.user.id);
+  assert.equal(total.json.entries[0].totalPoints, 100);
+  const aTotal = total.json.entries.find((e) => e.userId === a.user.id);
+  assert.equal(aTotal.totalPoints, 80 + 100 + 100);
+});
+
+test('小游戏进度可保存、恢复与清除，并随账号导出与注销清理', async () => {
+  const account = await register('progress@example.com', 'password123');
+  const token = account.token;
+
+  const unauth = await call('/games/progress?game=2048', { token });
+  assert.equal(unauth.status, 200);
+  assert.equal(unauth.json.state, null);
+
+  const badGame = await call('/games/progress', {
+    method: 'PUT', token, body: { gameKey: 'unknown', state: { score: 1 } },
+  });
+  assert.equal(badGame.status, 400);
+
+  const saved = await call('/games/progress', {
+    method: 'PUT', token, body: { gameKey: '2048', state: { score: 128, grid: [[2, 0], [0, 4]] } },
+  });
+  assert.equal(saved.status, 200, saved.text);
+
+  const restored = await call('/games/progress?game=2048', { token });
+  assert.equal(restored.json.state.score, 128);
+
+  await call('/games/result', {
+    method: 'POST', token, body: { gameKey: '2048', boardKey: '2048', metric: 'score', value: 128 },
+  });
+  const exported = await call('/account/export', { token });
+  assert.equal(exported.status, 200);
+  assert.equal(exported.json.games.stats[0].bestValue, 128);
+  assert.equal(exported.json.games.progress['2048'].score, 128);
+
+  const cleared = await call('/games/progress?game=2048', { method: 'DELETE', token });
+  assert.equal(cleared.status, 200);
+  const afterClear = await call('/games/progress?game=2048', { token });
+  assert.equal(afterClear.json.state, null);
+
+  const deleted = await call('/account', {
+    method: 'DELETE', token, body: { password: 'password123' },
+  });
+  assert.equal(deleted.status, 200, deleted.text);
+  const [stats] = await admin.query('SELECT COUNT(*) AS n FROM game_stats WHERE user_id = ?', [account.user.id]);
+  const [progress] = await admin.query('SELECT COUNT(*) AS n FROM game_progress WHERE user_id = ?', [account.user.id]);
+  assert.equal(Number(stats[0].n), 0);
+  assert.equal(Number(progress[0].n), 0);
 });

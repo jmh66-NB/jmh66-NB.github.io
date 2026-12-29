@@ -40,7 +40,7 @@
         <div class="hero-copy">
           <p class="badge"><span class="badge-star" aria-hidden="true">✦</span> 前端小游戏 · 持续更新中</p>
           <h1>我的小项目基地</h1>
-          <p class="lead">这里是我的前端小游戏合集：已经上线五子棋和鸡你太美，其他位置会陆续填满。右上角的“天气预报”可以随时直达知天气。</p>
+          <p class="lead">这里是我的前端小游戏合集：已上线五子棋、鸡你太美和九款经典小游戏，一共 11 款。右上角的“天气预报”可以随时直达知天气。</p>
           <p class="status"><span class="dot" aria-hidden="true"></span>站点已上线，HTTPS 已开启</p>
         </div>
         <aside class="hero-panel" aria-label="游戏大厅状态">
@@ -49,11 +49,11 @@
             <span class="hero-panel-live"><span class="live-dot" aria-hidden="true"></span>ONLINE</span>
           </div>
           <div class="hero-stats">
-            <div class="hero-stat"><strong>2</strong><span>已上线</span></div>
-            <div class="hero-stat"><strong>9</strong><span>游戏位</span></div>
-            <div class="hero-stat"><strong>7</strong><span>待解锁</span></div>
+            <div class="hero-stat"><strong>11</strong><span>已上线</span></div>
+            <div class="hero-stat"><strong>12</strong><span>游戏位</span></div>
+            <div class="hero-stat"><strong>1</strong><span>待解锁</span></div>
           </div>
-          <p class="hero-panel-note">新游戏会陆续填进空位，敬请期待。</p>
+          <p class="hero-panel-note">每个游戏前十名都能拿「鸡米花分」，汇总成全站总榜。</p>
         </aside>
       </section>
 
@@ -63,7 +63,7 @@
             <span class="section-kicker">GAME LIBRARY</span>
             <h2 id="games-title">小游戏</h2>
           </div>
-          <span class="hint-pill">九个位置 · 持续填坑中</span>
+          <a class="weather-btn" href="./leaderboard.html"><span aria-hidden="true">🏆</span><span>鸡米花总榜</span></a>
         </div>
         <div class="game-grid" id="game-grid">
           <article class="card game-slot game-card game-card-teal">
@@ -96,86 +96,141 @@
             </div>
           </article>
 
-          <article class="card game-slot game-placeholder" aria-disabled="true">
-            <div class="placeholder-head">
-              <span class="placeholder-number" aria-hidden="true">03</span>
-              <span class="tag">虚位以待</span>
-            </div>
-            <div class="placeholder-body">
-              <h3>待解锁的游戏位</h3>
-              <p>这里还空着，等一个新游戏来填坑。</p>
-            </div>
-            <span class="card-link disabled">敬请期待</span>
-          </article>
 
-          <article class="card game-slot game-placeholder" aria-disabled="true">
-            <div class="placeholder-head">
-              <span class="placeholder-number" aria-hidden="true">04</span>
-              <span class="tag">虚位以待</span>
+          <article class="card game-slot game-card game-card-teal">
+            <div class="game-cover" aria-hidden="true">
+              <span class="game-emoji">🐍</span>
             </div>
-            <div class="placeholder-body">
-              <h3>待解锁的游戏位</h3>
-              <p>这里还空着，等一个新游戏来填坑。</p>
+            <div class="game-body">
+              <div class="game-meta">
+                <span class="tag">经典街机</span>
+                <span class="game-type">经典小游戏</span>
+              </div>
+              <h3>贪吃蛇</h3>
+              <p>控制小蛇吃食物，越长越快，挑战历史最高分。</p>
+              <a class="card-link" href="./snake/">进入游戏 <span class="card-arrow" aria-hidden="true">→</span></a>
             </div>
-            <span class="card-link disabled">敬请期待</span>
           </article>
-
-          <article class="card game-slot game-placeholder" aria-disabled="true">
-            <div class="placeholder-head">
-              <span class="placeholder-number" aria-hidden="true">05</span>
-              <span class="tag">虚位以待</span>
+          <article class="card game-slot game-card game-card-warm">
+            <div class="game-cover" aria-hidden="true">
+              <span class="game-emoji">🧱</span>
             </div>
-            <div class="placeholder-body">
-              <h3>待解锁的游戏位</h3>
-              <p>这里还空着，等一个新游戏来填坑。</p>
+            <div class="game-body">
+              <div class="game-meta">
+                <span class="tag">经典街机</span>
+                <span class="game-type">经典小游戏</span>
+              </div>
+              <h3>俄罗斯方块</h3>
+              <p>旋转方块填满整行消除，速度和分数一起往上冲。</p>
+              <a class="card-link" href="./tetris/">进入游戏 <span class="card-arrow" aria-hidden="true">→</span></a>
             </div>
-            <span class="card-link disabled">敬请期待</span>
           </article>
-
-          <article class="card game-slot game-placeholder" aria-disabled="true">
-            <div class="placeholder-head">
-              <span class="placeholder-number" aria-hidden="true">06</span>
-              <span class="tag">虚位以待</span>
+          <article class="card game-slot game-card ">
+            <div class="game-cover" aria-hidden="true">
+              <span class="game-emoji">🔢</span>
             </div>
-            <div class="placeholder-body">
-              <h3>待解锁的游戏位</h3>
-              <p>这里还空着，等一个新游戏来填坑。</p>
+            <div class="game-body">
+              <div class="game-meta">
+                <span class="tag">数字益智</span>
+                <span class="game-type">经典小游戏</span>
+              </div>
+              <h3>2048</h3>
+              <p>合并相同数字，目标拼出 2048 并刷新最高分。</p>
+              <a class="card-link" href="./2048/">进入游戏 <span class="card-arrow" aria-hidden="true">→</span></a>
             </div>
-            <span class="card-link disabled">敬请期待</span>
           </article>
-
-          <article class="card game-slot game-placeholder" aria-disabled="true">
-            <div class="placeholder-head">
-              <span class="placeholder-number" aria-hidden="true">07</span>
-              <span class="tag">虚位以待</span>
+          <article class="card game-slot game-card game-card-teal">
+            <div class="game-cover" aria-hidden="true">
+              <span class="game-emoji">🧠</span>
             </div>
-            <div class="placeholder-body">
-              <h3>待解锁的游戏位</h3>
-              <p>这里还空着，等一个新游戏来填坑。</p>
+            <div class="game-body">
+              <div class="game-meta">
+                <span class="tag">记忆挑战</span>
+                <span class="game-type">经典小游戏</span>
+              </div>
+              <h3>数字记忆</h3>
+              <p>记住依次亮起的数字顺序，逐轮加长，冲击高分。</p>
+              <a class="card-link" href="./memory/">进入游戏 <span class="card-arrow" aria-hidden="true">→</span></a>
             </div>
-            <span class="card-link disabled">敬请期待</span>
           </article>
-
-          <article class="card game-slot game-placeholder" aria-disabled="true">
-            <div class="placeholder-head">
-              <span class="placeholder-number" aria-hidden="true">08</span>
-              <span class="tag">虚位以待</span>
+          <article class="card game-slot game-card game-card-warm">
+            <div class="game-cover" aria-hidden="true">
+              <span class="game-emoji">💣</span>
             </div>
-            <div class="placeholder-body">
-              <h3>待解锁的游戏位</h3>
-              <p>这里还空着，等一个新游戏来填坑。</p>
+            <div class="game-body">
+              <div class="game-meta">
+                <span class="tag">逻辑排雷</span>
+                <span class="game-type">经典小游戏</span>
+              </div>
+              <h3>扫雷</h3>
+              <p>初级 / 中级 / 高级三档，按通关用时冲榜。</p>
+              <a class="card-link" href="./minesweeper/">进入游戏 <span class="card-arrow" aria-hidden="true">→</span></a>
             </div>
-            <span class="card-link disabled">敬请期待</span>
           </article>
-
+          <article class="card game-slot game-card ">
+            <div class="game-cover" aria-hidden="true">
+              <span class="game-emoji">⭕</span>
+            </div>
+            <div class="game-body">
+              <div class="game-meta">
+                <span class="tag">人机对弈</span>
+                <span class="game-type">经典小游戏</span>
+              </div>
+              <h3>井字棋</h3>
+              <p>简单 / 困难两档人机，累计胜场记入榜单。</p>
+              <a class="card-link" href="./tictactoe/">进入游戏 <span class="card-arrow" aria-hidden="true">→</span></a>
+            </div>
+          </article>
+          <article class="card game-slot game-card game-card-teal">
+            <div class="game-cover" aria-hidden="true">
+              <span class="game-emoji">✈️</span>
+            </div>
+            <div class="game-body">
+              <div class="game-meta">
+                <span class="tag">飞行射击</span>
+                <span class="game-type">经典小游戏</span>
+              </div>
+              <h3>飞机大战</h3>
+              <p>躲避弹幕、击落敌机，用得分争夺高位。</p>
+              <a class="card-link" href="./planes/">进入游戏 <span class="card-arrow" aria-hidden="true">→</span></a>
+            </div>
+          </article>
+          <article class="card game-slot game-card game-card-warm">
+            <div class="game-cover" aria-hidden="true">
+              <span class="game-emoji">📦</span>
+            </div>
+            <div class="game-body">
+              <div class="game-meta">
+                <span class="tag">关卡解谜</span>
+                <span class="game-type">经典小游戏</span>
+              </div>
+              <h3>推箱子</h3>
+              <p>10 个由易到难的关卡，每关单独记录最快通关时间。</p>
+              <a class="card-link" href="./sokoban/">进入游戏 <span class="card-arrow" aria-hidden="true">→</span></a>
+            </div>
+          </article>
+          <article class="card game-slot game-card ">
+            <div class="game-cover" aria-hidden="true">
+              <span class="game-emoji">♟️</span>
+            </div>
+            <div class="game-body">
+              <div class="game-meta">
+                <span class="tag">人机对弈</span>
+                <span class="game-type">经典小游戏</span>
+              </div>
+              <h3>中国象棋</h3>
+              <p>简单 / 困难两档人机对局，累计胜场上榜。</p>
+              <a class="card-link" href="./chess/">进入游戏 <span class="card-arrow" aria-hidden="true">→</span></a>
+            </div>
+          </article>
           <article class="card game-slot game-placeholder" aria-disabled="true">
             <div class="placeholder-head">
-              <span class="placeholder-number" aria-hidden="true">09</span>
+              <span class="placeholder-number" aria-hidden="true">12</span>
               <span class="tag">虚位以待</span>
             </div>
             <div class="placeholder-body">
               <h3>待解锁的游戏位</h3>
-              <p>这里还空着，等一个新游戏来填坑。</p>
+              <p>下一个经典小游戏会放在这里。</p>
             </div>
             <span class="card-link disabled">敬请期待</span>
           </article>
@@ -342,7 +397,7 @@
         <p id="export-error" class="auth-error account-export-error" role="alert" hidden></p>
         <button id="delete-toggle" class="auth-text-btn auth-danger-toggle" type="button" aria-expanded="false" aria-controls="delete-form">注销账号</button>
         <form id="delete-form" class="auth-form account-panel account-danger-panel" hidden novalidate>
-          <p class="auth-field-hint">注销后会立即永久删除账号、登录邮箱、密码、收藏城市、最近查看和全部登录会话，无法恢复。如需保留数据，请先导出。</p>
+          <p class="auth-field-hint">注销后会立即永久删除账号、登录邮箱、密码、收藏城市、最近查看、小游戏战绩与进度和全部登录会话，无法恢复。如需保留数据，请先导出。</p>
           <label class="auth-field" for="delete-password">当前密码
             <input id="delete-password" name="delete-password" type="password" autocomplete="current-password" maxlength="128" required>
           </label>
