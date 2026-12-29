@@ -1,5 +1,7 @@
 # 我的小项目基地
 
+首页「课间游戏厅」按动作街机、休闲益智和棋类对战筛选。随机开玩从当前分类中选择游戏，双人五子棋直达联机大厅。卡片点击进入游戏，奖杯按钮打开对应榜单。首页样式和交互位于 css/home.css 与 js/home.js，游戏封面和图标分别位于 assets/arcade 和 assets/arcade/icons。
+
 主站由 GitHub Pages 托管，入口为 [小游戏大厅](https://jmh66-nb.github.io/)。12 款游戏均有排行榜，共 29 个分榜。
 
 - 九款经典游戏保留原来的账号、22 个分榜和知天气后端。新增七个分榜与好友房由独立的 gomoku-friends-jmh66 Netlify 站点提供，接口为 /api/arcade 和 /api/gomoku。两套服务的配置在 js/config.js。

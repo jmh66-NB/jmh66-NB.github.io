@@ -3,24 +3,34 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>我的小项目基地 · 小游戏合集</title>
-  <meta name="description" content="我的前端小游戏合集：双人五子棋、星蚀领域等 12 款游戏与鸡米花排行榜。">
-  <meta name="theme-color" content="#4f46e5">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A0%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./css/site.css?v=3">
+  <title>课间游戏厅 · 我的小项目基地</title>
+  <meta name="description" content="课间游戏厅：双人五子棋、星蚀领域等 12 款游戏与鸡米花排行榜。">
+  <meta name="theme-color" content="#f5f8ff">
+  <link rel="icon" href="./assets/arcade/controller.svg">
+  <link rel="stylesheet" href="./css/site.css?v=4">
   <link rel="stylesheet" href="./css/account.css?v=4">
+  <link rel="stylesheet" href="./css/home.css">
 </head>
 <body>
-  <div class="wrap">
-    <header class="site-header">
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <symbol id="cup" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.9">
+      <path d="M6 4H2v2q0 6 6 6m10-8h4v2q0 6-6 6M12 15v5m-5 1h10"/>
+      <path d="M6 3h12v4c0 5-2.5 8-6 8s-6-3-6-8z" fill="var(--gold,none)"/>
+    </symbol>
+    <symbol id="play" viewBox="0 0 20 20"><path d="M4 2l14 8-14 8z" fill="currentColor"/></symbol>
+    <symbol id="spark" viewBox="0 0 12 12"><path fill="#ffe445" d="M5 0h2v3h2v2h3v2H9v2H7v3H5V9H3V7H0V5h3V3h2z"/></symbol>
+  </svg>
+  <header class="site-header">
+    <div class="wrap">
       <a class="site-brand" href="./" aria-label="我的小项目基地首页">
-        <span class="site-brand-mark" aria-hidden="true">🎮</span>
-        <span class="site-brand-text">
-          <span>我的小项目基地</span>
-          <small>PLAYGROUND</small>
-        </span>
+        <img src="./assets/arcade/controller.svg" width="46" height="36" alt="">
+        课间游戏厅
       </a>
-      <div class="header-actions">
+      <nav class="header-actions" aria-label="站点导航">
+        <a class="total-link" title="鸡米花总榜" href="./leaderboard.html" aria-label="鸡米花总榜">
+          <svg aria-hidden="true"><use href="#cup"/></svg>
+          <span>鸡米花总榜</span>
+        </a>
         <button id="account-btn" class="account-btn" type="button" title="登录" aria-label="登录或注册" hidden>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="8" r="3.5"/>
@@ -28,234 +38,167 @@
           </svg>
           <span id="account-label" class="account-label">登录</span>
         </button>
-        <a id="weather-btn" class="weather-btn" href="./weather/" aria-label="查看天气预报">
-          <span aria-hidden="true">⛅</span>
+        <a id="weather-btn" title="天气预报" href="./weather/" aria-label="查看天气预报">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="1.9" stroke-linecap="round">
+            <g stroke="#ed9900"><circle cx="15" cy="9" r="4" fill="#ffda54"/><path d="M15 1v1m5 2 1-1m1 6h1M9 3l1 1"/></g>
+            <path d="M6 20a4 4 0 0 1-1-8 5.5 5.5 0 0 1 10.5 0 4 4 0 1 1 1 8Z" fill="#deefff" stroke="#3085ee"/>
+          </svg>
           <span>天气预报</span>
         </a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="hero" aria-labelledby="main-title">
+      <img class="hero-art" src="./assets/arcade/sky.webp" alt="" width="2172" height="724" fetchpriority="high">
+      <div class="hero-copy">
+        <h1 id="main-title">我的小项目基地<svg aria-hidden="true"><use href="#spark"/></svg></h1>
+        <p class="hero-stats">12 款小游戏，随时来一局！</p>
+        <div class="hero-actions">
+          <button id="surprise" type="button" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 6h2c5 0 7 12 12 12h4m-3-3 3 3-3 3M3 18h2q2 0 4-3m6-8q1-1 3-1h3m-3-3 3 3-3 3"/>
+            </svg>随机开玩
+          </button>
+          <a href="./gomoku/?mode=online">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <circle cx="9" cy="7.5" r="3.5"/><path d="M2 20a7 6 0 0 1 14 0M16 4a3.6 3.6 0 0 1 0 7m2 3q4 1 4 6"/>
+            </svg>双人五子棋
+          </a>
+        </div>
       </div>
-    </header>
-
-    <main>
-      <section class="hero">
-        <div class="hero-copy">
-          <p class="badge"><span class="badge-star" aria-hidden="true">✦</span> 前端小游戏 · 持续更新中</p>
-          <h1>我的小项目基地</h1>
-          <p class="lead">这里是我的前端小游戏合集：双人五子棋、鸡你太美、星蚀领域和九款经典小游戏，一共 12 款。右上角的“天气预报”可以随时直达知天气。</p>
-          <p class="status"><span class="dot" aria-hidden="true"></span>站点已上线，HTTPS 已开启</p>
+    </section>
+    <section id="games" aria-labelledby="games-title">
+      <div class="library-head">
+        <h2 id="games-title">
+          <svg viewBox="0 0 28 24" aria-hidden="true" fill="currentColor">
+            <path d="M4 0h3v3H4zm17 0h3v3h-3zM7 3h3v3H7zm11 0h3v3h-3z"/>
+            <path fill-rule="evenodd" d="M5 6h18v3h3v3h2v8h-3v-5h-3v5H6v-5H3v5H0v-8h2V9h3zm2 5v4h4v-4zm10 0v4h4v-4z"/>
+            <path d="M3 20h5v3H3zm17 0h5v3h-5z"/>
+          </svg>游戏库
+        </h2>
+        <div class="filters" role="group" aria-label="筛选游戏" hidden>
+          <button type="button" data-filter="all" aria-pressed="true">全部</button>
+          <button type="button" data-filter="arcade" aria-pressed="false">动作街机</button>
+          <button type="button" data-filter="puzzle" aria-pressed="false">休闲益智</button>
+          <button type="button" data-filter="board" aria-pressed="false">棋类对战</button>
         </div>
-        <aside class="hero-panel" aria-label="游戏大厅状态">
-          <div class="hero-panel-head">
-            <span class="hero-panel-kicker">GAME HUB</span>
-            <span class="hero-panel-live"><span class="live-dot" aria-hidden="true"></span>ONLINE</span>
-          </div>
-          <div class="hero-stats">
-            <div class="hero-stat"><strong>12</strong><span>已上线</span></div>
-            <div class="hero-stat"><strong>12</strong><span>游戏位</span></div>
-            <div class="hero-stat"><strong>29</strong><span>单项榜</span></div>
-          </div>
-          <p class="hero-panel-note">每个游戏前十名都能拿「鸡米花分」，汇总成全站总榜。</p>
-        </aside>
-      </section>
-
-      <section class="panel games-panel" id="games" aria-labelledby="games-title">
-        <div class="panel-head">
-          <div>
-            <span class="section-kicker">GAME LIBRARY</span>
-            <h2 id="games-title">小游戏</h2>
-          </div>
-          <a class="weather-btn" href="./leaderboard.html"><span aria-hidden="true">🏆</span><span>鸡米花总榜</span></a>
-        </div>
-        <div class="game-grid" id="game-grid">
-          <article class="card game-slot game-card game-card-teal">
-            <div class="game-cover" aria-hidden="true">
-              <span class="game-emoji">🐟</span>
-            </div>
-            <div class="game-body">
-              <div class="game-meta">
-                <span class="tag">五子棋</span>
-                <a class="game-type board-link" aria-label="与鱼对弈排行榜" href="./leaderboard.html?board=gomoku:online#boards">排行榜 ↗</a>
-              </div>
-              <h3>与鱼对弈</h3>
-              <p>挑战 AI「大肥鱼」，或开个双人房间，邀请好友下五子棋。</p>
-              <a class="card-link" href="./gomoku/">进入游戏 <span class="card-arrow" aria-hidden="true">→</span></a>
-            </div>
-          </article>
-
-          <article class="card game-slot game-card game-card-warm">
-            <div class="game-cover" aria-hidden="true">
-              <span class="game-emoji">🐔</span>
-            </div>
-            <div class="game-body">
-              <div class="game-meta">
-                <span class="tag">反应挑战</span>
-                <a class="game-type board-link" aria-label="鸡你太美排行榜" href="./leaderboard.html?board=eatkun#boards">排行榜 ↗</a>
-              </div>
-              <h3>鸡你太美</h3>
-              <p>20 秒点击挑战：从最底下的「鸡你太美」开始，看看你能拿多少分。</p>
-              <a class="card-link" href="./eatkun/">进入游戏 <span class="card-arrow" aria-hidden="true">→</span></a>
-            </div>
-          </article>
-
-
-          <article class="card game-slot game-card game-card-teal">
-            <div class="game-cover" aria-hidden="true">
-              <span class="game-emoji">🐍</span>
-            </div>
-            <div class="game-body">
-              <div class="game-meta">
-                <span class="tag">经典街机</span>
-                <a class="game-type board-link" aria-label="贪吃蛇排行榜" href="./leaderboard.html?board=snake#boards">排行榜 ↗</a>
-              </div>
-              <h3>贪吃蛇</h3>
-              <p>控制小蛇吃食物，越长越快，挑战历史最高分。</p>
-              <a class="card-link" href="./snake/">进入游戏 <span class="card-arrow" aria-hidden="true">→</span></a>
-            </div>
-          </article>
-          <article class="card game-slot game-card game-card-warm">
-            <div class="game-cover" aria-hidden="true">
-              <span class="game-emoji">🧱</span>
-            </div>
-            <div class="game-body">
-              <div class="game-meta">
-                <span class="tag">经典街机</span>
-                <a class="game-type board-link" aria-label="俄罗斯方块排行榜" href="./leaderboard.html?board=tetris#boards">排行榜 ↗</a>
-              </div>
-              <h3>俄罗斯方块</h3>
-              <p>旋转方块填满整行消除，速度和分数一起往上冲。</p>
-              <a class="card-link" href="./tetris/">进入游戏 <span class="card-arrow" aria-hidden="true">→</span></a>
-            </div>
-          </article>
-          <article class="card game-slot game-card ">
-            <div class="game-cover" aria-hidden="true">
-              <span class="game-emoji">🔢</span>
-            </div>
-            <div class="game-body">
-              <div class="game-meta">
-                <span class="tag">数字益智</span>
-                <a class="game-type board-link" aria-label="2048排行榜" href="./leaderboard.html?board=2048#boards">排行榜 ↗</a>
-              </div>
-              <h3>2048</h3>
-              <p>合并相同数字，目标拼出 2048 并刷新最高分。</p>
-              <a class="card-link" href="./2048/">进入游戏 <span class="card-arrow" aria-hidden="true">→</span></a>
-            </div>
-          </article>
-          <article class="card game-slot game-card game-card-teal">
-            <div class="game-cover" aria-hidden="true">
-              <span class="game-emoji">🧠</span>
-            </div>
-            <div class="game-body">
-              <div class="game-meta">
-                <span class="tag">记忆挑战</span>
-                <a class="game-type board-link" aria-label="数字记忆排行榜" href="./leaderboard.html?board=memory#boards">排行榜 ↗</a>
-              </div>
-              <h3>数字记忆</h3>
-              <p>记住依次亮起的数字顺序，逐轮加长，冲击高分。</p>
-              <a class="card-link" href="./memory/">进入游戏 <span class="card-arrow" aria-hidden="true">→</span></a>
-            </div>
-          </article>
-          <article class="card game-slot game-card game-card-warm">
-            <div class="game-cover" aria-hidden="true">
-              <span class="game-emoji">💣</span>
-            </div>
-            <div class="game-body">
-              <div class="game-meta">
-                <span class="tag">逻辑排雷</span>
-                <a class="game-type board-link" aria-label="扫雷排行榜" href="./leaderboard.html?board=minesweeper:easy#boards">排行榜 ↗</a>
-              </div>
-              <h3>扫雷</h3>
-              <p>初级 / 中级 / 高级三档，按通关用时冲榜。</p>
-              <a class="card-link" href="./minesweeper/">进入游戏 <span class="card-arrow" aria-hidden="true">→</span></a>
-            </div>
-          </article>
-          <article class="card game-slot game-card ">
-            <div class="game-cover" aria-hidden="true">
-              <span class="game-emoji">⭕</span>
-            </div>
-            <div class="game-body">
-              <div class="game-meta">
-                <span class="tag">人机对弈</span>
-                <a class="game-type board-link" aria-label="井字棋排行榜" href="./leaderboard.html?board=tictactoe:easy#boards">排行榜 ↗</a>
-              </div>
-              <h3>井字棋</h3>
-              <p>简单 / 困难两档人机，累计胜场记入榜单。</p>
-              <a class="card-link" href="./tictactoe/">进入游戏 <span class="card-arrow" aria-hidden="true">→</span></a>
-            </div>
-          </article>
-          <article class="card game-slot game-card game-card-teal">
-            <div class="game-cover" aria-hidden="true">
-              <span class="game-emoji">✈️</span>
-            </div>
-            <div class="game-body">
-              <div class="game-meta">
-                <span class="tag">飞行射击</span>
-                <a class="game-type board-link" aria-label="飞机大战排行榜" href="./leaderboard.html?board=planes#boards">排行榜 ↗</a>
-              </div>
-              <h3>飞机大战</h3>
-              <p>躲避弹幕、击落敌机，用得分争夺高位。</p>
-              <a class="card-link" href="./planes/">进入游戏 <span class="card-arrow" aria-hidden="true">→</span></a>
-            </div>
-          </article>
-          <article class="card game-slot game-card game-card-warm">
-            <div class="game-cover" aria-hidden="true">
-              <span class="game-emoji">📦</span>
-            </div>
-            <div class="game-body">
-              <div class="game-meta">
-                <span class="tag">关卡解谜</span>
-                <a class="game-type board-link" aria-label="推箱子排行榜" href="./leaderboard.html?board=sokoban:01#boards">排行榜 ↗</a>
-              </div>
-              <h3>推箱子</h3>
-              <p>10 个由易到难的关卡，每关单独记录最快通关时间。</p>
-              <a class="card-link" href="./sokoban/">进入游戏 <span class="card-arrow" aria-hidden="true">→</span></a>
-            </div>
-          </article>
-          <article class="card game-slot game-card ">
-            <div class="game-cover" aria-hidden="true">
-              <span class="game-emoji">♟️</span>
-            </div>
-            <div class="game-body">
-              <div class="game-meta">
-                <span class="tag">人机对弈</span>
-                <a class="game-type board-link" aria-label="中国象棋排行榜" href="./leaderboard.html?board=chess:easy#boards">排行榜 ↗</a>
-              </div>
-              <h3>中国象棋</h3>
-              <p>简单 / 困难两档人机对局，累计胜场上榜。</p>
-              <a class="card-link" href="./chess/">进入游戏 <span class="card-arrow" aria-hidden="true">→</span></a>
-            </div>
-          </article>
-          <article class="card game-slot game-card game-card-teal">
-            <div class="game-cover" aria-hidden="true"><span class="game-emoji">🌌</span></div>
-            <div class="game-body">
-              <div class="game-meta"><span class="tag">弹幕竞技</span><a class="game-type board-link" aria-label="星蚀领域排行榜" href="./leaderboard.html?board=starfall:hard#boards">排行榜 ↗</a></div>
-              <h3>星蚀领域</h3>
-              <p>六位角色各有绝技。闪避弹幕、收集晶石，在移动的星环中争夺榜首。</p>
-              <a class="card-link" href="./starfall/">进入游戏 <span class="card-arrow" aria-hidden="true">→</span></a>
-            </div>
-          </article>
-        </div>
-      </section>
-
-      <section class="panel about-panel" aria-labelledby="about-title">
-        <div class="panel-head">
-          <div>
-            <span class="section-kicker">ABOUT</span>
-            <h2 id="about-title">关于这个站点</h2>
-          </div>
-          <span class="hint-pill">纯前端 · 免费托管</span>
-        </div>
-        <p>这个站点完全免费托管在 GitHub Pages 上，所有小游戏都是纯前端页面，打开就能玩。</p>
-        <ul class="about-list">
-          <li>免费托管：GitHub Pages，不花服务器钱</li>
-          <li>自动 HTTPS：证书由平台自动签发和续期，不需要手动申请</li>
-          <li>长期地址：<code>https://jmh66-NB.github.io</code></li>
-          <li>右上角的“天气预报”直达知天气；登录后，知天气的收藏与最近查看会同步到云端</li>
-        </ul>
-      </section>
-    </main>
-  </div>
-
-  <footer>
-    由 GitHub Pages 托管 · 自动 HTTPS · 小游戏持续填坑中
+      </div>
+      <div class="game-grid" id="game-grid">
+        <article class="game-slot" data-category="board">
+          <a class="card-link" href="./gomoku/">
+            <img class="game-cover" src="./assets/arcade/gomoku.webp" alt="" width="478" height="268">
+            <h3>与鱼对弈</h3>
+            <p>五子棋 · 人机 / 联机</p>
+            <span class="play-hint"><svg aria-hidden="true"><use href="#play"/></svg>进入游戏</span>
+          </a>
+          <a class="board-link" aria-label="与鱼对弈排行榜" title="与鱼对弈排行榜" href="./leaderboard.html?board=gomoku:online#boards"><svg aria-hidden="true"><use href="#cup"/></svg></a>
+        </article>
+        <article class="game-slot" data-category="arcade">
+          <a class="card-link" href="./eatkun/">
+            <img class="game-cover" src="./assets/arcade/eatkun.webp" alt="" width="478" height="268">
+            <h3>鸡你太美</h3>
+            <p>20 秒点击挑战</p>
+            <span class="play-hint"><svg aria-hidden="true"><use href="#play"/></svg>进入游戏</span>
+          </a>
+          <a class="board-link" aria-label="鸡你太美排行榜" title="鸡你太美排行榜" href="./leaderboard.html?board=eatkun#boards"><svg aria-hidden="true"><use href="#cup"/></svg></a>
+        </article>
+        <article class="game-slot" data-category="arcade">
+          <a class="card-link" href="./snake/">
+            <img class="game-cover" src="./assets/arcade/snake.webp" alt="" width="478" height="268">
+            <h3>贪吃蛇</h3>
+            <p>吃苹果，越长越快</p>
+            <span class="play-hint"><svg aria-hidden="true"><use href="#play"/></svg>进入游戏</span>
+          </a>
+          <a class="board-link" aria-label="贪吃蛇排行榜" title="贪吃蛇排行榜" href="./leaderboard.html?board=snake#boards"><svg aria-hidden="true"><use href="#cup"/></svg></a>
+        </article>
+        <article class="game-slot" data-category="arcade">
+          <a class="card-link" href="./tetris/">
+            <img class="game-cover" src="./assets/arcade/tetris.webp" alt="" width="478" height="268">
+            <h3>俄罗斯方块</h3>
+            <p>旋转方块，消除整行</p>
+            <span class="play-hint"><svg aria-hidden="true"><use href="#play"/></svg>进入游戏</span>
+          </a>
+          <a class="board-link" aria-label="俄罗斯方块排行榜" title="俄罗斯方块排行榜" href="./leaderboard.html?board=tetris#boards"><svg aria-hidden="true"><use href="#cup"/></svg></a>
+        </article>
+        <article class="game-slot" data-category="puzzle">
+          <a class="card-link" href="./2048/">
+            <img class="game-cover" src="./assets/arcade/2048.webp" alt="" width="478" height="268" loading="lazy">
+            <h3>2048</h3>
+            <p>合并数字，拼出 2048</p>
+            <span class="play-hint"><svg aria-hidden="true"><use href="#play"/></svg>进入游戏</span>
+          </a>
+          <a class="board-link" aria-label="2048排行榜" title="2048排行榜" href="./leaderboard.html?board=2048#boards"><svg aria-hidden="true"><use href="#cup"/></svg></a>
+        </article>
+        <article class="game-slot" data-category="puzzle">
+          <a class="card-link" href="./memory/">
+            <img class="game-cover" src="./assets/arcade/memory.webp" alt="" width="478" height="268" loading="lazy">
+            <h3>数字记忆</h3>
+            <p>记住闪烁的数字</p>
+            <span class="play-hint"><svg aria-hidden="true"><use href="#play"/></svg>进入游戏</span>
+          </a>
+          <a class="board-link" aria-label="数字记忆排行榜" title="数字记忆排行榜" href="./leaderboard.html?board=memory#boards"><svg aria-hidden="true"><use href="#cup"/></svg></a>
+        </article>
+        <article class="game-slot" data-category="puzzle">
+          <a class="card-link" href="./minesweeper/">
+            <img class="game-cover" src="./assets/arcade/minesweeper.webp" alt="" width="478" height="268" loading="lazy">
+            <h3>扫雷</h3>
+            <p>标记地雷，计时闯关</p>
+            <span class="play-hint"><svg aria-hidden="true"><use href="#play"/></svg>进入游戏</span>
+          </a>
+          <a class="board-link" aria-label="扫雷排行榜" title="扫雷排行榜" href="./leaderboard.html?board=minesweeper:easy#boards"><svg aria-hidden="true"><use href="#cup"/></svg></a>
+        </article>
+        <article class="game-slot" data-category="board">
+          <a class="card-link" href="./tictactoe/">
+            <img class="game-cover" src="./assets/arcade/tictactoe.webp" alt="" width="478" height="268" loading="lazy">
+            <h3>井字棋</h3>
+            <p>横竖斜，三子连线</p>
+            <span class="play-hint"><svg aria-hidden="true"><use href="#play"/></svg>进入游戏</span>
+          </a>
+          <a class="board-link" aria-label="井字棋排行榜" title="井字棋排行榜" href="./leaderboard.html?board=tictactoe:easy#boards"><svg aria-hidden="true"><use href="#cup"/></svg></a>
+        </article>
+        <article class="game-slot" data-category="arcade">
+          <a class="card-link" href="./planes/">
+            <img class="game-cover" src="./assets/arcade/planes.webp" alt="" width="478" height="268" loading="lazy">
+            <h3>飞机大战</h3>
+            <p>躲避弹幕，击落敌机</p>
+            <span class="play-hint"><svg aria-hidden="true"><use href="#play"/></svg>进入游戏</span>
+          </a>
+          <a class="board-link" aria-label="飞机大战排行榜" title="飞机大战排行榜" href="./leaderboard.html?board=planes#boards"><svg aria-hidden="true"><use href="#cup"/></svg></a>
+        </article>
+        <article class="game-slot" data-category="puzzle">
+          <a class="card-link" href="./sokoban/">
+            <img class="game-cover" src="./assets/arcade/sokoban.webp" alt="" width="478" height="268" loading="lazy">
+            <h3>推箱子</h3>
+            <p>巧推木箱，挑战 10 关</p>
+            <span class="play-hint"><svg aria-hidden="true"><use href="#play"/></svg>进入游戏</span>
+          </a>
+          <a class="board-link" aria-label="推箱子排行榜" title="推箱子排行榜" href="./leaderboard.html?board=sokoban:01#boards"><svg aria-hidden="true"><use href="#cup"/></svg></a>
+        </article>
+        <article class="game-slot" data-category="board">
+          <a class="card-link" href="./chess/">
+            <img class="game-cover" src="./assets/arcade/chess.webp" alt="" width="478" height="268" loading="lazy">
+            <h3>中国象棋</h3>
+            <p>排兵布阵，挑战人机</p>
+            <span class="play-hint"><svg aria-hidden="true"><use href="#play"/></svg>进入游戏</span>
+          </a>
+          <a class="board-link" aria-label="中国象棋排行榜" title="中国象棋排行榜" href="./leaderboard.html?board=chess:easy#boards"><svg aria-hidden="true"><use href="#cup"/></svg></a>
+        </article>
+        <article class="game-slot" data-category="arcade">
+          <a class="card-link" href="./starfall/">
+            <img class="game-cover" src="./assets/arcade/starfall.webp" alt="" width="478" height="268" loading="lazy">
+            <h3>星蚀领域</h3>
+            <p>六位角色，弹幕生存</p>
+            <span class="play-hint"><svg aria-hidden="true"><use href="#play"/></svg>进入游戏</span>
+          </a>
+          <a class="board-link" aria-label="星蚀领域排行榜" title="星蚀领域排行榜" href="./leaderboard.html?board=starfall:hard#boards"><svg aria-hidden="true"><use href="#cup"/></svg></a>
+        </article>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <span>课间游戏厅</span>
+    <a href="#">回到顶部 ↑</a>
   </footer>
 
   <dialog id="auth-dialog" class="auth-dialog" aria-label="登录与账户">
@@ -418,5 +361,6 @@
   <script src="./js/api.js"></script>
   <script src="./js/password-toggle.js"></script>
   <script src="./js/account.js"></script>
+  <script src="./js/home.js"></script>
 </body>
 </html>

@@ -24,6 +24,9 @@ for (const [key, title] of GAMES) {
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`/${key}/`);
     await expect(page.locator('#game-topbar h1')).toHaveText(title);
+    const logo = page.locator('img.game-title-icon');
+    await expect(logo).toHaveAttribute('src', `../assets/arcade/icons/${key}.png`);
+    await logo.evaluate(image => image.decode());
     await expect(page.locator('#game-hud')).toContainText('鸡米花分');
     await expect(page.locator('#game-guest-tip')).toBeVisible();
     await expect(page.locator('#game-login-tag')).toBeVisible();

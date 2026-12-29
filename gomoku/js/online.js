@@ -253,10 +253,13 @@ window.setupGomokuOnline = function (render) {
   window.addEventListener('online', resume);
   window.addEventListener('pageshow', resume);
 
-  const code = new URLSearchParams(location.search).get('room');
+  const params = new URLSearchParams(location.search);
+  const code = params.get('room');
   if (/^[1-9]\d{5}$/.test(code)) {
     lobby('好友邀请你对弈，点击「加入房间」开始。');
     el('code').value = code;
     if (stored(code)) enter('state', code);
+  } else if (params.get('mode') === 'online') {
+    lobby();
   }
 };

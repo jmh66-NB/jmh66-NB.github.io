@@ -8,9 +8,9 @@
     <meta name="description" content="鸡你太美：20 秒点击挑战小游戏，来自 EatKun 开源项目。" />
     <meta charset="utf-8" />
     <meta name="viewport" content="initial-scale=1, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0, width=device-width,target-densitydpi=device-dpi" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%90%94%3C/text%3E%3C/svg%3E">
+    <link rel="icon" type="image/png" sizes="128x128" href="../assets/arcade/icons/eatkun.png">
     <link rel="stylesheet" href="./static/bootstrap.min.css">
-    <link href="./static/index.css" rel="stylesheet" type="text/css">
+    <link href="./static/index.css?v=2" rel="stylesheet" type="text/css">
     <script src="./static/createjs.min.js"></script>
     <script src="../js/config.js"></script>
     <script src="../js/arcade.js"></script>
@@ -32,21 +32,15 @@
         </div>
     </div>
     <div id="welcome" class="SHADE BOX-M">
-        <div class="welcome-bg FILL"></div>
-        <div class="FILL BOX-M" style="position:absolute;top:0;left:0;right:0;bottom:0;z-index:5;">
-            <div style="margin:0 8% 0 9%;">
-                <div style="font-size:2.6em; color:#FEF002;">鸡你太美！！！</div><br />
-                <div style="font-size:2.2em; color:#fff; line-height:1.5em;">
-                    从最底下鸡你太美开始<br />
-                    看看你20秒能多少分<br />
-                    手机端可能会出现贴图消失<br />
-                    属正常现象，等待一下即可<br />
-                </div>
-                <br />
+        <div class="welcome-content">
+            <div class="welcome-card">
+                <img src="../assets/arcade/eatkun.webp" width="478" height="268" alt="">
+                <h1>鸡你太美</h1>
+                <p>从最下方开始，依次点击目标。<br>20 秒内，你能点中多少个？</p>
                 <div id="btn_group" style="display: block;">
                     <button type="button" id="ready-btn" class="btn btn-primary loading btn-lg">开始鸡你太美</button>
-                    <br /><br />
-                    <button type="button" class="btn btn-secondary btn-lg" onclick="show_setting()">坤坤按键自定义</button> <a href="../leaderboard.html?board=eatkun#boards" class="btn btn-light">🏆 得分榜</a>
+
+                    <button type="button" class="btn btn-secondary btn-lg" onclick="show_setting()">自定义按键</button> <a href="../leaderboard.html?board=eatkun#boards" class="btn btn-light">得分榜</a>
                 </div>
                 <div id="setting" style="display: none;">
                     <!-- 排行榜相关字段已移除，保留按键自定义 -->

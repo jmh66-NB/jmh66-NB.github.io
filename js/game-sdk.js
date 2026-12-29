@@ -211,7 +211,6 @@
     const {
       gameKey,
       title,
-      icon,
       subtitle,
       boards = [],
       format,
@@ -225,7 +224,7 @@
         <div class="game-topbar-inner">
           <a class="game-back" href="../">← 返回小项目基地</a>
           <div class="game-title-wrap">
-            <span class="game-title-icon" aria-hidden="true">${escapeHtml(icon || '🎮')}</span>
+            <img class="game-title-icon" alt="" width="44" height="44" src="../assets/arcade/icons/${escapeHtml(gameKey)}.png">
             <div><h1>${escapeHtml(title || '小游戏')}</h1><p>${escapeHtml(subtitle || '')}</p></div>
           </div>
           <div class="game-topbar-actions">
