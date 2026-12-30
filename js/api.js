@@ -134,5 +134,8 @@
     sync(token, data) {
       return request('/sync', { method: 'POST', token, body: data });
     },
+    submitFeedback(token, payload) {
+      return request('/feedback', { method: 'POST', token, body: payload });
+    },
   };
 })();

@@ -145,6 +145,66 @@ function buildEmailChangedNoticeEmail(to, newEmail) {
   return { to, subject, text, html, newEmail, purpose: 'email-changed' };
 }
 
+function formatBeijingTime(date) {
+  try {
+    return new Intl.DateTimeFormat('zh-CN', {
+      timeZone: 'Asia/Shanghai',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    }).format(date);
+  } catch (error) {
+    return date.toISOString();
+  }
+}
+
+function buildFeedbackEmail(to, { user, category, content, submittedAt }) {
+  const safeCategory = escapeHtml(category || '其他');
+  const displayName = (user && user.displayName) || '';
+  const email = (user && user.email) || '';
+  const userId = user && user.id != null ? String(user.id) : '';
+  const safeName = escapeHtml(displayName || '未设置昵称');
+  const safeEmail = escapeHtml(email || '未知邮箱');
+  const safeUserId = escapeHtml(userId || '-');
+  const safeContent = escapeHtml(content || '');
+  const timeText = formatBeijingTime(submittedAt instanceof Date ? submittedAt : new Date());
+  const subject = `【鸡米花游戏网】新意见 · ${category || '其他'}`;
+  const text = [
+    '你好，站长：',
+    '',
+    '「鸡米花游戏网」意见箱收到一条新意见：',
+    '',
+    `分类：${category || '其他'}`,
+    `用户：${displayName || '未设置昵称'}（${email || '未知邮箱'}，ID ${userId || '-'}）`,
+    `时间：${timeText}（北京时间）`,
+    '',
+    '内容：',
+    content || '',
+    '',
+    '—— 鸡米花游戏网意见箱',
+  ].join('\n');
+
+  const html = [
+    '<div style="font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',\'Microsoft YaHei\',sans-serif;line-height:1.7;color:#1f2937">',
+    '<h2 style="color:#255de3">意见箱收到新意见</h2>',
+    '<p>「鸡米花游戏网」意见箱收到一条新意见：</p>',
+    '<table style="border-collapse:collapse;margin:0 0 14px">',
+    `<tr><td style="padding:3px 14px 3px 0;color:#6b7280">分类</td><td>${safeCategory}</td></tr>`,
+    `<tr><td style="padding:3px 14px 3px 0;color:#6b7280">用户</td><td>${safeName}（${safeEmail}，ID ${safeUserId}）</td></tr>`,
+    `<tr><td style="padding:3px 14px 3px 0;color:#6b7280">时间</td><td>${escapeHtml(timeText)}（北京时间）</td></tr>`,
+    '</table>',
+    `<div style="white-space:pre-wrap;word-break:break-word;padding:12px 14px;background:#f3f7ff;border:1px solid #dde6f6;border-radius:10px">${safeContent}</div>`,
+    '<p style="color:#6b7280;margin-top:18px">—— 鸡米花游戏网意见箱</p>',
+    '</div>',
+  ].join('');
+
+  return { to, subject, text, html, purpose: 'feedback', category, content, userEmail: email };
+}
+
 async function deliverEmail(message) {
   if (String(process.env.MAIL_TRANSPORT || '').toLowerCase() === 'capture') {
     capturedEmails.push(message);
@@ -201,4 +261,8 @@ export async function sendEmailChangeVerificationEmail({ to, verifyUrl, oldEmail
 
 export async function sendEmailChangedNotice({ to, newEmail }) {
   await deliverEmail(buildEmailChangedNoticeEmail(to, newEmail));
+}
+
+export async function sendFeedbackEmail({ to, user, category, content, submittedAt }) {
+  await deliverEmail(buildFeedbackEmail(to, { user, category, content, submittedAt }));
 }

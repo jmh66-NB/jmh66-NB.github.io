@@ -37,7 +37,7 @@ a { text-decoration: none; }
   align-items: center;
   gap: 9px;
 }
-.site-brand { font-size: 23px; font-weight: 900; letter-spacing: .03em; }
+.site-brand { font-size: 23px; font-weight: 900; letter-spacing: .03em; white-space: nowrap; flex: 0 0 auto; }
 .site-brand img { transition: transform .2s; }
 .site-brand:hover img { transform: rotate(-9deg); }
 .header-actions { gap: 30px; font-size: 15px; font-weight: 650; }
@@ -328,7 +328,8 @@ footer {
 }
 @media (max-width: 370px) {
   .header-actions { gap: 5px; }
-  .site-brand { font-size: 17px; }
+  .site-brand { font-size: 16px; gap: 4px; }
+  .site-brand img { width: 30px; }
   .account-btn { padding-inline: 9px; }
   .board-link { bottom: 22px; right: 0; }
   .game-slot p { font-size: 11px; }

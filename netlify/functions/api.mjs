@@ -25,6 +25,7 @@ import {
 import {
   sendEmailChangeVerificationEmail,
   sendEmailChangedNotice,
+  sendFeedbackEmail,
   sendPasswordResetEmail,
   sendVerificationEmail,
 } from '../lib/mail.mjs';
@@ -61,6 +62,12 @@ const EMAIL_SEND_COOLDOWN_MS = 60 * 1000;
 const EMAIL_SENDS_PER_HOUR = 5;
 const IP_SENDS_PER_HOUR = 20;
 const DEFAULT_PUBLIC_APP_URL = 'https://jmh66-nb.github.io';
+const FEEDBACK_CATEGORIES = ['游戏建议', '体验问题', '内容反馈', '其他'];
+const MAX_FEEDBACK_LENGTH = 600;
+const FEEDBACK_COOLDOWN_MS = 30 * 1000;
+// 站长邮箱：优先 FEEDBACK_TO，其次发信邮箱 SMTP_USER，最后回落到站长常用邮箱
+const DEFAULT_FEEDBACK_TO = '3370206634@qq.com';
+const feedbackLastSentAt = new Map();
 
 function toPublicUser(row) {
   return {
@@ -1120,6 +1127,63 @@ async function gamesLeaderboard(request) {
   return jsonResponse(await getBoardLeaderboard(boardKey, url.searchParams.get('limit') || 10), 200, request);
 }
 
+function getFeedbackRecipient() {
+  return String(
+    process.env.FEEDBACK_TO || process.env.SMTP_USER || DEFAULT_FEEDBACK_TO
+  ).trim() || DEFAULT_FEEDBACK_TO;
+}
+
+async function submitFeedback(request) {
+  const auth = await authenticate(request);
+  const body = await readJson(request);
+
+  const content = typeof body.content === 'string'
+    ? body.content.replace(/\r\n?/g, '\n').replace(/\u0000/g, '').trim()
+    : '';
+  if (!content) {
+    throw new ApiError(400, 'INVALID_FEEDBACK', '请填写意见内容');
+  }
+  if (content.length > MAX_FEEDBACK_LENGTH) {
+    throw new ApiError(400, 'INVALID_FEEDBACK', `意见内容不能超过 ${MAX_FEEDBACK_LENGTH} 字`);
+  }
+  const category = body.category == null ? '其他' : String(body.category);
+  if (!FEEDBACK_CATEGORIES.includes(category)) {
+    throw new ApiError(400, 'INVALID_FEEDBACK_CATEGORY', '意见分类不正确');
+  }
+
+  const userId = Number(auth.user.id);
+  const now = Date.now();
+  const last = feedbackLastSentAt.get(userId) || 0;
+  if (now - last < FEEDBACK_COOLDOWN_MS) {
+    throw new ApiError(429, 'FEEDBACK_TOO_FREQUENT', '提交太频繁了，请稍等一会儿再试');
+  }
+
+  try {
+    await sendFeedbackEmail({
+      to: getFeedbackRecipient(),
+      user: auth.user,
+      category,
+      content,
+      submittedAt: new Date(now),
+    });
+  } catch (error) {
+    console.error(
+      '[weather-api] feedback mail failed:',
+      error && error.code ? error.code : '',
+      error && error.message ? error.message : ''
+    );
+    throw new ApiError(503, 'FEEDBACK_SEND_FAILED', '意见发送失败，请稍后再试');
+  }
+
+  feedbackLastSentAt.set(userId, now);
+  if (feedbackLastSentAt.size > 500) {
+    for (const [id, sentAt] of feedbackLastSentAt) {
+      if (now - sentAt >= FEEDBACK_COOLDOWN_MS) feedbackLastSentAt.delete(id);
+    }
+  }
+  return jsonResponse({ ok: true }, 200, request);
+}
+
 const ROUTES = {
   'POST /gomoku': request => gomoku(request, roomStore, getRequestIp(request)),
   'GET /health': health,
@@ -1149,6 +1213,7 @@ const ROUTES = {
   'PUT /games/progress': gamesProgressPut,
   'DELETE /games/progress': gamesProgressDelete,
   'GET /games/leaderboard': gamesLeaderboard,
+  'POST /feedback': submitFeedback,
 };
 
 const VERCEL_PATH_PARAM = '__weather_path';

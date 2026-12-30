@@ -1654,6 +1654,109 @@ test('小游戏进度可保存、恢复与清除，并随账号导出与注销�
   assert.equal(Number(progress[0].n), 0);
 });
 
+test('意见箱：需登录，校验内容并把意见邮件发送到站长邮箱', async () => {
+  const anonymous = await call('/feedback', {
+    method: 'POST',
+    body: { category: '游戏建议', content: '希望增加更多双人小游戏' },
+  });
+  assert.equal(anonymous.status, 401);
+
+  const account = await register('feedback@example.com');
+  const before = getCapturedEmails().length;
+
+  const empty = await call('/feedback', {
+    method: 'POST',
+    token: account.token,
+    body: { category: '游戏建议', content: '   ' },
+  });
+  assert.equal(empty.status, 400);
+  assert.equal(empty.json.error.code, 'INVALID_FEEDBACK');
+
+  const tooLong = await call('/feedback', {
+    method: 'POST',
+    token: account.token,
+    body: { category: '游戏建议', content: '字'.repeat(601) },
+  });
+  assert.equal(tooLong.status, 400);
+  assert.equal(tooLong.json.error.code, 'INVALID_FEEDBACK');
+
+  const badCategory = await call('/feedback', {
+    method: 'POST',
+    token: account.token,
+    body: { category: '广告', content: '测试内容' },
+  });
+  assert.equal(badCategory.status, 400);
+  assert.equal(badCategory.json.error.code, 'INVALID_FEEDBACK_CATEGORY');
+  assert.equal(getCapturedEmails().length, before);
+
+  const ok = await call('/feedback', {
+    method: 'POST',
+    token: account.token,
+    body: { category: '游戏建议', content: '希望增加更多双人小游戏！' },
+  });
+  assert.equal(ok.status, 200, ok.text);
+  assert.deepEqual(ok.json, { ok: true });
+  const feedbackMails = getCapturedEmails().filter((mail) => mail.purpose === 'feedback');
+  assert.equal(feedbackMails.length, 1);
+  const mail = feedbackMails[0];
+  assert.equal(mail.to, '3370206634@qq.com');
+  assert.match(mail.subject, /鸡米花游戏网.*新意见.*游戏建议/);
+  assert.match(mail.text, /feedback@example\.com/);
+  assert.match(mail.text, /希望增加更多双人小游戏！/);
+  assert.match(mail.html, /希望增加更多双人小游戏！/);
+
+  // 同一账号 30 秒冷却
+  const again = await call('/feedback', {
+    method: 'POST',
+    token: account.token,
+    body: { category: '其他', content: '再发一条' },
+  });
+  assert.equal(again.status, 429);
+  assert.equal(again.json.error.code, 'FEEDBACK_TOO_FREQUENT');
+
+  // 可用 FEEDBACK_TO 指定收件邮箱，且内容在 HTML 邮件里会转义
+  const second = await register('feedback2@example.com');
+  const previousTo = process.env.FEEDBACK_TO;
+  process.env.FEEDBACK_TO = 'admin-test@example.com';
+  let xss;
+  try {
+    xss = await call('/feedback', {
+      method: 'POST',
+      token: second.token,
+      body: { category: '其他', content: '<img src=x onerror=alert(1)>' },
+    });
+  } finally {
+    if (previousTo === undefined) delete process.env.FEEDBACK_TO;
+    else process.env.FEEDBACK_TO = previousTo;
+  }
+  assert.equal(xss.status, 200, xss.text);
+  const last = getCapturedEmails().filter((item) => item.purpose === 'feedback').at(-1);
+  assert.equal(last.to, 'admin-test@example.com');
+  assert.ok(!last.html.includes('<img src=x'));
+  assert.ok(last.html.includes('&lt;img src=x onerror=alert(1)&gt;'));
+
+  // 邮件发送失败返回 503
+  const third = await register('feedback3@example.com');
+  const previousTransport = process.env.MAIL_TRANSPORT;
+  const previousUser = process.env.SMTP_USER;
+  process.env.MAIL_TRANSPORT = 'smtp';
+  delete process.env.SMTP_USER;
+  let failed;
+  try {
+    failed = await call('/feedback', {
+      method: 'POST',
+      token: third.token,
+      body: { category: '其他', content: '邮件失败测试' },
+    });
+  } finally {
+    process.env.MAIL_TRANSPORT = previousTransport || 'capture';
+    if (previousUser === undefined) delete process.env.SMTP_USER;
+    else process.env.SMTP_USER = previousUser;
+  }
+  assert.equal(failed.status, 503, failed.text);
+  assert.equal(failed.json.error.code, 'FEEDBACK_SEND_FAILED');
+});
+
 test('gomoku: seats, competing joins and moves, win, rematch, resignation and expiry', async () => {
   const a = 'a'.repeat(64);
   const b = 'b'.repeat(64);

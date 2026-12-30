@@ -1,0 +1,114 @@
+/* 首页意见箱弹窗：复用 account.css 的 auth-dialog / auth-field / auth-submit 基础样式 */
+
+.fb-dialog .auth-error {
+  margin-bottom: 12px;
+}
+
+.fb-guest {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fb-guest p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.fb-who {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.fb-who b {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.fb-field select,
+.fb-field textarea {
+  width: 100%;
+  padding: 10px 12px;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  outline: none;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+
+.fb-field select {
+  cursor: pointer;
+}
+
+.fb-field textarea {
+  min-height: 128px;
+  line-height: 1.65;
+  resize: vertical;
+}
+
+.fb-field textarea::placeholder {
+  color: var(--muted);
+  opacity: 0.78;
+}
+
+.fb-field select:focus,
+.fb-field textarea:focus {
+  background: var(--panel-solid);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.fb-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: -4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.fb-count {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fb-count.is-near {
+  color: var(--danger);
+  font-weight: 650;
+}
+
+.fb-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0 2px;
+  text-align: center;
+}
+
+.fb-done-icon {
+  font-size: 42px;
+  line-height: 1;
+}
+
+.fb-done-title {
+  margin: 6px 0 0;
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.fb-done-sub {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
