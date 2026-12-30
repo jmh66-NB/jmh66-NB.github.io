@@ -40,7 +40,10 @@ const files = new Map([
   ['/assets/arcade/gomoku.webp', 'image/webp'],
   ['/assets/arcade/icons/gomoku.png', 'image/png'],
   ['/assets/scenes/sea.webp', 'image/webp'],
-  ['/gomoku/assets/whale-girl.svg', 'image/svg+xml'],
+  ['/gomoku/js/whale.js', 'text/javascript'],
+  ['/gomoku/assets/run.webp', 'image/webp'],
+  ['/xixi/assets/maid.webp', 'image/webp'],
+  ['/xixi/assets/coast.webp', 'image/webp'],
 ]);
 
 const server = createServer(async (req, res) => {

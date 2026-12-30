@@ -7,8 +7,8 @@
   const statusEl = document.getElementById('status');
   const moveCountEl = document.getElementById('move-count');
   const tipsEl = document.getElementById('tips');
-  const fishCard = document.getElementById('fish-card');
-  const fishSpeechEl = document.getElementById('fish-speech');
+  const whale = window.GomokuWhale;
+  let marker, markerTimer;
   const undoBtn = document.getElementById('undo-btn');
   const restartBtn = document.getElementById('restart-btn');
   const modeSelect = document.getElementById('mode-select');
@@ -123,6 +123,15 @@
       ctx.beginPath();
       ctx.arc(margin + point[1] * cell, margin + point[0] * cell, Math.max(2, cell * 0.09), 0, Math.PI * 2);
       ctx.fill();
+    }
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '600 ' + Math.max(9,cell*.38) + 'px system-ui';
+    ctx.fillStyle = '#69411f';
+    for (let i = 0; i < SIZE; i++) {
+      const pos = margin + i*cell;
+      ctx.fillText(String.fromCharCode(65+i),pos,margin*.4);
+      ctx.fillText(i+1,margin*.4,pos);
     }
     ctx.restore();
   }
@@ -268,6 +277,13 @@
     drawGrid(geom);
     drawWinLine(geom);
     drawStones(geom);
+    if (marker && !online) {
+      ctx.beginPath();
+      ctx.arc(geom.margin+marker.col*geom.cell,geom.margin+marker.row*geom.cell,geom.cell*.51,0,Math.PI*2);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#007897';
+      ctx.stroke();
+    }
 
     if (state.hover && isPlayerTurn() && state.board[state.hover.row][state.hover.col] === EMPTY) {
       ctx.save();
@@ -287,31 +303,26 @@
     }
     let statusText = '轮到你了';
     let statusState = 'player';
-    let speech = '轮到你啦，我在看。';
-    let tip = '你执黑先手，点击棋盘交叉点落子，先连成五子获胜。';
+    let tip = state.lastMove ? '大肥鱼落在 ' + whale.coord(state.lastMove) + '，轮到你执黑。' : '点击交叉点落子，先连成五子就赢。';
 
     if (state.gameOver) {
       if (state.winner === BLACK) {
         statusText = '你赢了！';
         statusState = 'win';
-        speech = '哇，你赢了！这局算你厉害。';
         tip = '五子连珠！点「重开」再来一局，也可以「悔棋」回去继续下。';
       } else if (state.winner === WHITE) {
         statusText = '大肥鱼赢了';
         statusState = 'lose';
-        speech = '嘿嘿，这局我赢啦。';
         tip = '大肥鱼先连成了五子。点「重开」再挑战一次吧。';
       } else {
         statusText = '平局';
         statusState = 'draw';
-        speech = '棋盘满了，平局！';
         tip = '棋盘下满了，这一局平局。点「重开」再来一局。';
       }
     } else if (state.aiThinking) {
-      statusText = '大肥鱼思考中';
+      statusText = '大肥鱼落子中';
       statusState = 'thinking';
-      speech = '让我想想…';
-      tip = '大肥鱼正在思考，请稍等一下…';
+      tip = '黑棋落在 ' + whale.coord(state.lastMove) + '，等待白棋回应。';
     }
 
     statusEl.textContent = statusText;
@@ -319,8 +330,6 @@
     modeSelect.disabled = state.moves.length > 0;
     moveCountEl.textContent = state.moves.length + ' 手';
     tipsEl.textContent = tip;
-    fishSpeechEl.textContent = speech;
-    fishCard.classList.toggle('thinking', state.aiThinking);
     undoBtn.disabled = state.aiThinking || state.moves.length === 0;
     canvas.classList.toggle('can-play', isPlayerTurn());
   }
@@ -371,44 +380,45 @@
   function startAI() {
     state.aiThinking = true;
     state.hover = null;
+    whale.think();
     updateUI();
     draw();
 
-    const delay = modeSelect.value === 'easy' ? 500 : 650;
     state.aiTimer = window.setTimeout(function () {
       state.aiTimer = null;
-
-      if (state.gameOver) {
+      const move = AI.chooseMove(state.board, WHITE, BLACK, modeSelect.value);
+      if (!move) {
+        whale.cancel();
+        state.aiThinking = false;
+        state.gameOver = true;
+        state.winner = DRAW;
+        updateUI();
+        draw();
+        return;
+      }
+      const black = state.lastMove;
+      whale.run(move, geometryFor, function place() {
+        // 触盘帧绘制白子，等大肥鱼让开交叉点再交给玩家。
+        makeMove(move.row, move.col, WHITE);
+        whale.show(whale.readTurn(state.board,black,move,state.moves.length));
+        draw();
+      }, function ready() {
         state.aiThinking = false;
         updateUI();
         draw();
-        return;
-      }
-
-      const move = AI.chooseMove(state.board, WHITE, BLACK, modeSelect.value);
-      state.aiThinking = false;
-
-      if (!move) {
-        if (state.moves.length === SIZE * SIZE) {
-          state.gameOver = true;
-          state.winner = DRAW;
-        }
-        updateUI();
-        draw();
-        return;
-      }
-
-      makeMove(move.row, move.col, WHITE);
-      updateUI();
-      draw();
-    }, delay);
+      });
+    }, modeSelect.value === 'easy' ? 155 : 235);
   }
 
   function playPlayerMove(row, col) {
+    whale.cancel();
+    marker = null;
     makeMove(row, col, BLACK);
     state.hover = null;
 
     if (state.gameOver) {
+      if (state.winner === BLACK) whale.idle('lost');
+      else whale.show({kind:'draw',face:8,text:'满盘啦，平分一条小鱼干吧。'});
       updateUI();
       draw();
       return;
@@ -427,6 +437,9 @@
       state.aiTimer = null;
     }
 
+    whale.cancel();
+    marker = null;
+    whale.idle('undo');
     const removeCount = state.moves.length % 2 === 0 ? 2 : 1;
     for (let index = 0; index < removeCount && state.moves.length > 0; index += 1) {
       const move = state.moves.pop();
@@ -442,11 +455,16 @@
       ? { row: state.moves[state.moves.length - 1].row, col: state.moves[state.moves.length - 1].col }
       : null;
 
+    whale.dock(state.lastMove,geometryFor);
     updateUI();
     draw();
   }
 
   function resetGame() {
+    whale.cancel();
+    marker = null;
+    whale.dock(null,geometryFor);
+    whale.idle('reset');
     state.ranked = false;
     document.getElementById('rank-note').textContent = '';
     if (state.aiTimer) {
@@ -516,6 +534,13 @@
   window.addEventListener('resize', resizeCanvas);
   window.addEventListener('load', resizeCanvas);
 
+  whale.dock(null,geometryFor);
+  whale.interact(function highlight(point) {
+    clearTimeout(markerTimer);
+    marker = point;
+    draw();
+    markerTimer = setTimeout(() => { marker = null; draw(); },3200);
+  });
   resizeCanvas();
   updateUI();
 
@@ -528,6 +553,10 @@
       if (state.aiThinking) startAI();
     } else {
       if (!online) {
+        whale.cancel();
+        // 停靠途中切换模式时，已落下的白子不能在恢复时再下一次。
+        if (local.moves.length % 2 === 0) local.aiThinking = false;
+        marker = null;
         window.clearTimeout(local.aiTimer);
         local.aiTimer = null;
         local.hover = null;

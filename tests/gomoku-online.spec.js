@@ -13,7 +13,10 @@ test('人机模式保留思考中的对局、悔棋和重开', async ({ page }) 
   await page.goto(game);
   await page.selectOption('#mode-select', 'normal');
   await play(page, 7, 7);
+  await expect(page.locator('#runner')).toBeVisible();
   await page.click('#online-mode');
+  await expect(page.locator('#runner')).toBeHidden();
+  await expect(page.locator('#fish-card')).toBeHidden();
   await expect(page.locator('#lobby')).toBeVisible();
   await page.click('#local-mode');
   await expect(page.locator('#move-count')).toHaveText('2 手');
