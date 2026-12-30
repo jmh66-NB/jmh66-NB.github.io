@@ -26,6 +26,20 @@ test('首页右上角天气按钮可以进入天气页，首屏渲染完整', as
   await expect(page.locator('#offline-banner')).toBeHidden();
 });
 
+test('天气页顶部返回按钮可以回到项目基地', async ({ page }) => {
+  await page.goto('/weather/');
+  await expect(page.locator('.hero-name')).toHaveText('北京');
+
+  const back = page.locator('.back-btn');
+  await expect(back).toBeVisible();
+  await expect(back).toHaveText('返回项目基地');
+  await expect(back).toHaveAttribute('href', '../');
+  await back.click();
+
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('h1')).toHaveText('我的小项目基地');
+});
+
 test('切换 °C/°F 时天气与图表同步更新', async ({ page }) => {
   await page.goto('/weather/');
   await expect(page.locator('.hero-name')).toHaveText('北京');
