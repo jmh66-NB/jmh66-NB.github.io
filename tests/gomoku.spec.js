@@ -246,3 +246,61 @@ test('手机端漏防时可反击、复盘和悔棋，减少动态效果时直�
   await expect(page.locator('#move-count')).toHaveText('8 手');
   await expect(page.locator('#fish-speech')).toContainText('退回去');
 });
+
+test('白棋落子后大肥鱼沿木边移动，气泡跟随且 225 个交叉点都在画布上', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/gomoku/');
+  await page.evaluate(() => {
+    const moves = [[0,0],[14,14],[0,14],[14,0]];
+    window.GomokuAI.chooseMove = () => {
+      const [row,col] = moves.shift();
+      return {row,col};
+    };
+  });
+  async function bounds() {
+    await expect(page.locator('#portrait')).toBeVisible();
+    await expect(page.locator('#runner')).toBeHidden();
+    const result = await page.evaluate(() => {
+      const board = document.getElementById('board');
+      const box = board.getBoundingClientRect();
+      const pat = document.querySelector('#pat').getBoundingClientRect();
+      const bubble = document.querySelector('.bubble').getBoundingClientRect();
+      const group = document.querySelector('#companion').getBoundingClientRect();
+      let clear = 0;
+      const offset = n => box.width*(.075+n*.85/14);
+      for(let r=0;r<15;r++) for(let c=0;c<15;c++) {
+        if(document.elementFromPoint(box.x+offset(c),box.y+offset(r))===board) clear++;
+      }
+      return {
+        clear, x:pat.x, y:pat.y, bx:bubble.x, by:bubble.y,
+        outside:group.left>=box.right-.1 || group.bottom<=box.top+.1,
+        visible:group.left>=0 && group.right<=innerWidth && group.top>=0,
+      };
+    });
+    expect(result.clear).toBe(225);
+    expect(result.outside && result.visible).toBe(true);
+    return result;
+  }
+  await page.setViewportSize({width:1200,height:840});
+  await clickBoardCell(page,7,7);
+  await waitForPlayerTurn(page);
+  const top = await bounds();
+  await clickBoardCell(page,6,4);
+  await waitForPlayerTurn(page);
+  const bottom = await bounds();
+  expect(bottom.y-top.y).toBeGreaterThan(160);
+  expect(bottom.by-top.by).toBeGreaterThan(160);
+  await page.setViewportSize({width:320,height:720});
+  const right = await bounds();
+  await clickBoardCell(page,7,3);
+  await waitForPlayerTurn(page);
+  await clickBoardCell(page,9,9);
+  await waitForPlayerTurn(page);
+  const left = await bounds();
+  expect(right.x-left.x).toBeGreaterThan(120);
+  expect(left.bx-right.bx).toBeGreaterThan(30);
+  await page.click('#undo-btn');
+  expect((await bounds()).x).toBeCloseTo(right.x,0);
+  await page.click('#pat');
+  await expect(page.locator('#fish-speech')).toContainText('再摸一下');
+});

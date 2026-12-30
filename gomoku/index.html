@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" sizes="128x128" href="../assets/arcade/icons/gomoku.png">
   <link rel="preload" href="assets/run.webp" as="image">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/shore.css?v=fish1">
+  <link rel="stylesheet" href="css/shore.css?v=fish2">
 </head>
 <body>
   <div class="page">
@@ -60,7 +60,26 @@
         </div>
 
         <div class="board-holder">
-          <canvas id="board" class="board" width="600" height="600" role="img" aria-label="十五路五子棋棋盘，你执黑子"></canvas>
+          <div class="tabletop">
+            <canvas id="board" class="board" width="600" height="600" role="img" aria-label="十五路五子棋棋盘，你执黑子"></canvas>
+            <section id="fish-card" aria-label="对手大肥鱼">
+              <div id="companion">
+                <button type="button" id="pat" aria-label="摸摸大肥鱼的头" title="摸摸头">
+                  <span id="portrait" class="whale" aria-hidden="true"></span>
+                </button>
+                <div class="conversation">
+                  <div class="bubble">
+                    <div class="fish-name-row"><h2>大肥鱼</h2><span>执白</span></div>
+                    <p id="fish-speech" role="status">你先来。输了可别怪我尾巴挡了你的视线哦。</p>
+                  </div>
+                  <div class="replies" role="group" aria-label="回应大肥鱼">
+                    <button type="button" id="banter">放马过来</button>
+                    <button type="button" id="review">聊两句</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
         </div>
 
         <p class="tips" id="tips">你执黑先手，点击棋盘交叉点落子，先连成五子获胜。</p>
@@ -74,6 +93,7 @@
             <button id="undo-btn" class="btn" type="button" disabled>悔棋</button>
             <button id="restart-btn" class="btn" type="button">重开</button>
           </div>
+          <span class="howto" id="howto-title">轻点大肥鱼摸摸头，点「刚才那手？」复盘</span>
           <span class="turn-pill" aria-hidden="true">你执黑</span>
         </div>
       </section>
@@ -87,27 +107,6 @@
             <li>网络中断后会自动重试，也可刷新本页继续。请保留此标签页。</li>
             <li>双方同意再来一局后交换黑白。房间连续两小时无操作会过期。</li>
           </ul>
-        </section>
-        <section class="fish-card" id="fish-card" aria-label="对手大肥鱼">
-          <div class="cove">
-            <div class="fish-name-row"><h2>大肥鱼</h2><span>执白</span></div>
-            <button type="button" id="pat" aria-label="摸摸大肥鱼的头" title="摸摸头">
-              <span id="portrait" class="whale" aria-hidden="true"></span>
-            </button>
-          </div>
-          <div class="fish-info">
-            <p class="fish-speech" id="fish-speech" role="status">你先来。输了可别怪我尾巴挡了你的视线哦。</p>
-            <div class="replies" role="group" aria-label="回应大肥鱼">
-              <button type="button" id="banter">放马过来</button>
-              <button type="button" id="review">聊两句</button>
-            </div>
-          </div>
-        </section>
-
-        <section class="howto-card" aria-labelledby="howto-title">
-          <h2 id="howto-title">对弈小记</h2>
-          <p>横、竖、斜先连成五子就赢。红点标记最后一手，悔棋可退回自己落子前。</p>
-          <p>点大肥鱼摸摸头，或问她刚才那手棋。简单模式她偶尔会放水。</p>
         </section>
       </aside>
     </main>
@@ -131,8 +130,8 @@
   <script src="js/ai.js"></script>
   <script src="../js/config.js"></script>
   <script src="../js/arcade.js"></script>
-  <script src="js/online.js?v=2"></script>
-  <script src="js/whale.js?v=1"></script>
-  <script src="js/game.js?v=fish1"></script>
+  <script src="js/online.js?v=3"></script>
+  <script src="js/whale.js?v=2"></script>
+  <script src="js/game.js?v=fish2"></script>
 </body>
 </html>

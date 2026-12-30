@@ -5,7 +5,7 @@ window.setupGomokuOnline = function (render) {
   const main = document.querySelector('.game-layout');
   const subtitle = document.querySelector('.subtitle');
   const originalSubtitle = subtitle.textContent;
-  const localOnly = document.querySelectorAll('#ai-controls, .mode-field, #fish-card, [aria-labelledby="howto-title"]');
+  const localOnly = document.querySelectorAll('#ai-controls, .mode-field, #fish-card');
   const onlineOnly = document.querySelectorAll('#online-controls, #room-bar, #my-color, #room-help');
   const service = window.WEATHER_CONFIG?.arcadeBase;
   const api = (service || window.WEATHER_CONFIG?.apiBase)?.replace(/\/+$/, '');

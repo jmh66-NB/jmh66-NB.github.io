@@ -3,7 +3,7 @@
   --gold:#ffdc85; --muted:#cce7fc; --teal:#98f8ec; --cream:#fff;
 }
 body {background:#73bcf5 url(../../assets/scenes/sea.webp) center/cover fixed no-repeat}
-.page {padding:12px 0 18px; width:min(96%,calc(clamp(412px,100svh - 300px,640px) + 350px))}
+.page {padding:12px 0 18px; width:min(96%,calc(clamp(412px,100svh - 326px,640px) + 350px))}
 .page-head {padding:0; margin:0 0 12px}
 .page-head nav {display:flex; justify-content:space-between; align-items:center}
 .back-link,.page-foot,#rank-note:not(:empty) {color:white; background:#093057e8; padding:5px 14px; border-radius:24px; font-weight:650}
@@ -52,59 +52,73 @@ body {background:#73bcf5 url(../../assets/scenes/sea.webp) center/cover fixed no
 /* 大肥鱼的海边棋室 */
 .sidebar {grid-template-columns:1fr;align-items:start;gap:14px}
 .board {box-shadow:inset 0 0 0 2px #79441061,inset 0 0 0 5px #fff2ce5e,inset 0 0 42px #7f451622,0 4px 10px #011d3b75}
-#fish-card {padding:0;display:block;border-radius:20px}
-.cove {
-  position:relative;isolation:isolate;height:clamp(206px,100svh - 500px,304px);
-  background:linear-gradient(0deg,#09335f96,transparent 35%),url(../../xixi/assets/coast.webp) center 64%/cover;
+/* 本地棋盘向右延伸一段木边，交叉点和互动区分别占用独立的格子。 */
+.game-layout:has(#fish-card:not([hidden])) {grid-template-columns:minmax(0,1fr)}
+.sidebar:has(#room-help[hidden]) {display:none}
+.tabletop {position:relative;isolation:isolate}
+.tabletop:has(#fish-card:not([hidden])) {
+  --rail:322px;
+  display:grid;grid-template-columns:minmax(0,1fr) var(--rail);
+  background:url(../../xixi/assets/coast.webp) right center / auto 100% no-repeat;
+  border-radius:16px;overflow:hidden;
 }
-.cove::before {
-  content:"";position:absolute;bottom:12px;left:50%;width:50%;height:22px;
-  transform:translateX(-50%);border:2px solid #b5f9ffcb;border-radius:100%;
-  box-shadow:0 0 0 5px #b5f9ff45,inset 0 -5px 10px #ecffff5e;background:#0d70ba77;
+.tabletop:has(#fish-card:not([hidden]))::before {
+  content:"";position:absolute;inset:0 calc(var(--rail) - 86px) 0 0;z-index:-1;
+  border-radius:16px;box-shadow:inset 0 0 0 2px #79441061,inset 0 0 0 5px #fff2ce75,inset 0 0 42px #7f451622,5px 0 14px #02274b55;
+  background:
+    radial-gradient(circle at 30% 18%,#ffffff47,transparent 45%),
+    repeating-linear-gradient(2deg,#62371d0c 0 2px,transparent 2px 9px),
+    linear-gradient(135deg,#f3cd8d,#e5b26b 45%,#d49d52);
 }
-.fish-name-row {
-  position:absolute;top:12px;left:0;z-index:1;padding:4px 11px 4px 15px;
-  border-radius:0 18px 18px 0;background:#082b57e8;border:1px solid #ddfaffac;border-left:none;
-  box-shadow:0 2px 4px #25548133;font-size:12px;pointer-events:none;
+.tabletop:has(#fish-card:not([hidden])) .board {background:none;box-shadow:none}
+.howto {font-size:13px;color:#cde7f8}
+#fish-card {position:relative;--row:50%;--col:0%;--size:120px}
+#companion {
+  position:absolute;left:0;right:10px;top:clamp(93px,var(--row),100% - 93px);
+  transform:translateY(-50%);display:flex;align-items:center;gap:6px;
 }
-.fish-name-row h2 {color:white;font:bold 16px/1.6 system-ui;letter-spacing:1px}
-.fish-name-row span {display:inline-flex;align-items:center;gap:4px;color:#d8faff}
-.fish-name-row span::before {content:"";width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 36% 28%,white 15%,#c3d9ef 70%)}
 #pat {
-  position:absolute;left:50%;bottom:15px;transform:translateX(-50%);
-  height:87%;aspect-ratio:1;border:0;background:none;cursor:pointer;padding:0;touch-action:manipulation;
+  position:relative;flex:none;width:var(--size);aspect-ratio:1;
+  border:0;background:none;cursor:pointer;padding:0;touch-action:manipulation;
+}
+#pat:not(:disabled)::before {
+  content:"";position:absolute;width:65%;height:10%;bottom:0;left:18%;border-radius:50%;
+  background:#5c2d1455;filter:blur(2px);
 }
 #pat:disabled {cursor:default}
 .whale {display:block;width:100%;height:100%;background:url(../../xixi/assets/maid.webp) 0 0/400% 400% no-repeat}
 .whale.action-sheet {background-image:url(../assets/run.webp)}
-#portrait {filter:drop-shadow(0 4px 3px #04264a50);animation:fish-bob 3.2s ease-in-out infinite}
+#portrait {filter:drop-shadow(0 3px 2px #40200244);animation:fish-bob 3.2s ease-in-out infinite}
 #pat:enabled:hover #portrait {scale:1.04}
 #pat:enabled:active #portrait {scale:.96}
-#pat:focus-visible,.replies button:focus-visible {outline:3px solid var(--teal);outline-offset:2px}
-.fish-info {position:relative;padding:12px 14px 14px}
-#fish-speech {
-  position:relative;display:flex;align-items:center;min-height:72px;padding:10px 15px;
-  margin:0 0 12px;text-wrap:balance;background:linear-gradient(135deg,#fff,#dbf3ff);color:#10385d;
-  font-size:15px;font-weight:600;line-height:1.55;border-radius:15px;box-shadow:0 3px 0 #78c8ff66;
+#pat:focus-visible,.replies button:focus-visible {outline:3px solid #0386ac;outline-offset:2px}
+.conversation {flex:1;min-width:0;filter:drop-shadow(0 3px 6px #04264a5c)}
+.bubble {
+  --paper:#f6fcff;
+  position:relative;padding:10px 12px 12px;border-radius:16px;background:var(--paper);
+  box-shadow:0 3px 0 #a4daff;color:#10385d;
 }
-#fish-speech::before {
-  content:"";position:absolute;top:-8px;left:calc(50% - 10px);
-  border:10px solid transparent;border-top:none;border-bottom-color:#f2fbff;
+.bubble::before {
+  content:"";position:absolute;top:58%;left:-9px;border:10px solid transparent;
+  border-left:none;border-right-color:var(--paper);
 }
-:is([data-reaction="ignored"],[data-reaction="missed"],[data-reaction="fork"]) #fish-speech {
-  background:#fff2cc;color:#723d0d;box-shadow:0 3px 0 #f7b45580;
+.fish-name-row {display:flex;align-items:center;gap:8px;font-size:11px;color:#32678a}
+.fish-name-row h2 {color:#0c568b;font:bold 15px/1.55 system-ui;letter-spacing:1px}
+.fish-name-row span {display:inline-flex;align-items:center;gap:4px}
+.fish-name-row span::before {content:"";width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 36% 28%,white 15%,#c3d9ef 70%);border:1px solid #6c99b2}
+#fish-speech {margin:3px 0 0;font-size:14px;line-height:1.5;font-weight:600;text-wrap:pretty}
+#fish-card:is([data-reaction="ignored"],[data-reaction="missed"],[data-reaction="fork"],[data-reaction="away"],[data-reaction="four"]) .bubble {
+  --paper:#fff2cc;color:#723d0d;box-shadow:0 3px 0 #f7b455;
 }
-:is([data-reaction="ignored"],[data-reaction="missed"],[data-reaction="fork"]) #fish-speech::before {border-bottom-color:#fff2cc}
-.replies {display:flex;gap:9px}
+.replies {display:flex;gap:5px;margin-top:9px}
 .replies button {
-  flex:1;cursor:pointer;color:#e6faff;font-size:14px;font-weight:650;background:#195380;
-  padding:7px 3px;border-radius:14px;border:1px solid #92deff85;
+  flex:1;cursor:pointer;color:white;font-size:13px;font-weight:650;background:#0b4779;
+  padding:7px 1px;border-radius:12px;border:1px solid #e2f3ffbf;white-space:nowrap;
 }
 .replies button:first-child {background:#ffdf91;color:#463313;border-color:#ffefbe}
 .replies button:hover:enabled {filter:brightness(1.12)}
 .replies button:active:enabled {transform:translateY(1px)}
 .replies button:disabled {opacity:.65;cursor:default}
-.howto-card p {margin:7px 0 0;color:#d6ecff;font-size:14px;line-height:1.65}
 #runner,#splash {position:fixed;z-index:10;pointer-events:none;user-select:none;top:0;left:0}
 #runner {width:100px;height:100px;will-change:transform;filter:drop-shadow(0 3px 1px #4c371e55)}
 #runner[data-phase="run"]::before {
@@ -128,16 +142,31 @@ body {background:#73bcf5 url(../../assets/scenes/sea.webp) center/cover fixed no
   .page-head {padding:0;margin-bottom:8px}
   .game-layout {grid-template-columns:1fr;gap:8px}
   .sidebar {display:contents}
-  #fish-card {order:-1;display:grid;grid-template-columns:31% minmax(0,1fr);gap:0}
-  .cove {height:100%;min-height:131px}
-  .cove::before {bottom:6px;width:74%;height:11px}
-  #pat {height:auto;width:min(100%,105px);bottom:7px}
-  .fish-name-row {top:0;padding:2px 7px;gap:5px;font-size:10px;white-space:nowrap}
+  .howto {display:none}
+  .tabletop:has(#fish-card:not([hidden])) {
+    --rail:126px;grid-template-columns:minmax(0,1fr);grid-template-rows:var(--rail) auto;
+    background-position:center 62%;background-size:cover;
+  }
+  .tabletop:has(#fish-card:not([hidden]))::before {
+    inset:calc(var(--rail) - 32px) 0 0;box-shadow:inset 0 0 0 2px #79441061,inset 0 0 0 5px #fff2ce75,inset 0 0 42px #7f451622,0 -4px 8px #052d5238;
+  }
+  #fish-card {position:relative;grid-row:1;--size:clamp(78px,24vw,105px);--group:min(96%,var(--size) + 204px)}
+  #companion {
+    width:var(--group);top:auto;bottom:5px;right:auto;transform:none;
+    left:clamp(2%,calc(var(--col) - var(--size)/2),98% - var(--group));
+  }
+  #fish-card.right #companion {
+    flex-direction:row-reverse;
+    left:clamp(2%,calc(var(--col) + var(--size)/2 - var(--group)),98% - var(--group));
+  }
+  #pat {align-self:flex-end}
+  .bubble {padding:4px 10px 6px;border-radius:13px}
+  .bubble::before {top:57%;left:-7px}
+  #fish-card.right .bubble::before {left:auto;right:-7px;transform:rotate(180deg)}
   .fish-name-row h2 {font-size:13px}
-  .fish-info {padding:9px 10px}
-  #fish-speech {font-size:13px;min-height:68px;margin-bottom:8px;padding:6px 9px}
-  #fish-speech::before {left:-8px;top:44%;transform:rotate(-90deg)}
-  .replies button {font-size:13px;padding:6px 0}
+  #fish-speech {font-size:13px;line-height:1.34;margin-top:0}
+  .replies {margin-top:6px}
+  .replies button {padding:4px 0}
   #ai-controls {flex-wrap:nowrap;justify-content:space-between;padding:0 10px 10px}
   #ai-controls .control-buttons {width:auto}
   #ai-controls .btn {flex:none;padding:8px 18px}
@@ -146,9 +175,9 @@ body {background:#73bcf5 url(../../assets/scenes/sea.webp) center/cover fixed no
   .board-holder {padding:6px}
 }
 @media(max-width:365px) {
-  .head-main .fish-icon {display:none}
-  .fish-name-row span {font-size:0;gap:0}
-  .mode-switch button {padding-inline:8px}
-  #fish-speech {min-height:72px;line-height:1.45}
+  .head-main .fish-icon {width:26px;height:26px}
+  .head-main h1 {font-size:15px;letter-spacing:1px}
+  .mode-switch button {padding-inline:7px}
+  #fish-speech {font-size:12px}
   .status {font-size:12px}
 }

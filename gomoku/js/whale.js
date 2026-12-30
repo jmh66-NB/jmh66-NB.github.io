@@ -162,12 +162,25 @@
     pat.disabled = banter.disabled = review.disabled = active;
   }
 
+  // 角色和对话共用棋盘的木边。宽屏沿行移动，窄屏沿列移动并向空旷一侧展开。
+  let resting = null;
+  function align(row,col) {
+    card.style.setProperty('--row', (100*row)+'%');
+    card.style.setProperty('--col', (100*col)+'%');
+    card.classList.toggle('right',col > .5);
+  }
+  function dock(point,geometry) {
+    const {margin,cell} = geometry(1);
+    resting = point ? {row:margin+point.row*cell,col:margin+point.col*cell} : {row:.5,col:.1};
+    align(resting.row,resting.col);
+  }
   let animation, rippleTimer, loadingTimer;
   function cancel() {
     cancelAnimationFrame(animation);
     clearTimeout(loadingTimer);
     clearTimeout(rippleTimer);
     runner.hidden = splash.hidden = true;
+    if (resting) align(resting.row,resting.col);
     portrait.style.visibility = '';
     lock(false);
   }
@@ -177,22 +190,29 @@
     card.dataset.reaction = 'think';
     say(10,'让我瞧瞧……');
   }
-  function run(move,geometry,place,waits = 0) {
+  function run(move,geometry,place,ready,waits = 0) {
     // 首次加载稍等动作图，弱网或缺图时仍能继续对局。
     if (!sheet.complete && !reduced.matches && !document.hidden && waits < 10) {
-      loadingTimer = setTimeout(() => run(move,geometry,place,waits+1),80);
+      loadingTimer = setTimeout(() => run(move,geometry,place,ready,waits+1),80);
       return;
     }
     if (reduced.matches || !sheet.naturalWidth || document.hidden) {
+      dock(move,geometry);
       place();
       lock(false);
+      ready();
       return;
     }
-    const source = portrait.getBoundingClientRect();
+    const source = pat.getBoundingClientRect();
+    const from = resting;
+    const {margin,cell} = geometry(1);
+    const to = {row:margin+move.row*cell,col:margin+move.col*cell};
     const target = board.getBoundingClientRect();
     const time = Math.min(720, 480 + 0.35 * Math.hypot(
       source.x + source.width/2 - target.x - target.width/2,
       source.y + source.height/2 - target.y - target.height/2));
+    const ox = (source.x + source.width/2 - target.x)/target.width;
+    const oy = (source.y + source.height/2 - target.y)/target.height;
     const start = performance.now();
     let placed = false;
     portrait.style.visibility = 'hidden';
@@ -203,34 +223,39 @@
     function step(now) {
       // 逐帧用当前棋盘和头像的位置，手机转屏、滚动后仍然对准交叉点。
       const rect = board.getBoundingClientRect();
-      const home = portrait.getBoundingClientRect();
+      const t = Math.max(0,now-start);
+      const phase = t-time;
+      const run = phase < 0;
+      const parking = phase >= 305;
+      if (run) {
+        const f = t/time;
+        align(from.row + (to.row-from.row)*f, from.col + (to.col-from.col)*f);
+      } else if (!placed) align(to.row,to.col);
+      const home = run ? source : pat.getBoundingClientRect();
       const g = geometry(rect.width);
       const x = rect.left + g.margin + move.col*g.cell;
       const y = rect.top + g.margin + move.row*g.cell;
       const size = Math.min(114,Math.max(66,g.cell*3.55));
-      const hx = home.left + home.width/2;
-      const hy = home.top + home.height/2;
-      const dir = move.col >= 13 ? 1 : move.col < 2 || hx >= x ? -1 : 1;
+      const hx = run ? rect.x + ox*rect.width : home.left + home.width/2;
+      const hy = run ? rect.y + oy*rect.height : home.top + home.height/2;
+      const dir = move.col >= 13 ? 1 : move.col < 2 || ox >= to.col ? -1 : 1;
       // 第 11 帧白子中心在图格的 (75%, 88%)。
       const tx = x - dir*size*.25, ty = y - size*.38;
-      const t = Math.max(0,now-start);
-      const phase = t-time;
-      const run = phase < 0;
-      const returning = phase >= 305;
-      const p = run ? t/time : returning ? 1-Math.min(1,(phase-305)/220) : 1;
+      const p = run ? t/time : parking ? 1-Math.min(1,(phase-305)/220) : 1;
       const dx = hx + (tx-hx)*p;
-      const dy = hy + (ty-hy)*p - Math.sin(Math.PI*p)*(returning?60:22)
+      const dy = hy + (ty-hy)*p - Math.sin(Math.PI*p)*(parking?60:22)
         - (run ? Math.abs(Math.sin(t*Math.PI/175))*size*.065 : 0);
       const index = run ? Math.floor(t/52)%8 : phase<50 ? 8 : phase<110 ? 9 :
-        phase<235 ? 10 : phase<265 ? 11 : returning ? 13 : 12;
+        phase<235 ? 10 : phase<265 ? 11 : parking ? 13 : 12;
       frame(sprite,16+index);
-      runner.dataset.phase = run ? 'run' : returning ? 'return' : 'place';
+      runner.dataset.phase = run ? 'run' : parking ? 'park' : 'place';
       runner.dataset.frame = index;
-      const facing = returning ? (hx>tx?1:-1) : run && p < .92 ? (hx>x?-1:1) : dir;
+      const facing = parking ? (hx>tx?1:-1) : run && p < .92 ? (hx>x?-1:1) : dir;
       const scale = (size + (home.width-size)*Math.max(0,1-p*4))/100;
       runner.style.transform = 'translate3d('+(dx-50)+'px,'+(dy-50)+'px,0) scale('+facing*scale+','+scale+')';
       if (!placed && phase >= 235) {
         placed = true;
+        dock(move,geometry);
         place();
         splash.style.cssText = 'left:'+x+'px;top:'+y+'px;width:'+g.cell+'px';
         splash.hidden = false;
@@ -241,9 +266,10 @@
         runner.hidden = true;
         portrait.style.visibility = '';
         lock(false);
+        ready();
       }
     }
     animation = requestAnimationFrame(step);
   }
-  window.GomokuWhale = {interact,think,run,cancel,idle,readTurn,show,coord};
+  window.GomokuWhale = {interact,think,run,cancel,idle,readTurn,show,coord,dock};
 })();

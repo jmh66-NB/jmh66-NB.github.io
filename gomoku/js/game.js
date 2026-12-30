@@ -398,10 +398,12 @@
       }
       const black = state.lastMove;
       whale.run(move, geometryFor, function place() {
-        // 白子在触盘帧生效，回程不占用玩家的下一手。
+        // 触盘帧绘制白子，等大肥鱼让开交叉点再交给玩家。
         makeMove(move.row, move.col, WHITE);
-        state.aiThinking = false;
         whale.show(whale.readTurn(state.board,black,move,state.moves.length));
+        draw();
+      }, function ready() {
+        state.aiThinking = false;
         updateUI();
         draw();
       });
@@ -453,6 +455,7 @@
       ? { row: state.moves[state.moves.length - 1].row, col: state.moves[state.moves.length - 1].col }
       : null;
 
+    whale.dock(state.lastMove,geometryFor);
     updateUI();
     draw();
   }
@@ -460,6 +463,7 @@
   function resetGame() {
     whale.cancel();
     marker = null;
+    whale.dock(null,geometryFor);
     whale.idle('reset');
     state.ranked = false;
     document.getElementById('rank-note').textContent = '';
@@ -530,6 +534,7 @@
   window.addEventListener('resize', resizeCanvas);
   window.addEventListener('load', resizeCanvas);
 
+  whale.dock(null,geometryFor);
   whale.interact(function highlight(point) {
     clearTimeout(markerTimer);
     marker = point;
@@ -549,6 +554,8 @@
     } else {
       if (!online) {
         whale.cancel();
+        // 停靠途中切换模式时，已落下的白子不能在恢复时再下一次。
+        if (local.moves.length % 2 === 0) local.aiThinking = false;
         marker = null;
         window.clearTimeout(local.aiTimer);
         local.aiTimer = null;
