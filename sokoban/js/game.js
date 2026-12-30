@@ -1,11 +1,15 @@
 (() => {
   'use strict';
-  const LEVELS = window.SOKOBAN_LEVELS || [];
+  const LEVELS = SokobanGenerator.levels;
+  const lastLayouts = [];
+  let layout;
+  let nextTimer;
+  let gameId = 0;
   const boardKeys = LEVELS.map((_, i) => `sokoban:${String(i + 1).padStart(2, '0')}`);
   let activeLevel = 0;
   const sdk = window.GameSdk.setup({
     gameKey: 'sokoban', title: '推箱子', icon: '📦',
-    subtitle: '10 个由易到难的关卡，每关单独记录最快通关时间并上榜',
+    subtitle: '10 关随机地图，难度逐级提升，每关单独计时与排行',
     boards: LEVELS.map((_, i) => ({
       key: boardKeys[i], label: `第 ${i + 1} 关`, metric: 'time',
     })),
@@ -23,8 +27,9 @@
         <div id="g-entities" class="sokoban-entities"></div>
       </div>
       <div class="game-controls">
-        <button id="g-undo" class="game-btn" type="button">撤销一步</button>
-        <button id="g-reset" class="game-btn" type="button">重置本关</button>
+        <button id="g-undo" class="game-btn" type="button">撤销</button>
+        <button id="g-reset" class="game-btn" type="button">原图重置</button>
+        <button id="g-shuffle" class="game-btn primary" type="button">换一张</button>
       </div>
       <div class="game-dpad" aria-label="移动控制">
         <button class="up" data-dir="up" type="button">↑</button>
@@ -32,7 +37,7 @@
         <button class="down" data-dir="down" type="button">↓</button>
         <button class="right" data-dir="right" type="button">→</button>
       </div>
-      <p id="g-msg" class="game-message">把所有箱子推到目标点上即可通关；每关单独计时与排行。</p>
+      <p id="g-msg" class="game-message">正在准备随机地图…</p>
     </div>`;
 
   const boardEl = document.getElementById('g-board');
@@ -69,27 +74,32 @@
     return !rows.some((row) => row.includes('$'));
   }
   function validRows(data, levelText) {
-    if (!Array.isArray(data) || !data.length) return false;
+    if (!Array.isArray(data) || !data.length || typeof levelText !== 'string' || levelText.length > 200) return false;
     const origin = parseLevel(levelText);
     if (data.length !== origin.length) return false;
     const width = origin[0].length;
+    if (width < 3 || width > 12 || origin.some(row => row.length !== width)) return false;
     let players = 0;
     let boxes = 0;
     let goals = 0;
-    let originGoals = 0;
+    let initialBoxes = 0;
+    let initialPlayers = 0;
     for (let r = 0; r < origin.length; r += 1) {
       const row = data[r];
       if (!Array.isArray(row) || row.length !== width) return false;
       for (let c = 0; c < width; c += 1) {
         const ch = row[c];
+        const oc = origin[r][c];
+        if (typeof ch !== 'string' || ch.length !== 1 || !'# @+.$*'.includes(ch) || !'# @+.$*'.includes(oc)) return false;
+        if ((ch === '#') !== (oc === '#') || '.*+'.includes(ch) !== '.*+'.includes(oc)) return false;
+        if ('$*'.includes(oc)) initialBoxes++;
+        if ('@+'.includes(oc)) initialPlayers++;
         if (ch === '@' || ch === '+') players += 1;
         if (ch === '$' || ch === '*') boxes += 1;
         if (ch === '.' || ch === '*' || ch === '+') goals += 1;
-        const oc = origin[r][c];
-        if (oc === '.' || oc === '*' || oc === '+') originGoals += 1;
       }
     }
-    return players === 1 && boxes > 0 && goals === originGoals;
+    return players === 1 && initialPlayers === 1 && boxes > 0 && goals === boxes && boxes === initialBoxes;
   }
   function currentMs() {
     return elapsed + (startTime != null ? Date.now() - startTime : 0);
@@ -107,7 +117,7 @@
     levelLabel.textContent = `${activeLevel + 1} / ${LEVELS.length}`;
     movesEl.textContent = moves;
     timeEl.textContent = `${(currentMs() / 1000).toFixed(1)} 秒`;
-    renderLevels();
+    document.getElementById('g-undo').disabled = solved || !history.length;
   }
 
   function renderTerrain() {
@@ -207,6 +217,7 @@
 
   function renderFull() {
     renderTerrain();
+    renderLevels();
     updateHud();
     syncEntities({ animate: false });
   }
@@ -216,14 +227,17 @@
     syncEntities({ animate, pushed });
   }
 
-  function scheduleSave() {
-    if (solved) return;
+  function save() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      void sdk.saveProgress('sokoban', {
-        activeLevel, rows, moves, elapsed: currentMs(), cleared: [...cleared],
-      });
-    }, 450);
+    if (!layout) return;
+    void sdk.saveProgress('sokoban', {
+      activeLevel, layout, rows: rows.map(row => row.slice()), moves, elapsed: currentMs(), cleared: [...cleared],
+    });
+  }
+
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, 300);
   }
 
   function stopTicker() {
@@ -239,6 +253,7 @@
   }
 
   function win() {
+    const wonId = gameId;
     solved = true;
     stopTicker();
     const ms = Math.max(200, Math.round(currentMs()));
@@ -248,15 +263,15 @@
     void sdk.submitResult({
       gameKey: 'sokoban', boardKey: boardKeys[activeLevel], metric: 'time', value: ms,
     }).then((res) => {
-      if (!res.guest && res.improved) {
+      if (wonId === gameId && !res.guest && res.improved) {
         msgEl.textContent += ` · 新纪录，鸡米花分 +${res.jimihuaPoints}`;
       }
     }).catch(() => {});
-    const next = { activeLevel, rows, moves, elapsed, cleared: [...cleared] };
-    void sdk.saveProgress('sokoban', next);
+    save();
+    renderLevels();
     renderChange({ animate: true });
     if (activeLevel + 1 < LEVELS.length) {
-      setTimeout(() => {
+      nextTimer = setTimeout(() => {
         if (solved && activeLevel + 1 < LEVELS.length) switchLevel(activeLevel + 1);
       }, 1800);
     }
@@ -280,7 +295,7 @@
       if (rows[br] == null || ![' ', '.'].includes(rows[br][bc])) { bump(); return; }
       history.push(rows.map((row) => [...row]));
       rows[br][bc] = rows[br][bc] === '.' ? '*' : '$';
-      rows[r][c] = rows[r][c] === '.' ? '+' : '@';
+      rows[r][c] = target === '*' ? '+' : '@';
       rows[player[0]][player[1]] = rows[player[0]][player[1]] === '+' ? '.' : ' ';
       pushed = { r: br, c: bc };
     } else {
@@ -294,21 +309,29 @@
     else { renderChange({ animate: true, pushed }); scheduleSave(); }
   }
 
-  function switchLevel(index) {
+  function switchLevel(index, reset = false) {
     if (!LEVELS[index]) return;
+    clearTimeout(nextTimer);
     stopTicker();
+    gameId++;
     activeLevel = index;
-    rows = parseLevel(LEVELS[index]);
+    if (!reset) {
+      layout = SokobanGenerator.generate(index,lastLayouts[index]).layout;
+      lastLayouts[index] = layout;
+    }
+    rows = parseLevel(layout);
     history = [];
     moves = 0;
     elapsed = 0;
     solved = false;
-    msgEl.textContent = `第 ${index + 1} 关：把所有箱子推到圆点目标上。`;
+    const [,,count,,pushes] = LEVELS[index];
+    msgEl.textContent = layout === window.SOKOBAN_LEVELS[index] ? '旧版关卡 · 点击「换一张」挑战随机地图'
+      : `第 ${index + 1} 关 · ${count} 个箱子 · 最少推 ${pushes} 次`;
     msgEl.className = 'game-message';
     renderFull();
     scheduleSave();
     const tabs = document.querySelectorAll('.game-board-tab');
-    if (tabs[index]) tabs[index].click();
+    if (tabs[index] && !tabs[index].classList.contains('is-active')) tabs[index].click();
   }
 
   function undo() {
@@ -328,7 +351,10 @@
   });
   document.querySelectorAll('[data-dir]').forEach((btn) => btn.addEventListener('click', () => move(btn.dataset.dir)));
   document.getElementById('g-undo').addEventListener('click', undo);
-  document.getElementById('g-reset').addEventListener('click', () => switchLevel(activeLevel));
+  document.getElementById('g-reset').addEventListener('click', () => {
+    if (layout) switchLevel(activeLevel,true);
+  });
+  document.getElementById('g-shuffle').addEventListener('click', () => switchLevel(activeLevel));
   document.querySelectorAll('.game-board-tab').forEach((tab, index) => {
     tab.addEventListener('click', () => {
       if (index !== activeLevel) switchLevel(index);
@@ -359,28 +385,32 @@
   });
   boardEl.addEventListener('pointercancel', () => { tracking = false; });
 
-  window.addEventListener('visibilitychange', () => {
-    if (document.hidden && !solved && rows.length) {
-      void sdk.saveProgress('sokoban', { activeLevel, rows, moves, elapsed: currentMs(), cleared: [...cleared] });
-    }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && !solved) save();
   });
 
   void sdk.loadProgress('sokoban').then((saved) => {
-    cleared = new Set(saved && Array.isArray(saved.cleared) ? saved.cleared : []);
-    const savedLevel = saved && LEVELS[Number(saved.activeLevel) || 0];
-    if (saved && savedLevel && validRows(saved.rows, savedLevel)) {
-      activeLevel = Number(saved.activeLevel) || 0;
-      rows = saved.rows;
-      moves = Number(saved.moves) || 0;
-      elapsed = Number(saved.elapsed) || 0;
-      solved = isSolved();
-      renderFull();
-      const tabs = document.querySelectorAll('.game-board-tab');
-      if (tabs[activeLevel]) tabs[activeLevel].click();
-      msgEl.textContent = `已恢复第 ${activeLevel + 1} 关进度`;
-    } else if (saved && LEVELS[Number(saved.activeLevel) || 0]) {
-      activeLevel = Number(saved.activeLevel) || 0;
+    if (gameId) return;
+    cleared = new Set(Array.isArray(saved?.cleared) ? saved.cleared : []);
+    const index = Number(saved?.activeLevel);
+    activeLevel = Number.isInteger(index) && LEVELS[index] ? index : 0;
+    const original = saved?.layout ?? window.SOKOBAN_LEVELS[activeLevel];
+    if (!validRows(saved?.rows, original)) {
       switchLevel(activeLevel);
-    } else switchLevel(0);
+      return;
+    }
+    layout = lastLayouts[activeLevel] = original;
+    rows = saved.rows;
+    moves = Number(saved.moves) || 0;
+    elapsed = Number(saved.elapsed) || 0;
+    if (isSolved()) {
+      switchLevel((activeLevel+1) % LEVELS.length);
+    } else if (!moves) {
+      switchLevel(activeLevel);
+    } else {
+      renderFull();
+      document.querySelectorAll('.game-board-tab')[activeLevel]?.click();
+      msgEl.textContent = `已恢复第 ${activeLevel + 1} 关进度 · 原图重置可从头挑战`;
+    }
   });
 })();

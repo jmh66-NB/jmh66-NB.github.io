@@ -382,6 +382,7 @@ test('扫雷：响应式格子布局、波纹翻开与插旗动画，三档难�
 });
 
 test('推箱子：10 关可选，可移动与撤销且有滑动过渡', async ({ page }) => {
+  await page.addInitScript(() => { Math.random = () => 0; });
   await page.goto('/sokoban/');
   await expect(page.locator('.game-board-tab')).toHaveCount(10);
   await expect(page.locator('#g-levels [data-level]')).toHaveCount(10);
@@ -398,17 +399,27 @@ test('推箱子：10 关可选，可移动与撤销且有滑动过渡', async ({
 });
 
 test('推箱子：玩家从目标点上推开箱子不会擦掉目标点，箱子进洞变绿并通关', async ({ page }) => {
+  // 恢复旧版第 7 关存档，玩家正站在目标点 (6,1) 上。
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+    const rows = ['###########','#   # .$  #','#* # ##   #','#.    #  ##','#  ##     #',
+      '#$        #','#+#       #','#$ #      #','#    #    #','###########'].map(line=>line.split(''));
+    sessionStorage.setItem('game-guest:progress:sokoban',JSON.stringify({activeLevel:6,rows,moves:2}));
+  });
   await page.goto('/sokoban/');
-  // 第 7 关初始时玩家正站在目标点 (6,1) 上，向上推走箱子后目标点应保留
-  await page.locator('#g-levels [data-level="6"]').click();
+  await expect(page.locator('#g-msg')).toContainText('已恢复第 7 关');
   await expect(page.locator('#g-grid .is-target')).toHaveCount(4);
   await page.keyboard.press('ArrowUp');
-  await expect(page.locator('#g-moves')).toHaveText('1');
+  await expect(page.locator('#g-moves')).toHaveText('3');
   await expect(page.locator('#g-grid .is-target')).toHaveCount(4);
+  await expect.poll(() => page.evaluate(() => {
+    const state = JSON.parse(sessionStorage.getItem('game-guest:progress:sokoban'));
+    return state.rows[6][1];
+  })).toBe('.');
 
-  // 第 1 关向上一步把箱子推入目标点，应变色并判通关
+  // 使用已知种子的第 1 关，向上推两次后判定通关
   await page.locator('#g-levels [data-level="0"]').click();
-  await page.keyboard.press('ArrowUp');
+  for (const dir of ['Down','Left','Up','Up']) await page.keyboard.press('Arrow'+dir);
   await expect(page.locator('#g-msg')).toContainText('通关');
   await expect(page.locator('#g-entities .sokoban-box.is-on-goal')).toHaveCount(1);
 });
@@ -553,6 +564,10 @@ test('鸡米花总榜：游客可查看并看到登录上榜标签', async ({ pa
   await page.goto('/leaderboard.html');
   await expect(page.locator('h1')).toHaveText('鸡米花总榜');
   await expect(page.locator('#lb-login-tag')).toBeVisible();
-  await expect(page.locator('#lb-board-tabs [data-board]')).toHaveCount(31);
+  const boards = page.locator('#lb-board-tabs');
+  await expect(boards.locator('[data-board]')).toHaveCount(33);
+  await expect(boards.locator('[data-board="memory"]')).toHaveCount(1);
+  await expect(boards.locator('[data-board^="sokoban:"]')).toHaveCount(10);
+  await expect(boards.locator('[data-board^="naiwa:"]')).toHaveCount(2);
   await expect(page.locator('#lb-total-table')).toContainText('还没有人上榜');
 });
