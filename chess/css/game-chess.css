@@ -245,3 +245,26 @@
   .chess-game #g-board.is-shake,
   .chess-game #g-board.is-celebrate { animation: none; }
 }
+
+.console.chess-game .game-controls { flex-wrap: wrap; gap: 12px 8px; }
+.chess-game .strategy {
+  width: 100%; display: flex; align-items: center; gap: 12px;
+  font-size: 14px; font-weight: 700; color: var(--muted);
+}
+.chess-game .strategy select {
+  flex: 1; min-width: 0; font: inherit; color: var(--accent);
+  border: 1px solid #96462040; border-radius: 10px;
+  background: var(--soft); padding: 9px;
+}
+.chess-game .game-cell:is(.is-selected,.is-capture,.is-check,.is-last-to) {z-index: 4}
+.chess-game .game-cell .chess-mark {width: 94%;height: 94%}
+.chess-game .game-cell.is-last-to::before {
+  inset: 4%; border-width: 2px;
+  clip-path: polygon(0 0,25% 0,25% 25%,75% 25%,75% 0,100% 0,100% 100%,75% 100%,75% 75%,25% 75%,25% 100%,0 100%,0 75%,100% 75%,100% 25%,0 25%);
+}
+.chess-game .game-cell.is-last-from::before {inset: 31%;transform: rotate(45deg)}
+.chess-game .chess-piece .face {
+  box-shadow: 0 2px 0 #986638,0 4px 5px #130a0aaa,inset 0 2px 3px #fff8dd;
+  text-shadow: 0 1px 0 #ffffe0;
+}
+.chess-game .chess-piece .face::before {inset: 7%}

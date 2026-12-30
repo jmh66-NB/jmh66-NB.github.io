@@ -1,0 +1,58 @@
+:root {
+  --ink:#05294a; --deep:#124881; --panel:#083662ef; --line:#a8e8ff52;
+  --gold:#ffdc85; --muted:#cce7fc; --teal:#98f8ec; --cream:#fff;
+}
+body {background:#73bcf5 url(../../assets/scenes/sea.webp) center/cover fixed no-repeat}
+.page {padding:12px 0 18px; width:min(950px,96%)}
+.page-head {padding:0; margin:0 0 14px}
+.page-head nav {display:flex; justify-content:space-between; align-items:center}
+.back-link,.page-foot,#rank-note:not(:empty) {color:white; background:#093057e8; padding:5px 14px; border-radius:24px; font-weight:650}
+.back-link:hover {background:var(--ink)}
+.head-main,.board-card,.fish-card,.howto-card,#share-panel {
+  background:linear-gradient(150deg,#104c80f7,#062746f7);
+  border:1px solid #ddfbffc9;
+  box-shadow:inset 0 2px 0 #ffffff24,0 4px 0 #06315b44,0 12px 32px #032c5e36;
+}
+.head-main {align-items:center; margin-top:10px; padding:12px 18px; border-radius:18px}
+.head-main>div:first-child {display:grid; grid-template-columns:auto 1fr; align-items:center; column-gap:12px}
+.fish-icon {grid-row:1/3; border-radius:14px}
+.head-main h1 {font-size:23px; letter-spacing:2px}
+.subtitle {margin:2px 0 0; font-size:13px}
+.mode-switch {background:#04274a}
+.mode-switch button {padding:8px 16px; white-space:nowrap}
+.game-layout {grid-template-columns:minmax(0,clamp(390px,calc(100svh - 325px),600px)) minmax(264px,310px); gap:18px}
+.board-card {border-radius:19px}
+.board-holder {padding:10px}
+.hud {padding:9px 12px; background:#001b3c55; border-color:var(--line)}
+.status,.move-count,.tips {color:#e2f4ff}
+.hud .mode-select {background-color:#06305b}
+.controls {padding:0 14px 13px}
+.btn {background:#1b5683; color:white; border-color:#a7daff80}
+.btn:hover:not(.primary):not(:disabled) {background:#276b9f}
+.fish-card {grid-template-columns:102px 1fr; padding:15px}
+.fish-stage {width:102px; height:102px; background:radial-gradient(ellipse at 50% 80%,#95ecfa99,#359ae92b)}
+.fish-info h2,.howto-card h2 {color:#ffe197}
+.fish-speech,.mode-note,.howto-card li {color:#d8efff; font-size:14px}
+#lobby {text-align:center; width:min(460px,100%); padding:24px; margin:24px auto}
+#lobby .room-art {display:block; width:calc(100% + 48px); margin:-24px -24px 20px; height:166px; object-fit:cover; object-position:50% 42%}
+#lobby input {color:white; background:#041f3f}
+#lobby input::placeholder {color:#bddfee; letter-spacing:0}
+.page-foot {font-size:12px; width:fit-content; margin:18px auto}
+@media(max-width:750px) {
+ .page {width:min(540px,96%); padding-top:8px}
+ .head-main {flex-direction:column; gap:9px; padding:10px}
+ .head-main h1 {font-size:19px}
+ .fish-icon {width:40px; height:40px}
+ .head-main>div:first-child {display:flex; flex-wrap:wrap; justify-content:center}
+ .subtitle {display:none}
+ .game-layout,.sidebar {grid-template-columns:minmax(0,1fr)}
+ .mode-switch button {padding:7px 17px}
+ .hud {gap:5px}
+ .board-holder {padding:8px}
+ .status {font-size:13px}
+ .back-link {font-size:13px}
+ #lobby {margin:10px auto}
+ #lobby .room-art {height:130px}
+ .mode-select {font-size:12px}
+ .turn-pill {font-size:11px; padding:5px 8px}
+}

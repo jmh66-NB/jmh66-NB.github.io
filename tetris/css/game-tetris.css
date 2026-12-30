@@ -1,30 +1,197 @@
-/* 俄罗斯方块专属表现层样式，全部规则限定在 .tetris-game 作用域 */
-.tetris-game #g-canvas {
-  width: min(76vw, 300px);
-  height: auto;
-  aspect-ratio: 1 / 2;
-  border-radius: 16px;
-  background: #081120;
-  border: 1px solid rgba(255, 255, 255, .13);
-  box-shadow: 0 18px 44px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .03) inset;
+:root {
+  color-scheme:dark;
+  --text:#f6f6ff; --muted:#c1c5eb; --accent:#86f7ff; --line:#999cf144;
+  --gold:#ffe081; --glass:linear-gradient(155deg,#22205aeF,#100f33f5);
+  --mono:Consolas, 'Liberation Mono', monospace;
 }
-
-.tetris-game #g-canvas.is-shake { animation: tetrisShake .26s ease; }
-@keyframes tetrisShake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-4px); }
-  75% { transform: translateX(4px); }
+body {background:#100e35; font-family:'Microsoft YaHei',system-ui,sans-serif}
+body::before {content:""; position:fixed; inset:0; z-index:-1; background:url(../lake.webp) center/cover no-repeat}
+button {background:none; border:none; padding:0; touch-action:manipulation; user-select:none}
+button:disabled {cursor:default}
+button:focus-visible,a:focus-visible {outline:3px solid #97fffd; outline-offset:3px}
+.game-page {max-width:none; margin:auto; padding:0 0 32px}
+.game-topbar,.game-stage {background:none; box-shadow:none; border:none; border-radius:0; padding:0; margin:0; backdrop-filter:none}
+.game-topbar {padding:0 4vw; border-bottom:1px solid #b7aefa30; background:#09092166}
+.game-topbar-inner {height:70px; display:grid; grid-template-columns:1fr auto 1fr; margin:auto; max-width:1440px}
+.game-topbar-actions {justify-self:end; gap:18px; min-width:0}
+.game-title-wrap h1 {font-size:24px; letter-spacing:2px; -webkit-text-fill-color:#fff; text-shadow:0 3px #584494; white-space:nowrap}
+.game-title-wrap p {display:none}
+img.game-title-icon {width:40px; height:40px; box-shadow:none}
+.game-back,.game-nav-link {color:#f7f3ff; white-space:nowrap; width:max-content}
+.game-back:hover,.game-nav-link:hover {color:var(--gold)}
+.game-auth-chip {color:#d8d5ff; border:1px solid #beb4ff40; background:#302958a6; max-width:18vw; overflow:hidden; text-overflow:ellipsis}
+.game-stage {min-height:calc(100svh - 71px); display:grid; place-items:center; padding:20px 0 28px}
+.tetris-game {
+  --board:clamp(232px,min(39vw,calc(50svh - 75px)),366px);
+  --rail:clamp(168px,15vw,214px);
+  --gap:clamp(12px,1.6vw,24px);
+  display:grid; grid-template-columns:var(--rail) auto var(--rail); gap:0 var(--gap);
+  grid-template-rows:auto auto 1fr auto; align-items:start;
+  width:max-content; color:#ebedff; font-size:14px;
 }
-
-.tetris-game .game-info-row strong {
-  color: #f2e7cf;
-  font-variant-numeric: tabular-nums;
+.panel,.actions button,.pad button,.game-hud,.rules {
+  border-radius:16px; border:1px solid #aaa1ff82; background:var(--glass);
+  box-shadow:inset 0 2px #b7b1ff20,0 4px #080723ab,0 10px 24px #03041645;
 }
-
-@media (max-width: 420px) {
-  .tetris-game #g-canvas { width: min(72vw, 280px); }
+.panel {padding:clamp(14px,1.26vw,22px); text-align:left; width:100%}
+.panel h2,.panel-title {display:flex; align-items:center; justify-content:space-between; font-size:15px; font-weight:bold; letter-spacing:1px; color:#efefff}
+.panel small,.panel-title small {font:700 12px var(--mono); letter-spacing:1.8px; color:#aaa2ee}
+.stats {grid-area:1/1; margin-bottom:var(--gap)}
+#g-score {display:block; margin:6px 0 7px; font:bold clamp(32px,3.1vw,44px)/1.1 var(--mono); color:var(--gold); text-shadow:0 3px #a15650}
+#best .game-best-box {justify-content:space-between; font-size:13px}
+#best strong {font:bold 16px var(--mono); color:#ffebb2}
+.counts {display:flex; margin-top:12px; padding:12px 0 0; border-top:1px solid var(--line); color:var(--muted)}
+.counts span {display:grid; flex:1; gap:4px; font-size:13px}
+.counts strong {color:#84f2ed; font:bold 24px var(--mono)}
+.counts span:last-child strong {color:#fff}
+#progress {display:flex; gap:3px; margin:12px 0 4px}
+#progress i {flex:1; height:6px; border-radius:1px; background:#464373}
+#progress .lit {background:#67f4ea; box-shadow:0 0 6px #61f3ef99}
+#level-tip,#hold-tip {font:12px system-ui; letter-spacing:0; color:#bebde6}
+.reserve {grid-area:2/1; text-align:center}
+.slot {display:grid; place-items:center; background:#080b27a8; margin:10px 0 6px; border-radius:8px; border:1px solid #8582ca38; min-height:clamp(58px,9vh,92px)}
+.slot>* {grid-area:1/1}
+.slot canvas,#queue canvas {display:block; width:86px; height:auto; max-width:90%; margin:auto}
+#empty {font-size:24px; color:#8886cb}
+.reserve:disabled canvas {opacity:.48}
+.record {grid-area:3/1; align-self:center; font-size:13px; padding-block:11px; color:var(--muted)}
+.record span {display:flex; justify-content:space-between; align-items:center}
+.record span+span {margin-top:5px}
+.record b {font:bold 16px var(--mono); color:var(--text)}
+@media(max-height:655px),(max-width:760px),(pointer:coarse){.record {display:none}}
+.actions {grid-area:4/1; display:flex; gap:9px; align-self:end; margin-top:14px}
+.actions button,.pad button {border-radius:11px; flex:1; display:flex; align-items:center; justify-content:center; gap:5px; font-weight:bold; height:46px}
+.actions svg {width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round}
+.actions button:disabled {color:#a3a6c4}
+.well {
+  grid-area:1/2/5; position:relative; isolation:isolate; padding:8px;
+  border-radius:16px; background:linear-gradient(140deg,#9afaff,#867aff 42%,#dd95ff 92%);
+  box-shadow:0 0 0 2px #0d0d3b,0 6px 0 2px #181244,0 14px 48px #050422af,0 0 25px #847afe4d;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .tetris-game #g-canvas.is-shake { animation: none; }
+.well::before {content:""; position:absolute; inset:2px; background:linear-gradient(150deg,#263774,#251954); border-radius:14px; z-index:-1}
+#g-canvas {display:block; width:var(--board); height:calc(var(--board)*2); border-radius:8px; touch-action:manipulation; cursor:pointer}
+.cover {position:absolute; inset:8px; border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; background:#0c093abe; gap:12px}
+[data-state=ready] .cover {background:linear-gradient(transparent 20%,#140f40a6 40% 60%,transparent 77%); padding-bottom:7%}
+#ready {width:71%; overflow:visible; fill:#fcf5ff; filter:drop-shadow(0 4px #9366ec) drop-shadow(0 3px #341477)}
+#state-title {font-size:clamp(22px,2vw,30px); text-shadow:0 3px #6642bc; letter-spacing:2px}
+#g-msg {font-size:14px; color:#ece9ff; margin:0}
+#g-msg:empty {display:none}
+#g-start {display:flex; align-items:center; justify-content:center; gap:9px; width:64%; height:clamp(42px,5.8vh,56px);
+  background:linear-gradient(#ffed93,#ffc74f); color:#411e27; font-size:clamp(16px,1.4vw,19px); font-weight:900;
+  box-shadow:inset 0 3px #fff6c1,0 5px #d3743b,0 7px #30143e,0 0 28px #ffbf513b; border-radius:12px; margin:9px 0 3px}
+#g-start::before {content:""; border:7px solid transparent; border-left:12px solid; border-right:0}
+#enter-tip,#cancel {color:#ccc9f6; font-size:13px}
+#cancel {padding:6px 18px}
+.upcoming {grid-area:1/3; align-self:stretch; margin-bottom:var(--gap); display:flex; flex-direction:column}
+#queue {flex:1; display:grid; grid-template-rows:repeat(3,1fr); margin-top:8px; background:#080b278c; border-radius:9px}
+#queue canvas {width:76px}
+#queue canvas+canvas {border-top:1px solid var(--line); padding-top:5px}
+.keys {grid-area:2/3/5; display:flex; flex-direction:column; align-self:stretch; justify-content:space-between; gap:5px}
+.keys h2 {margin-bottom:4px}
+.keys div {display:flex; align-items:center; justify-content:space-between; color:#cac9ed; font-size:13px}
+.keys b {font-size:clamp(11px,.88vw,13px); color:#f5f4ff; background:#36336c; border:1px solid #9f96f04a; padding:0 6px; border-radius:5px; box-shadow:0 2px #0c0b2b}
+.keys i {font-style:normal; color:#a29cdf}
+.pad {display:none}
+.game-hud,.rules {max-width:800px; margin:12px auto; width:94%; padding:18px; font-size:14px}
+.game-hud-row {justify-content:flex-end}
+.game-hud-right {align-items:center}
+.game-guest-tip,.game-points {color:var(--gold)}
+.game-login-tag {background:#6d49c6}
+.game-board-head {color:#fff}
+.rules summary {cursor:pointer; font-weight:bold}
+.rules p {color:#d9dafa; margin-bottom:0}
+@media (hover:hover) {
+ .tetris-game button:not(:disabled):hover {filter:brightness(1.2); border-color:#9beefe}
+}
+.tetris-game button:not(:disabled):active {transform:translateY(2px)}
+@media(max-height:760px) {
+ .stats {padding:12px 15px}
+ .counts {margin-top:6px; padding-top:6px}
+ .panel {padding:12px}
+ #progress {margin-top:7px}
+ .keys {gap:3px}
+ .slot {min-height:52px}
+ .actions {margin-top:10px}
+ .actions button {height:40px}
+ .game-topbar-inner {height:56px}
+ .game-stage {min-height:calc(100svh - 57px); padding:14px 0 20px}
+ .tetris-game {--board:clamp(210px,min(39vw,calc(50svh - 59px)),320px)}
+}
+@media(max-width:760px),(pointer:coarse) {
+ .tetris-game {--board:clamp(172px,min(64vw,calc(50svh - 91px)),330px); --rail:clamp(86px,26vw,158px);
+   grid-template-columns:auto var(--rail); grid-template-rows:auto 1fr auto auto auto; gap:9px 10px; font-size:12px}
+ .well {grid-area:1/1/5; align-self:center; padding:5px; border-radius:12px}
+ .well::before {border-radius:10px}
+ .cover {inset:5px; gap:7px}
+ .keys,.panel small,#level-tip,#hold-tip,.game-title-wrap p,#enter-tip {display:none}
+ .stats {grid-area:1/2; margin:0}
+ .reserve {grid-area:3/2}
+ .upcoming {grid-area:2/2; margin:0}
+ .panel {padding:8px 9px; border-radius:11px}
+ .panel h2,.panel-title {font-size:12px; line-height:1.25}
+ #g-score {font-size:clamp(16px,4.8vw,28px); margin:4px 0; overflow-wrap:anywhere}
+ #best .game-best-box {font-size:10px; flex-wrap:wrap; gap:1px}
+ #best strong {font-size:11px}
+ .counts {margin-top:5px; padding-top:4px; gap:4px}
+ .counts span {font-size:10px; gap:0}
+ .counts strong {font-size:15px}
+ #progress {gap:1px; margin:6px 0 1px}
+ #progress i {height:4px}
+ #queue {margin-top:4px}
+ #queue canvas,.slot canvas {width:clamp(48px,14vw,78px)}
+ #queue canvas+canvas {padding-top:2px}
+ .slot {min-height:32px; margin:4px 0 0}
+ #empty {font-size:18px; line-height:1}
+ .actions {grid-area:4/2; gap:5px; margin:0}
+ .actions button {height:40px}
+ .actions span {position:absolute; clip-path:inset(50%)}
+ .actions svg {width:18px; height:18px}
+ .pad {grid-area:5/1/6/3; display:flex; gap:7px; padding-top:8px; touch-action:none}
+ .pad button {height:clamp(46px,7svh,66px); font-size:24px; touch-action:none}
+ .pad [data-act=rotate] {background:#6544bb; font-size:28px}
+ .pad [data-act=drop] {background:#ffdb77; font-size:15px; color:#291936}
+ .game-topbar-inner {height:56px; gap:0}
+ .game-stage {min-height:calc(100svh - 57px); padding:12px 0 20px}
+ .game-title-wrap {gap:6px}
+ .game-title-wrap h1 {font-size:17px; letter-spacing:1px}
+ img.game-title-icon {width:28px; height:28px}
+ .game-back,.game-nav-link {font-size:12px}
+ .game-auth-chip {display:none}
+ .game-guest-tip {white-space:normal}
+ .game-hud,.rules {padding:12px}
+ #g-msg {font-size:12px}
+}
+@media(max-height:568px) and (orientation:landscape) {
+ .game-topbar-inner {height:42px}
+ .game-stage {padding:7px 0 12px; min-height:calc(100svh - 43px)}
+ .tetris-game {--board:max(124px,calc(50svh - 36px)); --rail:122px; grid-template-columns:122px auto 122px; grid-template-rows:auto 1fr auto; gap:6px 12px}
+ .panel {padding:7px}
+ .well {grid-area:1/2/4; padding:5px}
+ .stats {grid-area:1/1; margin:0}
+ .reserve {grid-area:2/1; align-self:center}
+ .actions {grid-area:3/1}
+ .upcoming {grid-area:1/3/3; margin:0}
+ .pad {display:grid; grid-area:3/3; grid-template-columns:repeat(3,1fr); gap:4px; padding:0}
+ .pad button,.actions button {height:36px; font-size:17px}
+ .pad [data-act=rotate],.pad [data-act=drop] {font-size:16px}
+ .pad [data-act=drop] {grid-column:2/4}
+ .keys,#enter-tip,#level-tip,#hold-tip,.panel small {display:none}
+ #g-score {font-size:20px; margin:2px 0}
+ .counts strong {font-size:15px}
+ #queue canvas,.slot canvas {width:48px}
+ .slot {min-height:28px; margin:3px 0}
+ #g-start {width:82%; font-size:14px; height:35px}
+}
+@media(max-height:355px) and (orientation:landscape) {
+ .game-topbar-inner {height:34px}
+ .game-stage {min-height:0; padding:6px 0}
+ .panel {padding:4px 6px}
+ .panel-title,.panel h2 {font-size:11px}
+ .slot {margin:2px 0; min-height:24px}
+ #queue canvas,.slot canvas {width:41px}
+ #queue {margin-top:1px}
+ .well {align-self:center}
+ .actions button,.pad button {height:32px}
+ #g-msg {font-size:11px}
+ .counts {margin-top:2px; padding-top:1px}
 }

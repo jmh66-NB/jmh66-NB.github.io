@@ -40,21 +40,69 @@
     return String(value);
   }
 
-  function renderTabs() {
-    boardTabsEl.innerHTML = BOARD_GROUPS.map((group) => `
-      <span style="width:100%;text-align:left;font-size:12px;color:var(--muted);margin-top:8px;">${escapeHtml(group.group)}</span>
-      ${group.boards.map(([key, label]) =>
-        `<button type="button" class="game-level-btn ${key === activeBoard ? 'is-active' : ''}" data-board="${escapeHtml(key)}">${escapeHtml(label)}</button>`
-      ).join('')}`).join('');
-    boardTabsEl.querySelectorAll('[data-board]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        activeBoard = btn.dataset.board;
-        history.replaceState(null,'','?board='+encodeURIComponent(activeBoard)+'#boards');
-        renderTabs();
-        void loadBoard();
-      });
-    });
+  const titles = {
+    snake:'贪吃蛇', planes:'飞机大战', memory:'数字记忆', tetris:'俄罗斯方块',
+    '2048':'2048', minesweeper:'扫雷', sokoban:'推箱子', chess:'中国象棋',
+    tictactoe:'井字棋', gomoku:'五子棋', starfall:'星蚀领域',
+    huangtuanzi:'奶龙干饭记', eatkun:'鸡你太美',
+  };
+  const byGame = new Map();
+  for (const pair of ALL_BOARDS) {
+    const game = pair[0].split(':')[0];
+    if (!byGame.has(game)) byGame.set(game, []);
+    byGame.get(game).push(pair);
   }
+  const modeName = label => label.replace(/^(扫雷|井字棋|奶龙|象棋) · /,'');
+  function renderTabs() {
+    const game = activeBoard.split(':')[0];
+    const modes = byGame.get(game);
+    const picker = document.createElement('div');
+    picker.className = 'games';
+    picker.setAttribute('role','group');
+    picker.setAttribute('aria-label','选择游戏');
+    for (const [id, boards] of byGame) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.game = id;
+      button.setAttribute('aria-pressed', String(id === game));
+      button.innerHTML = '<img alt="" src="./assets/arcade/icons/'+id+'.png"><span>'+titles[id]+'</span>';
+      if (boards.length === 1 || id !== game) button.dataset.board = boards[0][0];
+      picker.append(button);
+    }
+    boardTabsEl.replaceChildren(picker);
+    // 每个榜单都有入口。切换游戏后展开当前游戏的难度和关卡。
+    for (const [id, boards] of byGame) {
+      if (boards.length === 1) continue;
+      const choices = document.createElement('div');
+      choices.className = 'modes';
+      choices.hidden = id !== game;
+      choices.setAttribute('role','group');
+      choices.setAttribute('aria-label',titles[id]+'榜单');
+      for (const [key, label] of boards.slice(choices.hidden ? 1 : 0)) {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.dataset.board = key;
+        option.textContent = modeName(label);
+        option.setAttribute('aria-pressed', String(key === activeBoard));
+        choices.append(option);
+      }
+      boardTabsEl.append(choices);
+    }
+    const label = modes.find(([key])=>key === activeBoard)[1];
+    document.getElementById('selection').textContent = titles[game] + (modes.length > 1 ? ' · ' + modeName(label) : '');
+    document.getElementById('play').href = './'+game+'/' + (activeBoard === 'gomoku:online' ? '?mode=online' : '');
+  }
+  boardTabsEl.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button || !button.dataset.board) return;
+    const selectedGame = button.dataset.game;
+    activeBoard = button.dataset.board;
+    history.replaceState(null,'','?board='+encodeURIComponent(activeBoard)+'#boards');
+    renderTabs();
+    const focus = selectedGame ? '.games [aria-pressed=true]' : '.modes [aria-pressed=true]';
+    boardTabsEl.querySelector(focus)?.focus({preventScroll:true});
+    void loadBoard();
+  });
 
   async function loadTotal() {
     try {
@@ -62,7 +110,7 @@
       if(legacy.status==='rejected' && arcade.status==='rejected')throw Error();
       document.getElementById('lb-warning').textContent=legacy.status==='rejected'?'账号榜暂不可用，当前只显示星客积分。':
         arcade.status==='rejected'?'星客榜暂不可用，当前只显示账号积分。':'';
-      const data={entries:[...(legacy.value?.entries||[]),...(arcade.value?.totals||[])]
+      const data={entries:[...(legacy.value?.entries||[]).map(e=>({...e,guest:false})),...(arcade.value?.totals||[]).map(e=>({...e,guest:true}))]
         .sort((a,b)=>b.totalPoints-a.totalPoints||b.boardCount-a.boardCount)
         .slice(0,50).map((item,i)=>({...item,rank:i+1}))};
       if (!data.entries.length) {
@@ -74,9 +122,9 @@
         <tbody>${data.entries.map((entry) => `
           <tr class="${currentUserId && Number(entry.userId) === Number(currentUserId) ? 'is-me' : ''}">
             <td class="game-rank">${entry.rank <= 3 ? ['🥇', '🥈', '🥉'][entry.rank - 1] : entry.rank}</td>
-            <td class="game-player">${escapeHtml(entry.displayName)}</td>
-            <td class="game-points">${entry.totalPoints}</td>
-            <td>${entry.boardCount}</td>
+            <td class="game-player">${escapeHtml(entry.displayName || '玩家')}<small>${entry.guest ? '星客' : '账号'}</small></td>
+            <td class="game-points">${Number(entry.totalPoints)}</td>
+            <td>${Number(entry.boardCount)}</td>
           </tr>`).join('')}</tbody>
       </table>`;
     } catch {
@@ -105,6 +153,7 @@
   }
 
   async function init() {
+    renderTabs();
     const session = await window.GameSdk.getSession();
     currentUserId = session.loggedIn && session.user ? session.user.id : null;
     const loggedIn = Boolean(session.loggedIn);
@@ -114,7 +163,6 @@
     guestTip.hidden = loggedIn;
     loginTag.hidden = loggedIn;
     loginTag.href = window.GameSdk.loginHref();
-    renderTabs();
     await Promise.all([loadTotal(), loadBoard()]);
   }
 

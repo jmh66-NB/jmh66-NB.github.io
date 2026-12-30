@@ -2,88 +2,24 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>页面不存在 · 我的小项目基地</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A0%3C/text%3E%3C/svg%3E">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>页面不存在 · 课间游戏厅</title>
+  <link rel="icon" href="/assets/arcade/controller.svg">
   <style>
-    :root {
-      color-scheme: light dark;
-      --bg: #f4f7f6;
-      --panel: #ffffff;
-      --text: #17201e;
-      --muted: #5c6b67;
-      --accent: #0f766e;
-      --line: #dbe7e4;
-    }
-
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #0c1211;
-        --panel: #131c1a;
-        --text: #ecf4f2;
-        --muted: #9aaba7;
-        --accent: #5eead4;
-        --line: #223430;
-      }
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      display: grid;
-      place-items: center;
-      min-height: 100vh;
-      margin: 0;
-      padding: 1.5rem;
-      font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-      color: var(--text);
-      background: var(--bg);
-    }
-
-    main {
-      width: min(32rem, 100%);
-      padding: 2rem;
-      border: 1px solid var(--line);
-      border-radius: 1rem;
-      background: var(--panel);
-      text-align: center;
-    }
-
-    .code {
-      margin: 0;
-      color: var(--accent);
-      font-size: 3rem;
-      font-weight: 700;
-      line-height: 1;
-    }
-
-    h1 {
-      margin: 1rem 0 0.5rem;
-      font-size: 1.3rem;
-    }
-
-    p {
-      margin: 0;
-      color: var(--muted);
-    }
-
-    a {
-      display: inline-block;
-      margin-top: 1.4rem;
-      padding: 0.55rem 1.1rem;
-      border-radius: 0.6rem;
-      background: var(--accent);
-      color: var(--panel);
-      font-weight: 600;
-      text-decoration: none;
-    }
+    * {box-sizing:border-box}
+    body {margin:0; display:grid; min-height:100svh; place-items:center; color:white; background:#0b0a35 url(/assets/scenes/space.webp) center/cover; font:16px/1.7 system-ui,sans-serif}
+    main {text-align:center; padding:20px; text-shadow:0 2px 5px #0c0c31}
+    .code {display:flex; align-items:center; justify-content:center; font:bold min(26vw,148px)/1 monospace; color:#fff4c5; margin:0; text-shadow:0 5px #f99b39,0 10px #722995}
+    img {width:min(30vw,180px); filter:drop-shadow(0 7px 0 #170c66); transform:rotate(-12deg)}
+    h1 {font-size:clamp(24px,5vw,36px); margin:24px 0 6px}
+    p {margin:0}
+    a {display:inline-block; background:#ffda69; color:#38204b; font-weight:bold; border-radius:13px; padding:12px 34px; margin-top:24px; box-shadow:inset 0 3px #fff6ad,0 4px #d2772b; text-decoration:none; text-shadow:none}
+    a:hover {background:#ffec95}
   </style>
 </head>
 <body>
   <main>
-    <p class="code">404</p>
+    <p class="code" aria-label="404">4<img src="/assets/arcade/controller.svg" alt="0">4</p>
     <h1>这个页面还不存在</h1>
     <p>可能是地址写错了，或者项目还没有上线。</p>
     <a href="/">返回首页</a>
