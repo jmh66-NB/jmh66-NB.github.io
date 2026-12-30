@@ -1,47 +1,120 @@
-/* 飞机大战表现层样式：全部限定在 .planes-game 作用域，不影响全站主题 */
-.planes-game {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+[data-game=planes] {--field:min(1120px,calc(148svh - 195px))}
+.game-stage {padding:14px}
+.game-stage .console {grid-template-columns:minmax(0,var(--field)) minmax(245px,280px);gap:16px}
+.planes-game .play-field {
+  display:flex;flex-direction:column;min-width:0;padding:10px;
+  background:linear-gradient(140deg,#192449fa,#0d0f30fa);
+  border-color:#99c9ff91;box-shadow:0 12px 44px #0405249e,inset 0 1px 2px #b8e4ff3b
 }
-
 .planes-game .planes-wrap {
-  position: relative;
-  width: min(100%, 420px, calc((100vh - 300px) * 0.75));
-  min-width: 220px;
-  aspect-ratio: 3 / 4;
-  margin: 12px auto;
-  border-radius: 16px;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, .12);
-  background: #07111f;
-  box-shadow: 0 18px 44px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .03) inset;
+  position:relative;width:100%;height:clamp(380px,calc(100svh - 172px),790px);
+  container-type:size;min-height:0;isolation:isolate;overflow:hidden;background:#050921;
+  border-radius:14px;outline:1px solid #80b8fa56
 }
-
 .planes-game .game-canvas {
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  margin: 0;
-  border-radius: 0;
-  background: #07111f;
-  touch-action: none;
-  cursor: crosshair;
+  display:block;width:100%;height:100%;margin:0;border-radius:0;touch-action:none;
+  cursor:crosshair;background:none
 }
-
-.planes-game .planes-wrap.is-shake {
-  animation: planes-shake .26s ease-in-out;
+.planes-game .game-info-row {
+  display:flex;gap:8px;align-items:center;padding:0 6px 10px;margin:0;justify-content:flex-start;
 }
-
-@keyframes planes-shake {
-  0%, 100% { transform: translateX(0); }
-  20% { transform: translateX(-5px); }
-  40% { transform: translateX(5px); }
-  60% { transform: translateX(-3px); }
-  80% { transform: translateX(3px); }
+.planes-game .game-info-row span {display:flex;gap:8px;align-items:center;flex:0 0 auto;padding:0 12px}
+.planes-game #g-score {font:800 23px/1.3 Consolas,monospace;color:white;min-width:3ch}
+.planes-game #g-lives {color:#ff96ad}
+.planes-game #g-wave {font-size:16px}
+.flight-tools {margin-left:auto;display:flex;gap:6px}
+.flight-tools button,.hangar button {
+  cursor:pointer;border:1px solid #999fff55;color:#e4ebff;border-radius:9px;
+  background:#393d704f;font:600 13px/1.25 system-ui;
+  min-height:36px;padding:0 12px;touch-action:manipulation
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .planes-game .planes-wrap.is-shake { animation: none; }
+.flight-tools #g-pulse {color:#98f8ff;background:linear-gradient(to right,#175474 var(--charge,100%),#252950 0)}
+.flight-tools button[aria-pressed=true] {background:#105e76;border-color:#64f4ff}
+.flight-tools button:hover,.hangar button:hover {border-color:#cbdfff}
+.console .game-controls {flex-wrap:wrap;gap:12px 8px}
+.hangar {width:100%;display:flex;gap:6px}
+.hangar button {flex:1;padding:7px 0;display:grid;place-items:center;gap:3px}
+.hangar canvas {width:42px;height:42px}
+.hangar small {color:#c5c6ff;font-weight:400}
+.hangar button[aria-pressed=true] {border-color:#77ebff;background:#16547e70;color:#a4ffff}
+.hangar button:disabled {opacity:.65}
+.hangar button[aria-pressed=true]:disabled {opacity:1}
+.console-controls {gap:12px;padding:16px}
+.console-controls .goal {font-size:13px}
+.planes-game .cover {height:112px}
+.flight-banner {
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;pointer-events:none;color:white;
+  background:#070b27aa;backdrop-filter:blur(3px);text-align:center
+}
+.flight-banner[hidden] {display:none}
+.flight-banner.ready {background:none;backdrop-filter:none}
+.flight-banner strong {font-size:clamp(28px,4vw,55px);letter-spacing:.12em;text-indent:.12em;text-shadow:0 4px 0 #343493,0 0 25px #6e9ffa}
+.flight-banner small {color:#8ef2ff;font:700 13px/1.8 Consolas,monospace;letter-spacing:.28em}
+.flight-banner button {
+  pointer-events:auto;background:linear-gradient(115deg,#9ffff7,#65bcff);
+  border:1px solid #ddffff;border-radius:30px;min-width:145px;padding:11px 24px;
+  box-shadow:0 3px 0 #3278bd,0 0 22px #57dbff55;color:#111846;
+  font:700 16px/1.25 system-ui;cursor:pointer;margin-top:22px
+}
+.flight-banner.ready small,.flight-banner.ready strong,.flight-banner.ready button {position:absolute;margin:0}
+.flight-banner.ready small {bottom:75%;font-size:clamp(10px,2.2cqh,14px)}
+.flight-banner.ready strong {bottom:61%;font-size:min(9cqw,9cqh,58px);line-height:1.6}
+.flight-banner.ready button {top:74%}
+.planes-game .play-field.expanded {
+  position:fixed;inset:0;z-index:1000;width:100%;height:100dvh;max-width:none;
+  border:0;border-radius:0;background:#090f29;padding:8px;
+  padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))
+}
+.play-field.expanded .planes-wrap {width:min(100%,170dvh);flex:1;aspect-ratio:auto}
+body:has(.expanded) {overflow:hidden}
+@media(max-width:1040px) {
+  .planes-game .game-info-row {gap:4px;padding-inline:0}
+  .planes-game .game-info-row span {padding:0 5px;gap:4px}
+  .flight-tools button {padding:0 7px;font-size:12px}
+}
+@media(max-height:730px) {
+  .planes-game .cover {height:76px}
+  .console-controls {gap:9px;padding:12px}
+  .hangar canvas {width:34px;height:34px}
+}
+@media(min-width:761px) and (max-width:880px) {
+  .planes-game .play-field:not(.expanded) .planes-wrap {height:clamp(360px,calc(100svh - 208px),735px)}
+}
+@media(max-width:760px) {
+  .game-stage {padding:10px 6px;min-height:auto}
+  .game-stage .console {grid-template-columns:minmax(0,560px);gap:10px}
+  .planes-game .play-field {padding:6px}
+  .planes-game .planes-wrap {height:auto;aspect-ratio:3/4;width:min(100%,max(280px,75svh - 107px))}
+  .console-controls {padding:0}
+  .planes-game .cover {display:none}
+  .planes-game .game-info-row {padding-bottom:6px}
+  .planes-game .game-info-row span {font-size:11px}
+  .planes-game #g-score {font-size:18px;min-width:0}
+  .planes-game #g-wave {font-size:13px}
+  .hangar {order:1}
+  .hangar button {display:flex;justify-content:center;gap:3px;font-size:12px}
+  .hangar canvas {width:28px;height:28px}
+}
+@media(max-width:520px),(min-width:761px) and (max-width:880px) {
+  .planes-game .game-info-row {flex-wrap:wrap;justify-content:space-around;gap:3px}
+  .planes-game .game-info-row span {justify-content:center;flex:1}
+  .flight-tools {width:100%;margin-top:3px}
+  .flight-tools button {flex:1;min-height:32px}
+}
+@media(orientation:landscape) and (max-height:530px) {
+  .game-stage {padding:6px}
+  .game-stage .console {grid-template-columns:minmax(0,1fr) 198px;gap:8px}
+  .planes-game .play-field {padding:5px}
+  .planes-game .game-info-row {padding:0 0 5px;flex-wrap:nowrap}
+  .planes-game .game-info-row span {display:flex;flex:0 0 auto;font-size:0;padding:2px}
+  .planes-game #g-wave,.planes-game #g-lives,.planes-game #g-score {font-size:13px}
+  .planes-game #g-lives::before {content:'♥'}
+  .flight-tools {width:auto;margin:0 0 0 auto;gap:3px}
+  .flight-tools button {flex:auto;min-height:29px;padding:0 5px;font-size:11px}
+  .planes-game .planes-wrap {aspect-ratio:auto;width:100%;height:calc(100svh - 111px)}
+  .hangar button {display:grid}
+  .hangar small,.console-side .cover {display:none}
+  .flight-banner.ready small {bottom:76%}
+  .flight-banner button {padding:6px 18px;font-size:14px}
 }

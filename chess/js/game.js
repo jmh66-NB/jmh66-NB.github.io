@@ -14,7 +14,8 @@
     <div class="chess-game">
       <div class="game-info-row"><span>难度 <strong id="g-diff">困难</strong></span><span>回合 <strong id="g-turn">红方先行</strong></span></div>
       <div id="g-board" class="game-grid-board"></div>
-      <div class="game-controls"><button id="g-undo" class="game-btn" type="button">悔棋</button><button id="g-restart" class="game-btn primary" type="button">重新开始</button></div>
+      <div class="game-controls">
+        <label class="strategy">AI 棋风<select id="g-style"><option value="mixed">多变 · 灵活布局</option><option value="attack">进攻 · 抢占中路</option><option value="guard">稳健 · 固守九宫</option></select></label><button id="g-undo" class="game-btn" type="button">悔棋</button><button id="g-restart" class="game-btn primary" type="button">重新开始</button></div>
       <p id="g-msg" class="game-message">红方为你，黑方为 AI。点击己方棋子再点目标格走子；将死或困毙对方即获胜。</p>
     </div>`;
 
@@ -26,11 +27,8 @@
     K: '帅', A: '仕', E: '相', H: '马', R: '车', C: '炮', P: '兵',
     k: '将', a: '士', e: '象', h: '马', r: '车', c: '炮', p: '卒',
   };
-  const VALUE = { K: 10000, A: 220, E: 220, H: 420, R: 900, C: 450, P: 110 };
-  const START = [
-    'rheakaehr', '.........', '.c.....c.', 'p.p.p.p.p', '.........',
-    '.........', 'P.P.P.P.P', '.C.....C.', '.........', 'RHEAKAEHR',
-  ];
+  const { START, sideOf, inCheck, legalMoves, allLegalMoves, applyMove, choose } = ChessEngine;
+  let replyTimer;
   let board = START.map((row) => row.split(''));
   let turn = 'r';
   let selected = null;
@@ -51,185 +49,6 @@
   let uid = 0;
   let lastMove = null;           // [fr, fc, tr, tc]，供 render 消费
   let lastMoveAt = null;         // [[fr, fc], [tr, tc]] 角标
-
-  const sideOf = (ch) => (ch === '.' ? null : ch === ch.toUpperCase() ? 'r' : 'b');
-  const inBoard = (r, c) => r >= 0 && r < 10 && c >= 0 && c < 9;
-  const inPalace = (r, c, side) => c >= 3 && c <= 5 && (side === 'r' ? r >= 7 && r <= 9 : r <= 2);
-  const crossedRiver = (r, side) => (side === 'r' ? r <= 4 : r >= 5);
-
-  function kingsFacing(b) {
-    let red = null; let black = null;
-    for (let r = 0; r < 10; r += 1) for (let c = 0; c < 9; c += 1) {
-      if (b[r][c] === 'K') red = [r, c];
-      if (b[r][c] === 'k') black = [r, c];
-    }
-    if (!red || !black || red[1] !== black[1]) return false;
-    const c = red[1];
-    const lo = Math.min(red[0], black[0]); const hi = Math.max(red[0], black[0]);
-    for (let r = lo + 1; r < hi; r += 1) if (b[r][c] !== '.') return false;
-    return true;
-  }
-
-  function inCheck(b, side) {
-    if (kingsFacing(b)) return true;
-    const king = side === 'r' ? 'K' : 'k';
-    let kr = -1; let kc = -1;
-    for (let r = 0; r < 10; r += 1) for (let c = 0; c < 9; c += 1) {
-      if (b[r][c] === king) { kr = r; kc = c; }
-    }
-    if (kr < 0) return true;
-    for (let r = 0; r < 10; r += 1) for (let c = 0; c < 9; c += 1) {
-      const ch = b[r][c];
-      if (sideOf(ch) === side) continue;
-      const moves = pseudoMoves(b, r, c);
-      if (moves.some(([tr, tc]) => tr === kr && tc === kc)) return true;
-    }
-    return false;
-  }
-
-  function pseudoMoves(b, r, c) {
-    const ch = b[r][c];
-    const side = sideOf(ch);
-    if (!side) return [];
-    const type = ch.toUpperCase();
-    const enemy = side === 'r' ? 'b' : 'r';
-    const out = [];
-    const add = (tr, tc) => {
-      if (!inBoard(tr, tc)) return false;
-      const target = b[tr][tc];
-      if (sideOf(target) !== side) out.push([tr, tc]);
-      return target === '.';
-    };
-
-    if (type === 'K') {
-      [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dr, dc]) => {
-        const tr = r + dr; const tc = c + dc;
-        if (inPalace(tr, tc, side)) add(tr, tc);
-      });
-    } else if (type === 'A') {
-      [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(([dr, dc]) => {
-        const tr = r + dr; const tc = c + dc;
-        if (inPalace(tr, tc, side)) add(tr, tc);
-      });
-    } else if (type === 'E') {
-      [[2,2],[2,-2],[-2,2],[-2,-2]].forEach(([dr, dc]) => {
-        const tr = r + dr; const tc = c + dc;
-        const ownSide = side === 'r' ? tr >= 5 : tr <= 4;
-        if (inBoard(tr, tc) && ownSide && b[r + dr / 2][c + dc / 2] === '.') add(tr, tc);
-      });
-    } else if (type === 'H') {
-      [[2,1,1,0],[2,-1,1,0],[-2,1,-1,0],[-2,-1,-1,0],
-       [1,2,0,1],[-1,2,0,1],[1,-2,0,-1],[-1,-2,0,-1]].forEach(([dr, dc, br, bc]) => {
-        if (inBoard(r + br, c + bc) && b[r + br][c + bc] === '.') add(r + dr, c + dc);
-      });
-    } else if (type === 'R' || type === 'C') {
-      for (const [dr, dc] of [[1,0],[-1,0],[0,1],[0,-1]]) {
-        let tr = r + dr; let tc = c + dc;
-        let screen = false;
-        while (inBoard(tr, tc)) {
-          const target = b[tr][tc];
-          if (!screen) {
-            if (target === '.') out.push([tr, tc]);
-            else {
-              if (type === 'C') screen = true;
-              else if (sideOf(target) === enemy) out.push([tr, tc]);
-              if (type === 'R') break;
-            }
-          } else if (target !== '.') {
-            if (sideOf(target) === enemy) out.push([tr, tc]);
-            break;
-          }
-          tr += dr; tc += dc;
-        }
-      }
-    } else if (type === 'P') {
-      const forward = side === 'r' ? -1 : 1;
-      add(r + forward, c);
-      if (crossedRiver(r, side)) { add(r, c - 1); add(r, c + 1); }
-    }
-    return out.filter(([tr, tc]) => inBoard(tr, tc) && sideOf(b[tr][tc]) !== side);
-  }
-
-  function legalMoves(b, r, c) {
-    const side = sideOf(b[r][c]);
-    if (!side) return [];
-    return pseudoMoves(b, r, c).filter(([tr, tc]) => {
-      const next = b.map((row) => [...row]);
-      next[tr][tc] = next[r][c];
-      next[r][c] = '.';
-      return !inCheck(next, side);
-    });
-  }
-
-  function allLegalMoves(b, side) {
-    const out = [];
-    for (let r = 0; r < 10; r += 1) for (let c = 0; c < 9; c += 1) {
-      if (sideOf(b[r][c]) !== side) continue;
-      for (const [tr, tc] of legalMoves(b, r, c)) out.push([r, c, tr, tc]);
-    }
-    return out;
-  }
-
-  function applyMove(b, move) {
-    const [r, c, tr, tc] = move;
-    const next = b.map((row) => [...row]);
-    next[tr][tc] = next[r][c];
-    next[r][c] = '.';
-    return next;
-  }
-
-  function evaluate(b) {
-    let score = 0;
-    for (let r = 0; r < 10; r += 1) for (let c = 0; c < 9; c += 1) {
-      const ch = b[r][c];
-      if (ch === '.') continue;
-      const v = VALUE[ch.toUpperCase()] || 0;
-      const adv = sideOf(ch) === 'r' ? (9 - r) : r;
-      score += (sideOf(ch) === 'r' ? 1 : -1) * (v + (ch.toUpperCase() === 'P' ? adv * 8 : 0));
-    }
-    return score;
-  }
-
-  function minimax(b, depth, alpha, beta, maximizing) {
-    const side = maximizing ? 'r' : 'b';
-    const moves = allLegalMoves(b, side);
-    if (!moves.length) return maximizing ? -100000 - depth : 100000 + depth;
-    if (depth === 0) return evaluate(b);
-    if (maximizing) {
-      let best = -Infinity;
-      for (const m of moves) {
-        best = Math.max(best, minimax(applyMove(b, m), depth - 1, alpha, beta, false));
-        alpha = Math.max(alpha, best);
-        if (beta <= alpha) break;
-      }
-      return best;
-    }
-    let best = Infinity;
-    for (const m of moves) {
-      best = Math.min(best, minimax(applyMove(b, m), depth - 1, alpha, beta, true));
-      beta = Math.min(beta, best);
-      if (beta <= alpha) break;
-    }
-    return best;
-  }
-
-  function aiMove() {
-    const moves = allLegalMoves(board, 'b');
-    if (!moves.length) return null;
-    if (difficulty === 'easy' && Math.random() < 0.4) {
-      return moves[Math.floor(Math.random() * moves.length)];
-    }
-    const depth = difficulty === 'hard' ? 2 : 1;
-    let best = -Infinity;
-    let bestMoves = [];
-    for (const m of moves) {
-      const score = minimax(applyMove(board, m), depth, -Infinity, Infinity, false)
-        + (Math.random() * 6 - 3);
-      if (score > best) { best = score; bestMoves = [m]; }
-      else if (score === best) bestMoves.push(m);
-    }
-    return bestMoves[Math.floor(Math.random() * bestMoves.length)];
-  }
 
   /* ---------------- 表现层：Canvas 静态棋盘 + DOM 复用棋子 ---------------- */
 
@@ -254,17 +73,19 @@
   // 移植自新版：真实棋盘线条、九宫斜线、兵炮位标记、楚河汉界（纯绘制）
   function drawLines() {
     if (!lctx || !cells.length) return;
-    const rect = boardEl.getBoundingClientRect();
-    const cell = cells[0].getBoundingClientRect().width;
-    if (!cell || !rect.width) return;
-    const pad = (rect.width - 9 * cell) / 2;
+    // 以实际点击区的中心画线，避免重复计算边框、内边距和小数格宽。
+    const rect = linesCanvas.getBoundingClientRect();
+    const first = cells[0].getBoundingClientRect();
+    if (!first.width || !rect.width || !rect.height) return;
+    const cell = (cells[8].getBoundingClientRect().left - first.left) / 8;
+    const row = (cells[81].getBoundingClientRect().top - first.top) / 9;
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     linesCanvas.width = Math.round(rect.width * dpr);
     linesCanvas.height = Math.round(rect.height * dpr);
-    lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    lctx.setTransform(linesCanvas.width/rect.width, 0, 0, linesCanvas.height/rect.height, 0, 0);
     const W = rect.width; const H = rect.height;
-    const px = (c) => pad + c * cell;
-    const py = (r) => pad + r * cell;
+    const px = (c) => first.left - rect.left + first.width/2 + c * cell;
+    const py = (r) => first.top - rect.top + first.height/2 + r * row;
     const line = (x1, y1, x2, y2) => {
       lctx.beginPath(); lctx.moveTo(x1, y1); lctx.lineTo(x2, y2); lctx.stroke();
     };
@@ -286,7 +107,7 @@
     const off = 0.2 * cell;
     lctx.strokeStyle = 'rgba(214, 178, 115, .35)';
     lctx.lineWidth = 1.2;
-    lctx.strokeRect(px(0) - off, py(0) - off, 8 * cell + 2 * off, 9 * cell + 2 * off);
+    lctx.strokeRect(px(0) - off, py(0) - off, 8 * cell + 2 * off, 9 * row + 2 * off);
 
     lctx.strokeStyle = 'rgba(206, 172, 112, .55)';
     lctx.lineWidth = 1.1;
@@ -299,7 +120,7 @@
 
     lctx.strokeStyle = 'rgba(222, 186, 122, .85)';
     lctx.lineWidth = 2;
-    lctx.strokeRect(px(0), py(0), 8 * cell, 9 * cell);
+    lctx.strokeRect(px(0), py(0), 8 * cell, 9 * row);
 
     lctx.strokeStyle = 'rgba(206, 172, 112, .55)';
     lctx.lineWidth = 1.1;
@@ -313,7 +134,7 @@
     lctx.lineWidth = 1.2;
     for (const [r, c] of marks) drawMarker(r, c);
 
-    lctx.fillStyle = 'rgba(206, 172, 112, .34)';
+    lctx.fillStyle = 'rgba(206, 172, 112, .70)';
     lctx.font = `700 ${Math.round(0.56 * cell)}px "KaiTi","STKaiti","Kaiti SC","SimSun","Noto Serif SC",serif`;
     lctx.textAlign = 'center';
     lctx.textBaseline = 'middle';
@@ -424,11 +245,10 @@
     const move = lastMove;
     lastMove = null;
     const count = board.flat().filter((ch) => ch !== '.').length;
-    if (pieceMap.size !== count) rebuildPieces(false);
-    else if (move) {
+    if (move) {
       lastMoveAt = [[move[0], move[1]], [move[2], move[3]]];
       syncPieces(move);
-    }
+    } else if (pieceMap.size !== count) rebuildPieces(false);
 
     const targets = new Set(); const captures = new Set();
     if (selected) {
@@ -439,6 +259,8 @@
     const checkedKing = over ? null : (inCheck(board, turn) ? findKingPos(turn) : null);
     cells.forEach((el) => {
       const r = Number(el.dataset.r); const c = Number(el.dataset.c); const k = `${r},${c}`;
+      const ch = board[r][c];
+      el.setAttribute('aria-label', `${r+1}行${c+1}列 ${ch === '.' ? '空位' : (sideOf(ch) === 'r' ? '红' : '黑') + GLYPH[ch]}`);
       el.classList.toggle('is-selected', !!selected && selected[0] === r && selected[1] === c);
       el.classList.toggle('is-target', targets.has(k));
       el.classList.toggle('is-capture', captures.has(k));
@@ -448,6 +270,7 @@
     });
     diffEl.textContent = DIFFS.find((d) => d.key === difficulty).label;
     turnEl.textContent = over ? '对局结束' : turn === 'r' ? '轮到你（红）' : 'AI 思考中（黑）';
+    document.getElementById('g-undo').disabled = busy || over || !history.length;
     drawLines();
     if (move && checkedKing) shakeBoard('is-shake');
   }
@@ -479,36 +302,45 @@
       selected = null;
       if (!allLegalMoves(board, 'b').length) { finish(true); return; }
       turn = 'b';
-      busy = true;
+      queueReply();
       render();
       void saveState();
-      setTimeout(() => {
-        const move = aiMove();
-        if (move) {
-          history.push({ board: board.map((row) => [...row]), turn });
-          lastMove = move;
-          board = applyMove(board, move);
-        }
-        busy = false;
-        if (!allLegalMoves(board, 'r').length) { finish(false); return; }
-        turn = 'r';
-        render();
-        void saveState();
-      }, 180);
       return;
     }
     if (sideOf(ch) === 'r') { selected = [r, c]; render(); }
     else { selected = null; render(); }
   }
 
+  const styleEl = document.getElementById('g-style');
+  styleEl.addEventListener('change', saveState);
+
+  function queueReply() {
+    clearTimeout(replyTimer);
+    busy = true;
+    replyTimer = setTimeout(() => {
+      if (over || turn !== 'b') return;
+      lastMove = choose(board, difficulty, styleEl.value, history);
+      busy = false;
+      if (!lastMove) { finish(true); return; }
+      if (history.length) history.push({ board, turn });
+      board = applyMove(board, lastMove);
+      turn = 'r';
+      if (!allLegalMoves(board, 'r').length) { finish(false); return; }
+      msgEl.textContent = inCheck(board, 'r') ? '将军！请先解围。' : '金色角标标出黑方上一步的起点和落点。';
+      render();
+      void saveState();
+    }, 400);
+  }
+
   async function saveState() {
     if (over) return;
     await sdk.saveProgress('chess', {
-      board: board.map((row) => row.join('')), turn, difficulty,
+      board: board.map((row) => row.join('')), turn, difficulty, style: styleEl.value,
     });
   }
 
   function reset() {
+    clearTimeout(replyTimer);
     board = START.map((row) => row.split(''));
     turn = 'r'; selected = null; history = []; busy = false; over = false;
     lastMove = null; lastMoveAt = null;
@@ -523,7 +355,7 @@
 
   document.getElementById('g-restart').addEventListener('click', reset);
   document.getElementById('g-undo').addEventListener('click', () => {
-    if (busy || !history.length) return;
+    if (busy || over || !history.length) return;
     const prev = history.pop();
     if (turn === 'r' && history.length) {
       // 回退到玩家上一步之前，连 AI 应手一起撤销
@@ -532,6 +364,7 @@
     } else {
       board = prev.board; turn = prev.turn;
     }
+    msgEl.textContent = '已悔棋，轮到红方。';
     over = false; selected = null; lastMove = null; lastMoveAt = null;
     rebuildPieces(false);
     render();
@@ -551,20 +384,17 @@
       difficulty = saved.difficulty === 'easy' ? 'easy' : 'hard';
       selected = null; busy = false; over = false;
       lastMove = null; lastMoveAt = null;
+      styleEl.value = ['attack','guard'].includes(saved.style) ? saved.style : 'mixed';
       msgEl.textContent = '已恢复上次对局';
+      if (turn === 'b') queueReply();
       rebuildPieces(false);
       render();
       const tab = Array.from(document.querySelectorAll('.game-board-tab'))
         .find((b) => b.dataset.board === `chess:${difficulty}`);
       if (tab) tab.click();
-      if (turn === 'b') {
-        busy = true;
-        setTimeout(() => {
-          const move = aiMove();
-          if (move) { lastMove = move; board = applyMove(board, move); }
-          busy = false; turn = 'r'; render();
-        }, 200);
-      }
-    } else reset();
+    } else {
+      reset();
+      document.querySelector('.game-board-tab[data-board="chess:hard"]')?.click();
+    }
   });
 })();
