@@ -1,4 +1,4 @@
-/* 黄团子干饭记 · 站点版
+/* 奶龙干饭记 · 站点版
  * 原单文件游戏逻辑保持不动，外层换成站点外壳：
  *  - 顶栏 / 我的最佳 / 本项前十榜 由 GameSdk 渲染
  *  - 本局得分结算时提交到 huangtuanzi 榜（score，越大越好）
@@ -13,9 +13,9 @@
 
   var sdk = window.GameSdk.setup({
     gameKey: GAME_KEY,
-    title: '黄团子干饭记',
+    title: '奶龙干饭记',
     subtitle: 'EAT · GROW · DODGE',
-    boards: [{ key: BOARD_KEY, label: '黄团子干饭记 · 经典', metric: METRIC }],
+    boards: [{ key: BOARD_KEY, label: '奶龙干饭记 · 经典', metric: METRIC }],
     metric: METRIC
   });
 
@@ -31,10 +31,10 @@
             <div class="htz-stat"><span>体型</span><b id="shape" class="htz-gold">小胃口</b></div>
           </div>
           <div class="htz-screen" id="canvasWrap">
-            <canvas id="game" aria-label="黄团子干饭记游戏画面"></canvas>
+            <canvas id="game" aria-label="奶龙干饭记游戏画面"></canvas>
             <div class="htz-overlay" id="overlay">
-              <img class="htz-overlay-icon" id="ovIcon" alt="黄团子" src="./assets/pose2.png">
-              <div class="htz-overlay-title" id="ovTitle">黄团子干饭记</div>
+              <img class="htz-overlay-icon" id="ovIcon" alt="奶龙" src="./assets/pose2.png">
+              <div class="htz-overlay-title" id="ovTitle">奶龙干饭记</div>
               <p class="htz-overlay-sub" id="ovSub"></p>
               <button class="htz-btn htz-primary" id="ovBtn" type="button">开始干饭</button>
             </div>
@@ -999,7 +999,7 @@
   updateHUD();
   setPauseBtn();
   setOverlayIcon('stand');
-  ovTitle.textContent = '黄团子干饭记';
+  ovTitle.textContent = '奶龙干饭记';
   ovSub.innerHTML = '<span class="food">🍔 美食</span>：吃下去加分、越长越胖（好接但跑不快）<br><span class="chili">🌶️ 辣椒</span>：辣到掉一颗心（3 颗心掉光就结束）<br><span class="veg">🥦 西兰花</span>：变瘦扣分、断连击<br>漏掉美食会断连击 · 连续吃有连击加分';
   ovBtn.textContent = '开始干饭';
   overlay.classList.remove('is-hidden');
