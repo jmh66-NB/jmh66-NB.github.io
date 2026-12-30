@@ -348,6 +348,15 @@
   filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .45));
 }
 
+@keyframes htzCryBob {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-4px) rotate(2deg); }
+}
+.htz-avatar.is-crying .htz-overlay-icon { animation: htzCryBob 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .htz-avatar.is-crying .htz-overlay-icon { animation: none; }
+}
+
 .htz-overlay-title {
   font-size: 22px;
   font-weight: 900;

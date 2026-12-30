@@ -112,6 +112,7 @@
   var heartsEl = document.getElementById('hearts');
   var shapeEl = document.getElementById('shape');
   var overlay = document.getElementById('overlay');
+  var avatarEl = document.querySelector('.htz-avatar');
   var ovIcon = document.getElementById('ovIcon');
   var ovTitle = document.getElementById('ovTitle');
   var ovSub = document.getElementById('ovSub');
@@ -125,7 +126,8 @@
   var POSE_URL = {
     eat: './assets/pose1.png',   // 扎马步举手
     stand: './assets/pose2.png', // 侧身捧肚站立
-    hurt: './assets/pose3.png'   // 抱臂
+    hurt: './assets/pose3.png',  // 抱臂
+    cry: './assets/cry.png'      // 辣哭擦泪（生命归零结算）
   };
   var SPR = {};
   function loadPose(key, url, w, h) {
@@ -151,7 +153,7 @@
   loadPose('eat', POSE_URL.eat, 173.6, 210);     // 原图 219x265 → 高 210
   loadPose('stand', POSE_URL.stand, 110.7, 204); // 原图 133x245 → 高 204
   loadPose('hurt', POSE_URL.hurt, 126.3, 183);   // 原图 185x268 → 高 183（半身照，头部同比例）
-  var OVERLAY_ICON = { stand: POSE_URL.stand, hurt: POSE_URL.hurt };
+  var OVERLAY_ICON = { stand: POSE_URL.stand, hurt: POSE_URL.hurt, cry: POSE_URL.cry };
   function setOverlayIcon(key) { ovIcon.src = OVERLAY_ICON[key] || POSE_URL.stand; }
 
   var dpr = Math.min(window.devicePixelRatio || 1, 3);
@@ -611,6 +613,7 @@
     player.scale = 1; player.chew = 0; player.hurt = 0; player.step = 0; player.dust = 0;
     keys.left = false; keys.right = false;
     hudPrev.score = -1; hudPrev.combo = -1; hudPrev.lives = -1;
+    avatarEl.classList.remove('is-crying');
     updateHUD();
   }
 
@@ -663,7 +666,8 @@
     if (isNew) best = score;
     updateHUD();
     setPauseBtn();
-    setOverlayIcon('hurt');
+    setOverlayIcon('cry');
+    avatarEl.classList.add('is-crying');
     ovTitle.textContent = '被辣哭啦！';
     ovSub.innerHTML = '<span class="htz-rule htz-rule-mode">难度：<b>' + MODES[mode].label + '</b> · 得分 <b>' + score + '</b> · 最高连击 <b>' + maxCombo + '</b></span>'
       + '<span class="htz-rule htz-rule-mode">体型：<b>' + weightTitle(weight) + '</b> · 本难度最佳 <b>' + best + '</b></span>'
