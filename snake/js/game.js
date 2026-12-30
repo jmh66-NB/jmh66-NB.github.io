@@ -112,10 +112,13 @@
   }
 
   function drawBoard(size, cell) {
-    ctx.fillStyle = '#0d1723';
+    const grass = ctx.createLinearGradient(0,0,size*.4,size);
+    grass.addColorStop(0,'#123939');
+    grass.addColorStop(1,'#082526');
+    ctx.fillStyle = grass;
     ctx.fillRect(0, 0, size, size);
 
-    ctx.fillStyle = 'rgba(255, 255, 255, .022)';
+    ctx.fillStyle = 'rgba(111,231,166,.055)';
     for (let y = 0; y < SIZE; y += 1) {
       for (let x = 0; x < SIZE; x += 1) {
         if ((x + y) % 2 === 0) ctx.fillRect(x * cell, y * cell, cell, cell);
@@ -133,6 +136,11 @@
   }
 
   function drawApple(cx, cy, r, now) {
+    const glow = ctx.createRadialGradient(cx,cy,r*.6,cx,cy,r*2.4);
+    glow.addColorStop(0,'#ff875854');
+    glow.addColorStop(1,'#ff875800');
+    ctx.fillStyle = glow;
+    ctx.fillRect(cx-r*2.4,cy-r*2.4,r*4.8,r*4.8);
     const pulse = reducedMotion ? 1 : 1 + 0.04 * Math.sin(now / 320);
     const rr = r * pulse;
     ctx.strokeStyle = '#7a4a22';
@@ -177,9 +185,9 @@
     for (let i = n - 1; i >= 0; i -= 1) {
       const p = points[i];
       const k = n === 1 ? 0 : i / (n - 1);
-      const hue = 148 - k * 18;
-      const sat = 62 - k * 8;
-      const light = 58 - k * 22;
+      const hue = 77 + k * 65;
+      const sat = 88 - k * 18;
+      const light = 64 - k * 20;
       ctx.fillStyle = `hsl(${hue}, ${sat}%, ${light}%)`;
       roundRect(p.x * cell + pad, p.y * cell + pad, cell - pad * 2, cell - pad * 2, cell * 0.28);
       ctx.fill();
@@ -201,6 +209,19 @@
     const cy = (head.y + 0.5) * cell;
     const px = -vy;
     const py = vx;
+    ctx.save();
+    ctx.translate(cx,cy);
+    ctx.rotate(Math.atan2(vy,vx));
+    ctx.strokeStyle = '#ff7c94';
+    ctx.lineWidth = cell*.075;
+    ctx.beginPath();
+    ctx.moveTo(cell*.42,0);
+    ctx.lineTo(cell*.62,0);
+    ctx.lineTo(cell*.7,cell*.09);
+    ctx.moveTo(cell*.62,0);
+    ctx.lineTo(cell*.7,-cell*.09);
+    ctx.stroke();
+    ctx.restore();
     const eyeOff = cell * 0.2;
     const fwd = cell * 0.13;
     for (let k = -1; k <= 1; k += 2) {
@@ -248,7 +269,7 @@
       ? Math.min(1, Math.max(0, (now - stepAt) / stepDuration))
       : 1;
     drawBoard(size, cell);
-    if (food) drawApple((food.x + 0.5) * cell, (food.y + 0.5) * cell, cell * 0.32, now);
+    if (food) drawApple((food.x + 0.5) * cell, (food.y + 0.5) * cell, cell * 0.39, now);
     drawSnake(cell, t);
     drawBursts(now, cell);
     if (flashUntil > now) {
@@ -295,6 +316,7 @@
   }
 
   function pause() {
+    document.getElementById('g-start').textContent = '继续游戏';
     running = false;
     clearTimeout(timer);
     if (!over) void sdk.saveProgress('snake', { snake, food, dir, score });
@@ -303,6 +325,7 @@
 
   function start() {
     if (over) reset();
+    document.getElementById('g-start').textContent = '暂停';
     running = true;
     msgEl.textContent = '';
     clearTimeout(timer);
@@ -313,6 +336,7 @@
   }
 
   function endGame() {
+    document.getElementById('g-start').textContent = '再来一局';
     over = true;
     running = false;
     clearTimeout(timer);
@@ -330,6 +354,7 @@
   }
 
   function reset(saved) {
+    document.getElementById('g-start').textContent = saved ? '继续游戏' : '开始游戏';
     clearTimeout(timer);
     over = false;
     running = false;

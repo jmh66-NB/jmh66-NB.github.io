@@ -157,7 +157,7 @@
     if (!playerEl) {
       playerEl = document.createElement('div');
       playerEl.className = 'sokoban-entity sokoban-player';
-      playerEl.innerHTML = '<div class="sokoban-entity-inner">🙂</div>';
+      playerEl.innerHTML = '<div class="sokoban-entity-inner" role="img" aria-label="搬运工"></div>';
       entitiesEl.appendChild(playerEl);
       placeEntity(playerEl, p ? p[0] : 0, p ? p[1] : 0, false);
     } else if (p) {
@@ -186,7 +186,7 @@
       if (!item) {
         const el = document.createElement('div');
         el.className = 'sokoban-entity sokoban-box';
-        el.innerHTML = '<div class="sokoban-entity-inner">📦</div>';
+        el.innerHTML = '<div class="sokoban-entity-inner" role="img" aria-label="木箱"></div>';
         entitiesEl.appendChild(el);
         item = { el, r: box.r, c: box.c };
         placeEntity(el, box.r, box.c, false);

@@ -166,11 +166,30 @@
 
   function drawBackground() {
     const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, '#07111f');
-    bg.addColorStop(0.55, '#0a1a2e');
+    bg.addColorStop(0, '#101035');
+    bg.addColorStop(0.55, '#0b1842');
     bg.addColorStop(1, '#0b1526');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
+    // 淡色行星和轨道只作远景，避免与亮色弹幕混淆。
+    ctx.save();
+    ctx.translate(W * .83,H * .21);
+    ctx.rotate(-.34);
+    const planet = ctx.createRadialGradient(-28,-42,2,0,0,89);
+    planet.addColorStop(0,'#6b64c54f');
+    planet.addColorStop(.78,'#453d972e');
+    planet.addColorStop(1,'#211d5921');
+    ctx.fillStyle = planet;
+    ctx.beginPath();
+    ctx.arc(0,0,88,0,Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle='#afa1ff26';
+    for (const r of [135,142]) {
+      ctx.beginPath();
+      ctx.ellipse(0,0,r,r*.185,0,-.4,Math.PI+.4);
+      ctx.stroke();
+    }
+    ctx.restore();
     for (const s of stars) {
       ctx.globalAlpha = s.alpha;
       ctx.fillStyle = '#cbd5e1';
@@ -364,6 +383,7 @@
   }
 
   function reset() {
+    document.getElementById('g-start').textContent = '开始游戏';
     cancelAnimationFrame(raf);
     player = { x: W / 2, y: H - 46, w: 26, h: 30 };
     bullets = []; enemies = []; enemyBullets = [];
@@ -462,6 +482,7 @@
     over = true; running = false; cancelAnimationFrame(raf);
     explode(player.x, player.y, 24, ['#60a5fa', '#fbbf24', '#f87171', '#ffffff']);
     shakeBoard();
+    document.getElementById('g-start').textContent = '再来一局';
     msgEl.textContent = `被击落了，本局得分 ${score}`;
     msgEl.className = 'game-message lose';
     void sdk.submitResult({ gameKey: 'planes', boardKey: 'planes', metric: 'score', value: score });
@@ -539,6 +560,7 @@
   function toggle() {
     if (over) reset();
     running = !running;
+    document.getElementById('g-start').textContent = running ? '暂停' : '继续游戏';
     if (running) { msgEl.textContent = ''; lastTs = 0; raf = requestAnimationFrame(loop); }
     else { cancelAnimationFrame(raf); msgEl.textContent = '已暂停'; }
   }
@@ -567,8 +589,10 @@
   document.getElementById('g-start').addEventListener('click', toggle);
   document.getElementById('g-restart').addEventListener('click', () => { reset(); toggle(); });
   window.addEventListener('visibilitychange', () => { if (document.hidden && running) toggle(); });
-  window.addEventListener('resize', resizeCanvas);
-  if ('ResizeObserver' in window) new ResizeObserver(resizeCanvas).observe(canvas);
+  // 改变画布尺寸会清空像素，开始前及暂停时也需要补画一帧。
+  function redraw() { draw(performance.now()); }
+  window.addEventListener('resize', redraw);
+  if ('ResizeObserver' in window) new ResizeObserver(redraw).observe(canvas);
 
   initStars();
   reset();

@@ -21,7 +21,7 @@
     <div class="minesweeper-game">
       <div class="game-info-row"><span>难度 <strong id="g-diff">初级</strong></span><span>剩余雷数 <strong id="g-mines">10</strong></span><span>用时 <strong id="g-time">0.0 秒</strong></span></div>
       <div class="ms-scroll"><div id="g-board" class="game-grid-board"></div></div>
-      <div class="game-controls"><button id="g-restart" class="game-btn primary" type="button">重新开始</button></div>
+      <div class="game-controls"><button type="button" class="game-btn" id="g-flag" aria-pressed="false">插旗模式</button><button id="g-restart" class="game-btn primary" type="button">重新开始</button></div>
       <p id="g-msg" class="game-message">首次点击保证安全；翻开所有非雷格子即通关，用时越少排名越高。</p>
     </div>`;
 
@@ -36,6 +36,15 @@
   let difficulty = 'easy';
   let cfg = CONFIGS[difficulty];
   let mineSet = new Set();
+  const flagButton = document.getElementById('g-flag');
+  let flagMode = false;
+  function setFlagMode(enabled) {
+    flagMode = enabled;
+    flagButton.setAttribute('aria-pressed',String(enabled));
+    flagButton.textContent = enabled ? '⚑ 插旗中' : '插旗模式';
+    boardEl.classList.toggle('flag-mode',enabled);
+  }
+  flagButton.addEventListener('click',() => setFlagMode(!flagMode));
   let revealed = new Set();
   let flagged = new Set();
   let started = false;
@@ -97,7 +106,7 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'game-cell';
-      btn.addEventListener('click', () => reveal(i));
+      btn.addEventListener('click', () => flagMode ? toggleFlag(i) : reveal(i));
       btn.addEventListener('contextmenu', (e) => { e.preventDefault(); toggleFlag(i); });
       frag.appendChild(btn);
       cells.push(btn);
@@ -220,6 +229,7 @@
     save();
   }
   function reset(nextDifficulty = difficulty, saved = null) {
+    setFlagMode(false);
     clearInterval(ticker);
     difficulty = CONFIGS[nextDifficulty] ? nextDifficulty : 'easy';
     cfg = CONFIGS[difficulty];

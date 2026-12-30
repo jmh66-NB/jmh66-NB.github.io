@@ -1,0 +1,36 @@
+:root {
+  color-scheme:light;
+  --text:#20204b; --panel-solid:#fff; --muted:#595e82; --line:#d8d9ec; --line-strong:#a7aed5;
+  --accent:#6234c9; --accent-soft:#eae4ff; --danger:#982831; --danger-bg:#ffe5ed;
+  --brand-gradient:linear-gradient(135deg,#8244dc,#534bd1);
+}
+body {background:#14153b url(../assets/scenes/space.webp) center/cover fixed}
+.verify-page {min-height:100svh}
+.verify-page .verify-card {
+  position:relative; overflow:hidden; background:#fcfbff; width:min(445px,100%);
+  padding:0 clamp(17px,5vw,32px) 32px; border:2px solid #fff; border-radius:24px;
+  box-shadow:0 6px #c7baf6,0 18px 65px #05062185;
+}
+.verify-page .verify-brand {
+  display:flex; justify-content:center; align-items:center; gap:10px; width:calc(100% + 80px);
+  margin:0 -40px 28px; padding:22px; background:#efe9ff; color:#29225b; font-size:18px;
+  border-bottom:1px solid #e0d8f4;
+}
+.verify-card h1 {font-size:24px; -webkit-text-fill-color:var(--text)}
+.verify-card :is(.auth-submit,.verify-action) {
+  display:flex; align-items:center; justify-content:center; min-height:46px; border:0; border-radius:12px;
+  padding:10px 24px; background:var(--brand-gradient); color:white; text-decoration:none; font-weight:bold;
+  box-shadow:0 4px #34278e; cursor:pointer;
+}
+.verify-card :is(.auth-submit,.verify-action):hover {filter:brightness(1.12)}
+.verify-icon {border-radius:19px; border:2px solid white; box-shadow:0 3px 0 #cca6c273}
+.verify-state p {overflow-wrap:anywhere}
+.verify-state .verify-tip {font-size:14px; padding:12px; border-radius:12px; background:#eeecfb}
+.verify-page .auth-field input {background:#f6f5ff; border-color:#d9d8ea}
+.verify-page .auth-field input:focus {background:#fff; border-color:var(--accent)}
+.verify-page .auth-form {margin-top:18px}
+.verify-page .auth-text-btn {text-align:center; text-decoration:none; color:var(--accent)}
+@media(max-width:470px) {
+ .verify-page {padding:18px 10px}
+ .verify-page .verify-brand {padding:15px; margin-bottom:22px}
+}

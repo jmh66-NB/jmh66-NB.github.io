@@ -36,6 +36,10 @@ const files = new Map([
   ['/gomoku/js/qrcode.js', 'text/javascript'],
   ['/gomoku/js/ai.js', 'text/javascript'],
   ['/gomoku/css/style.css', 'text/css'],
+  ['/gomoku/css/shore.css', 'text/css'],
+  ['/assets/arcade/gomoku.webp', 'image/webp'],
+  ['/assets/arcade/icons/gomoku.png', 'image/png'],
+  ['/assets/scenes/sea.webp', 'image/webp'],
   ['/gomoku/assets/whale-girl.svg', 'image/svg+xml'],
 ]);
 
