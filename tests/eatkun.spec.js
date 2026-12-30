@@ -2,7 +2,9 @@ const { test, expect } = require('@playwright/test');
 
 test('首页可以进入鸡你太美，欢迎层和资源正常', async ({ page }) => {
   const externalRequests = [];
+  await page.route('https://api.open-meteo.com/**', route => route.abort());
   page.on('request', (request) => {
+    if (request.url().startsWith('https://api.open-meteo.com/v1/forecast?') && new URL(page.url()).pathname === '/') return;
     if (!request.url().startsWith('http://127.0.0.1:8139/')) {
       externalRequests.push(request.url());
     }

@@ -9,14 +9,27 @@
   <link rel="icon" href="./assets/arcade/controller.svg">
   <link rel="stylesheet" href="./css/site.css?v=4">
   <link rel="stylesheet" href="./css/account.css?v=4">
-  <link rel="stylesheet" href="./css/home.css">
+  <link rel="stylesheet" href="./css/home.css?v=2">
 </head>
 <body>
+  <div id="weather-fx" aria-hidden="true"></div>
   <svg width="0" height="0" aria-hidden="true" style="position:absolute">
     <symbol id="cup" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.9">
       <path d="M6 4H2v2q0 6 6 6m10-8h4v2q0 6-6 6M12 15v5m-5 1h10"/>
       <path d="M6 3h12v4c0 5-2.5 8-6 8s-6-3-6-8z" fill="var(--gold,none)"/>
     </symbol>
+    <symbol id="icon-forecast" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="1.9" stroke-linecap="round">
+            <g stroke="#ed9900"><circle cx="15" cy="9" r="4" fill="#ffda54"/><path d="M15 1v1m5 2 1-1m1 6h1M9 3l1 1"/></g>
+            <path d="M6 20a4 4 0 0 1-1-8 5.5 5.5 0 0 1 10.5 0 4 4 0 1 1 1 8Z" fill="#deefff" stroke="#3085ee"/>
+          </symbol>
+    <symbol id="icon-sun" viewBox="0 0 24 24" stroke="#df8200" stroke-width="2" stroke-linecap="round">
+      <circle cx="12" cy="12" r="5" fill="#ffdc4d"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/>
+    </symbol>
+    <symbol id="icon-night" viewBox="0 0 24 24"><path fill="#ffe189" d="M10 2a10 10 0 1 0 12 12A9 9 0 0 1 10 2m8 0 1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/></symbol>
+    <symbol id="icon-cloud" viewBox="0 0 24 24"><path fill="#d3deff" stroke="#7282b5" stroke-width="1.6" d="M6 16a4 4 0 0 1-1-8 6.3 6.3 0 0 1 12.3 0A4 4 0 1 1 18 16Z"/></symbol>
+    <symbol id="icon-rain" viewBox="0 0 24 24"><use href="#icon-cloud"/><path stroke="#77eaff" stroke-width="2" d="M7 18l-2 4m8-4-2 4m8-4-2 4"/></symbol>
+    <symbol id="icon-snow" viewBox="0 0 24 24"><path fill="none" stroke="#1189c8" stroke-width="2" stroke-linecap="round" d="M12 1v22M3 6l18 12M3 18 21 6M9 3l3 3 3-3M9 21l3-3 3 3M3 10l4-1-1-4m12 14-1-4 4-1M3 14l4 1-1 4M18 5l-1 4 4 1"/></symbol>
+    <symbol id="icon-storm" viewBox="0 0 24 24"><use href="#icon-cloud"/><path fill="#ffd556" d="M12 10h5l-4 6h4L8 24l2-6H7Z"/></symbol>
     <symbol id="play" viewBox="0 0 20 20"><path d="M4 2l14 8-14 8z" fill="currentColor"/></symbol>
     <symbol id="spark" viewBox="0 0 12 12"><path fill="#ffe445" d="M5 0h2v3h2v2h3v2H9v2H7v3H5V9H3V7H0V5h3V3h2z"/></symbol>
   </svg>
@@ -42,10 +55,7 @@
           <span id="account-label" class="account-label">登录</span>
         </button>
         <a id="weather-btn" title="天气预报" href="./weather/" aria-label="查看天气预报">
-          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke-width="1.9" stroke-linecap="round">
-            <g stroke="#ed9900"><circle cx="15" cy="9" r="4" fill="#ffda54"/><path d="M15 1v1m5 2 1-1m1 6h1M9 3l1 1"/></g>
-            <path d="M6 20a4 4 0 0 1-1-8 5.5 5.5 0 0 1 10.5 0 4 4 0 1 1 1 8Z" fill="#deefff" stroke="#3085ee"/>
-          </svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-forecast"/></svg>
           <span>天气预报</span>
         </a>
       </nav>
@@ -56,7 +66,26 @@
       <img class="hero-art" src="./assets/arcade/sky.webp" alt="" width="2172" height="724" fetchpriority="high">
       <div class="hero-copy">
         <h1 id="main-title">我的小项目基地<svg aria-hidden="true"><use href="#spark"/></svg></h1>
-        <p class="hero-stats">12 款小游戏，随时来一局！</p>
+        <div class="conditions">
+          <a id="conditions-link" href="./weather/" title="前往知天气切换城市">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="3"/>
+            </svg>
+            <span id="conditions-text">查看天气</span>
+          </a>
+          <label class="theme-switch" hidden>
+            <select id="weather-mode" aria-label="大厅天气风格">
+              <option value="auto">自动跟随</option>
+              <option value="sun">预览晴天</option>
+              <option value="cloud">预览云雾</option>
+              <option value="rain">预览下雨</option>
+              <option value="snow">预览飘雪</option>
+              <option value="storm">预览雷雨</option>
+              <option value="night">预览星夜</option>
+            </select>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          </label>
+        </div>
         <div class="hero-actions">
           <button id="surprise" type="button" hidden>
             <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -71,6 +100,15 @@
         </div>
       </div>
     </section>
+    <a href="./starfall/" class="spotlight" aria-label="站长推荐，进入星蚀领域">
+      <img src="./starfall/art/title.webp" alt="" fetchpriority="high">
+      <div class="feature-copy">
+        <span class="recommend"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m2 6 6 4 4-7 4 7 6-4-3 12H5zm3 14h14v2H5z"/></svg>站长推荐</span>
+        <h2>星蚀领域</h2>
+        <p>六位角色，三种难度。在弹幕中突围。</p>
+        <span class="feature-play"><svg aria-hidden="true"><use href="#play"/></svg>开始游戏</span>
+      </div>
+    </a>
     <section id="games" aria-labelledby="games-title">
       <div class="library-head">
         <h2 id="games-title">
@@ -78,7 +116,7 @@
             <path d="M4 0h3v3H4zm17 0h3v3h-3zM7 3h3v3H7zm11 0h3v3h-3z"/>
             <path fill-rule="evenodd" d="M5 6h18v3h3v3h2v8h-3v-5h-3v5H6v-5H3v5H0v-8h2V9h3zm2 5v4h4v-4zm10 0v4h4v-4z"/>
             <path d="M3 20h5v3H3zm17 0h5v3h-5z"/>
-          </svg>游戏库
+          </svg>游戏库 <small class="hero-stats">12</small>
         </h2>
         <div class="filters" role="group" aria-label="筛选游戏" hidden>
           <button type="button" data-filter="all" aria-pressed="true">全部</button>
@@ -88,6 +126,15 @@
         </div>
       </div>
       <div class="game-grid" id="game-grid">
+        <article class="game-slot" data-category="arcade">
+          <a class="card-link" href="./starfall/">
+            <img class="game-cover" src="./assets/arcade/starfall.webp" alt="" width="478" height="268">
+            <h3>星蚀领域</h3>
+            <p>六位角色，弹幕生存</p>
+            <span class="play-hint"><svg aria-hidden="true"><use href="#play"/></svg>进入游戏</span>
+          </a>
+          <a class="board-link" aria-label="星蚀领域排行榜" title="星蚀领域排行榜" href="./leaderboard.html?board=starfall:hard#boards"><svg aria-hidden="true"><use href="#cup"/></svg></a>
+        </article>
         <article class="game-slot" data-category="board">
           <a class="card-link" href="./gomoku/">
             <img class="game-cover" src="./assets/arcade/gomoku.webp" alt="" width="478" height="268">
@@ -187,20 +234,11 @@
           </a>
           <a class="board-link" aria-label="中国象棋排行榜" title="中国象棋排行榜" href="./leaderboard.html?board=chess:easy#boards"><svg aria-hidden="true"><use href="#cup"/></svg></a>
         </article>
-        <article class="game-slot" data-category="arcade">
-          <a class="card-link" href="./starfall/">
-            <img class="game-cover" src="./assets/arcade/starfall.webp" alt="" width="478" height="268" loading="lazy">
-            <h3>星蚀领域</h3>
-            <p>六位角色，弹幕生存</p>
-            <span class="play-hint"><svg aria-hidden="true"><use href="#play"/></svg>进入游戏</span>
-          </a>
-          <a class="board-link" aria-label="星蚀领域排行榜" title="星蚀领域排行榜" href="./leaderboard.html?board=starfall:hard#boards"><svg aria-hidden="true"><use href="#cup"/></svg></a>
-        </article>
       </div>
     </section>
   </main>
   <footer class="wrap">
-    <span>课间游戏厅</span>
+    <span>天气数据来自 <a href="https://open-meteo.com/">Open-Meteo</a></span>
     <a href="#">回到顶部 ↑</a>
   </footer>
 
@@ -363,5 +401,6 @@
   <script src="./js/sensitive-words.js"></script>
   <script src="./js/account.js"></script>
   <script src="./js/home.js"></script>
+  <script src="./js/hall-weather.js"></script>
 </body>
 </html>
