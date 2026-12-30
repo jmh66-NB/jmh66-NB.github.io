@@ -6,7 +6,7 @@
   });
   const $ = id => document.getElementById(id);
   const game = document.querySelector('.tetris-game');
-  document.querySelector('.game-back').textContent = '← 游戏厅';
+  document.querySelector('.game-back').textContent = '← 鸡米花游戏网';
   $('best').append(document.querySelector('.game-best-box'));
   $('progress').innerHTML = '<i></i>'.repeat(10);
   const canvas = $('g-canvas'), ctx = canvas.getContext('2d');

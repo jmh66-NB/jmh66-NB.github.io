@@ -15,7 +15,7 @@
     '2048': ['叠出 2048'],
   };
   const [title, hint] = hints[game];
-  find('.game-back').textContent = '← 游戏厅';
+  find('.game-back').textContent = '← 鸡米花游戏网';
   find('.game-nav-link').textContent = '🏆 鸡米花总榜';
   const side = document.createElement('aside');
   side.className = 'console-side';
