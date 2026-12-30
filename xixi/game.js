@@ -61,9 +61,9 @@
   el('help').onclick=()=>modal('怎么玩',
     '<p>把空格旁的数字滑到空格里。从左到右、从上到下排好，右下角留空。浅绿色表示已归位。</p>'+
     '<p>支持点击、滑动、方向键和 WASD，按空格暂停。第一步开始计时，求助后本局转为练习。</p>'+
-    '<p>每日挑战按北京时间零点换题。拼图通关可收藏原画。点汐汐的头、脸和尾巴，看看她的反应吧。</p>'+
+    '<p>每日挑战按北京时间零点换题。拼图通关可收藏原画。点大肥鱼的头、脸和尾巴，看看她的反应吧。</p>'+
     '<button data-close class="primary">知道啦</button>');
-  el('bond').onclick=()=>modal('和汐汐的约定',Companion.rewards());
+  el('bond').onclick=()=>modal('和大肥鱼的约定',Companion.rewards());
 
   function artStyle(i){
     return '--px:'+(i%2*100)+'%;--py:'+(Math.floor(i/2)*100)+'%';
@@ -76,7 +76,7 @@
       return '<button data-pic="'+i+'">'+(locked?'<div class="print lock">Lv.6</div>':art(i))+
         title+'<small>'+(locked?'好感解锁':earned?'已收藏 · 查看':'开始拼图')+'</small></button>';
     });
-    modal('汐汐的图鉴','<div class="collection">'+choices.join('')+'</div><p>完成对应拼图，即可收藏整张立绘。</p>');
+    modal('大肥鱼的图鉴','<div class="collection">'+choices.join('')+'</div><p>完成对应拼图，即可收藏整张立绘。</p>');
     el('content').querySelectorAll('[data-pic]').forEach(btn=>{
       const id=Number(btn.dataset.pic);
       btn.disabled=id===3 && level()<6;
@@ -91,7 +91,7 @@
   }
   el('book').onclick=album;
   el('call').onclick=()=>{
-    say('messy','谁是大肥鱼呀！我叫汐汐！');
+    say('messy','谁在叫大肥鱼呀！我在这里！');
   };
 
   function place(node,pos){
@@ -256,7 +256,7 @@
   }
   el('hint').onclick=()=>{
     if(round.practice) return hint();
-    modal('要听汐汐的提示吗？','<p>提示会标出建议移动的数字。本局将转为练习，保留通关奖励，不更新纪录或排行榜。</p><button data-close>自己想想</button><button id="ask" class="primary">看看提示</button>');
+    modal('要听大肥鱼的提示吗？','<p>提示会标出建议移动的数字。本局将转为练习，保留通关奖励，不更新纪录或排行榜。</p><button data-close>自己想想</button><button id="ask" class="primary">看看提示</button>');
     el('ask').onclick=()=>{close();hint();};
   };
   el('best').parentElement.onclick=()=>{

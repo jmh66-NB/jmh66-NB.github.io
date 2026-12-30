@@ -8,7 +8,7 @@
     {group:'反应挑战', boards:[['eatkun','鸡你太美']]},
     {group:'五子棋 · 连五用子最少', boards:[['gomoku:online','好友联机'],['gomoku:easy','人机 · 简单'],['gomoku:normal','人机 · 普通']]},
     {group:'星蚀领域 · 单局击破', boards:[['starfall:normal','普通'],['starfall:hard','困难'],['starfall:extreme','星蚀']]},
-    {group:'汐汐的数字华容道 · 用时', boards:[
+    {group:'大肥鱼数字华容道 · 用时', boards:[
       ['xixi:3','浅海 3×3'],['xixi:4','深蓝 4×4'],['xixi:5','深渊 5×5'],['xixi:daily','每日挑战'],
     ]},
   ];

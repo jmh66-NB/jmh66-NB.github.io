@@ -1,7 +1,7 @@
 const {test,expect}=require('@playwright/test');
 const puzzle=require('../xixi/puzzle');
 
-test('汐汐：三种棋盘随机开局，规划出的路径逐步合法并可完成',()=>{
+test('大肥鱼：三种棋盘随机开局，规划出的路径逐步合法并可完成',()=>{
   for(const n of [3,4,5]){
     for(let seed=0;seed<35;seed++){
       const a=puzzle.shuffle(n,seed);
@@ -115,7 +115,7 @@ test('立绘拼图、图鉴、喂食、互动彩蛋与冬装跨刷新保存',asy
   await expect(page.locator('#sprite')).toHaveClass(/snow/);
   await expect(page.locator('#food')).toHaveText('1');
 });
-test('汐汐触控滑动与横竖屏布局',async({browser})=>{
+test('大肥鱼触控滑动与横竖屏布局',async({browser})=>{
   const p=await browser.newPage({hasTouch:true,viewport:{width:375,height:812}});
   await p.goto('/xixi/');
   const {a}=await state(p);
@@ -137,14 +137,14 @@ test('汐汐触控滑动与横竖屏布局',async({browser})=>{
   await p.close();
 });
 
-test('从游戏厅进入汐汐的星客用时榜，选择每日挑战后回到同一模式',async({page})=>{
+test('从游戏厅进入大肥鱼的星客用时榜，选择每日挑战后回到同一模式',async({page})=>{
   await page.route('**/api/arcade',r=>r.fulfill({json:{
     boards:{'xixi:4':{metric:'time',entries:[{rank:1,value:20140,displayName:'星客 TEST',jimihuaPoints:100}]},
       'xixi:daily':{metric:'time',entries:[]}},totals:[],
   }}));
   await page.route('**/api/games/leaderboard*',r=>r.fulfill({json:{entries:[]}}));
   await page.goto('/');
-  await page.getByRole('link',{name:'汐汐的数字华容道排行榜'}).click();
+  await page.getByRole('link',{name:'大肥鱼数字华容道排行榜'}).click();
   await expect(page.locator('#lb-board-table')).toContainText('20.14 秒');
   await page.click('[data-board="xixi:daily"]');
   await page.click('#play');

@@ -45,7 +45,7 @@
     snake:'贪吃蛇', planes:'飞机大战', memory:'数字记忆', tetris:'俄罗斯方块',
     '2048':'2048', minesweeper:'扫雷', sokoban:'推箱子', chess:'中国象棋',
     tictactoe:'井字棋', gomoku:'五子棋', starfall:'星蚀领域',
-    huangtuanzi:'奶龙干饭记', eatkun:'鸡你太美', naiwa:'奶娃记牌', xixi:'汐汐的数字华容道',
+    huangtuanzi:'奶龙干饭记', eatkun:'鸡你太美', naiwa:'奶娃记牌', xixi:'大肥鱼数字华容道',
   };
   const byGame = new Map();
   for (const pair of ALL_BOARDS) {
