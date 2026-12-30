@@ -4,6 +4,8 @@ import {createHash} from 'node:crypto';
 const points = [100,80,65,55,45,35,25,20,15,10];
 const boards = {
   eatkun: [1, 1000],
+  'xixi:3': [1,86400000], 'xixi:4': [1,86400000], 'xixi:5': [1,86400000],
+  'xixi:daily': [1,86400000],
   'starfall:normal': [1, 1000], 'starfall:hard': [1, 1000], 'starfall:extreme': [1, 1000],
   'gomoku:easy': [5,113], 'gomoku:normal': [5,113], 'gomoku:online': [5,113],
 };
@@ -16,14 +18,16 @@ const headers = {
 };
 const json = (body, status=200) => Response.json(body,{status,headers});
 const fail = (status,message) => json({error:message},status);
-const metric = key => key.startsWith('gomoku:') ? 'moves' : 'score';
-const cmp = key => metric(key)==='moves' ? 1 : -1;
+const day = () => new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+const metric = key => key.startsWith('gomoku:') ? 'moves' : key.startsWith('xixi:') ? 'time' : 'score';
+const current = (data,board) => board==='xixi:daily' && data.xixiDay!==day() ? [] : data[board]||[];
+const cmp = key => metric(key)==='score' ? -1 : 1;
 const key = 'arcade/v1/boards';
 const read = db => db.getWithMetadata(key,{type:'json'});
 function present(data) {
   const entries = {}, totals = new Map();
   for(const boardKey of Object.keys(boards)){
-    const list=(data[boardKey] || []).map(({id,value},i)=>{
+    const list=current(data,boardKey).map(({id,value},i)=>{
       const displayName='星客 '+id.slice(0,6).toUpperCase();
       const userId='device-'+id;
       const player=totals.get(id)||{userId,displayName,totalPoints:0,boardCount:0};
@@ -61,11 +65,12 @@ export async function respond(req,db) {
   const [min,max]=boards[boardKey];
   if(!Number.isInteger(value)||value<min||value>max)return fail(400,'成绩超出范围');
   const id=digest('arcade:'+player).slice(0,24);
-  // One conditional snapshot keeps all seven top tens and their aggregate consistent.
+  // 各排行榜和总榜用同一份快照，跨日后只重置每日挑战。
   for(let attempt=0;attempt<6;attempt++){
     const previous=await read(db);
     const data=previous?.data||{};
-    const list=data[boardKey]||[];
+    if(boardKey==='xixi:daily' && body.day!==day())return fail(400,'挑战日期已变更');
+    const list=current(data,boardKey);
     const same=list.find(e=>e.id===id);
     if(match&&list.some(e=>e.match===match&&e.id!==id))return fail(409,'对局已记录');
     const better=!same||cmp(boardKey)*(value-same.value)<0;
@@ -74,6 +79,7 @@ export async function respond(req,db) {
     const receipt={displayName:'星客 '+id.slice(0,6).toUpperCase(),rank:index<0?null:index+1,value,jimihuaPoints:points[index]||0};
     if(!better||index<0)return json(receipt);
     data[boardKey]=next;
+    if(boardKey==='xixi:daily')data.xixiDay=body.day;
     const saved=await db.setJSON(key,data,previous?{onlyIfMatch:previous.etag}:{onlyIfNew:true});
     if(saved.modified)return json(receipt);
   }

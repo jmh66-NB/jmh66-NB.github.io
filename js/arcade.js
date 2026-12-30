@@ -8,6 +8,9 @@
     {group:'反应挑战', boards:[['eatkun','鸡你太美']]},
     {group:'五子棋 · 连五用子最少', boards:[['gomoku:online','好友联机'],['gomoku:easy','人机 · 简单'],['gomoku:normal','人机 · 普通']]},
     {group:'星蚀领域 · 单局击破', boards:[['starfall:normal','普通'],['starfall:hard','困难'],['starfall:extreme','星蚀']]},
+    {group:'汐汐的数字华容道 · 用时', boards:[
+      ['xixi:3','浅海 3×3'],['xixi:4','深蓝 4×4'],['xixi:5','深渊 5×5'],['xixi:daily','每日挑战'],
+    ]},
   ];
   const names = new Map(groups.flatMap(g=>g.boards));
   let id;
@@ -20,9 +23,8 @@
     }
     return id;
   }
-  async function record(boardKey,value,room={}) {
+  async function record(boardKey,value,room={},note=document.getElementById('rank-note')) {
     if (!url || !names.has(boardKey) || location.protocol==='file:') return;
-    const note=document.getElementById('rank-note');
     if (note) note.textContent='正在记录成绩…';
     // Preview builds must not submit synthetic results to production.
     if (location.hostname!=='jmh66-nb.github.io' && base==='https://gomoku-friends-jmh66.netlify.app/api') {

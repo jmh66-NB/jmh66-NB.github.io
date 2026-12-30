@@ -16,7 +16,7 @@
       </div>
       <div class="mem-progress" id="g-progress" aria-hidden="true"><i id="g-progress-fill"></i></div>
       <div class="game-controls"><button id="g-start" class="game-btn primary" type="button">开始游戏</button></div>
-      <p id="g-msg" class="game-message">点击“开始游戏”，记住亮起的数字顺序。</p>
+      <p id="g-msg" class="game-message">每轮多记一位，整串数字重新随机，亮起速度逐渐加快。</p>
     </div>`;
 
   const boardEl = document.getElementById('g-board');
@@ -96,7 +96,7 @@
     showing = true;
     playing = false;
     step = 0;
-    msgEl.textContent = `第 ${round} 轮：仔细看…`;
+    msgEl.textContent = `第 ${round} 轮 · 请记住 ${sequence.length} 个新数字`;
     msgEl.className = 'game-message';
     cells.forEach((c) => c.classList.remove('is-active', 'is-correct', 'is-wrong'));
     const per = Math.max(320, 620 - round * 15);
@@ -116,7 +116,14 @@
   }
 
   async function nextRound() {
-    sequence.push(1 + Math.floor(Math.random() * 9));
+    // 整轮重抽。首位避开上一轮的首位，同一轮避免连续点亮同一格。
+    let avoid = sequence[0];
+    sequence = Array.from({ length: round }, () => {
+      const n = 1 + Math.floor(Math.random() * (avoid ? 8 : 9));
+      const value = avoid && n >= avoid ? n + 1 : n;
+      avoid = value;
+      return value;
+    });
     score += round * 10;
     render();
     bumpScore();
@@ -157,6 +164,8 @@
 
   function start() {
     clearTimers();
+    clearTimeout(toastTimer);
+    toastEl.classList.remove('show');
     sequence = [];
     round = 1;
     score = 0;
@@ -171,13 +180,14 @@
   document.getElementById('g-start').addEventListener('click', start);
 
   void sdk.loadProgress('memory').then((saved) => {
-    if (saved && Array.isArray(saved.sequence) && saved.sequence.length) {
+    if (sequence.length) return; // 等待读档期间已手动开始。
+    if (saved && Array.isArray(saved.sequence) && saved.sequence.length
+        && saved.sequence.every(v => Number.isInteger(v) && v >= 1 && v <= 9)) {
       sequence = saved.sequence;
-      round = Number(saved.round) || sequence.length;
+      round = sequence.length;
       score = Number(saved.score) || 0;
       submitted = score;
       render();
-      msgEl.textContent = `已恢复第 ${round} 轮进度，点击“开始新局”重来或继续输入顺序`;
       void showSequence();
     }
   });
