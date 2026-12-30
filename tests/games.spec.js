@@ -4,14 +4,17 @@ const GAMES = [
   ['snake', '贪吃蛇'], ['tetris', '俄罗斯方块'], ['2048', '2048'],
   ['memory', '数字记忆'], ['minesweeper', '扫雷'], ['tictactoe', '井字棋'],
   ['planes', '飞机大战'], ['sokoban', '推箱子'], ['chess', '中国象棋'],
+  ['huangtuanzi', '黄团子干饭记'],
 ];
 
-test('首页展示 12 款游戏、12 个游戏位与鸡米花总榜入口', async ({ page }) => {
+test('首页展示全部游戏、一个开发中占位与鸡米花总榜入口', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('#game-grid .game-slot')).toHaveCount(12);
-  await expect(page.locator('#game-grid .game-placeholder')).toHaveCount(0);
+  const realCount = await page.locator('#game-grid .game-slot:not(.game-placeholder)').count();
+  expect(realCount).toBeGreaterThanOrEqual(12);
+  await expect(page.locator('#game-grid .game-slot')).toHaveCount(realCount + 1);
+  await expect(page.locator('#game-grid .game-placeholder')).toHaveCount(1);
   await expect(page.locator('#game-grid a[href="./starfall/"]')).toBeVisible();
-  await expect(page.locator('.hero-stats')).toContainText('12');
+  await expect(page.locator('#hero-stats')).toContainText(`${realCount} 款小游戏`);
   await expect(page.getByRole('link', { name: /鸡米花总榜/ })).toBeVisible();
   for (const [key] of GAMES) {
     await expect(page.locator(`#game-grid a[href="./${key}/"]`)).toBeVisible();
@@ -469,6 +472,6 @@ test('鸡米花总榜：游客可查看并看到登录上榜标签', async ({ pa
   await page.goto('/leaderboard.html');
   await expect(page.locator('h1')).toHaveText('鸡米花总榜');
   await expect(page.locator('#lb-login-tag')).toBeVisible();
-  await expect(page.locator('#lb-board-tabs [data-board]')).toHaveCount(29);
+  await expect(page.locator('#lb-board-tabs [data-board]')).toHaveCount(30);
   await expect(page.locator('#lb-total-table')).toContainText('还没有人上榜');
 });

@@ -11,6 +11,7 @@ const SCORE_BOARDS = {
   '2048': { game: '2048', label: '2048 · 经典', metric: 'score', max: 10000000 },
   memory: { game: 'memory', label: '数字记忆 · 经典', metric: 'score', max: 100000 },
   planes: { game: 'planes', label: '飞机大战 · 经典', metric: 'score', max: 1000000 },
+  huangtuanzi: { game: 'huangtuanzi', label: '黄团子干饭记 · 经典', metric: 'score', max: 100000 },
 };
 
 const MINE_DIFFICULTIES = {
@@ -344,3 +345,4 @@ export async function deleteGameProgress(userId, gameKey) {
   );
   return { gameKey, state: null };
 }
+

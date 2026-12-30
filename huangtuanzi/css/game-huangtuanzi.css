@@ -1,0 +1,204 @@
+/* 黄团子干饭记：深色掌机面板，嵌在站点的浅色页面中 */
+.htz-game {
+  width: 100%;
+  max-width: 470px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.htz-console {
+  width: 100%;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: 24px;
+  background: linear-gradient(160deg, #26374d 0%, #1a2635 55%, #111a24 100%);
+  border: 1px solid rgba(255, 255, 255, .08);
+  box-shadow: 0 16px 38px rgba(15, 26, 40, .32);
+}
+
+/* ===== 计分栏 ===== */
+.htz-hud {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.htz-stat {
+  padding: 5px 4px 4px;
+  text-align: center;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(255, 255, 255, .1);
+}
+
+.htz-stat span {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: #93a3b5;
+}
+
+.htz-stat b {
+  display: block;
+  margin-top: 1px;
+  font-size: 16px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  color: #f2e7cf;
+}
+
+.htz-stat b.htz-gold {
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: #e2b25a;
+}
+
+#hearts {
+  color: #ff6b6b;
+  letter-spacing: 1px;
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+/* ===== 画布 ===== */
+.htz-screen {
+  position: relative;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  background: #0e1822;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .45);
+}
+
+#game {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* ===== 遮罩层 ===== */
+.htz-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  text-align: center;
+  background: rgba(6, 11, 19, .78);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  transition: opacity .22s;
+}
+
+.htz-overlay.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.htz-overlay-icon {
+  height: 68px;
+  width: auto;
+  display: block;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, .5));
+}
+
+.htz-overlay-title {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  color: #f6ecd8;
+}
+
+.htz-overlay-sub {
+  max-width: 300px;
+  font-size: 12.5px;
+  line-height: 1.85;
+  color: #aab8c8;
+}
+
+.htz-overlay-sub b { color: #e2b25a; }
+.htz-overlay-sub .food { color: #ffd76a; }
+.htz-overlay-sub .chili { color: #ff8a7a; }
+.htz-overlay-sub .veg { color: #8fe08a; }
+.htz-overlay-sub .record { color: #ffe08a; font-weight: 700; }
+
+/* ===== 按钮 ===== */
+.htz-btn {
+  font-family: inherit;
+  font-size: 14px;
+  border-radius: 999px;
+  padding: 9px 20px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: transform .15s, filter .15s, background .2s, opacity .2s;
+}
+
+.htz-btn:active { transform: scale(.97); }
+
+.htz-btn.htz-primary {
+  background: linear-gradient(135deg, #e2b25a, #b9822a);
+  color: #1d1508;
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(217, 164, 65, .32);
+}
+
+.htz-btn.htz-primary:hover { filter: brightness(1.06); }
+
+.htz-btn.htz-ghost {
+  background: rgba(255, 255, 255, .06);
+  border-color: rgba(255, 255, 255, .12);
+  color: #cfd8e3;
+}
+
+.htz-btn.htz-ghost:hover { background: rgba(255, 255, 255, .11); }
+.htz-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+.htz-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.htz-actions .htz-btn {
+  flex: 1;
+  padding: 9px 8px;
+  font-size: 13px;
+}
+
+.htz-actions .htz-icon {
+  flex: 0 0 54px;
+  padding: 9px 0;
+  font-size: 16px;
+}
+
+.htz-tips {
+  max-width: 420px;
+  font-size: 12px;
+  line-height: 1.75;
+  text-align: center;
+  color: #6b7c8f;
+}
+
+.htz-tips b { color: #46586b; font-weight: 600; }
+
+@media (max-width: 600px) {
+  .htz-console { padding: 10px; border-radius: 20px; }
+  .htz-stat b { font-size: 15px; }
+  .htz-overlay { padding: 12px; gap: 6px; }
+  .htz-overlay-icon { height: 58px; }
+}

@@ -1,6 +1,6 @@
 const {test,expect}=require('@playwright/test');
 
-test('十二个游戏的单项榜入口与星客总榜',async ({page})=>{
+test('每个游戏的单项榜入口与星客总榜',async ({page})=>{
   const entry={userId:'device-12',displayName:'星客 123ABC',value:36,jimihuaPoints:100,rank:1};
   await page.route('**/api/arcade',r=>r.fulfill({json:{
     boards:{'starfall:hard':{metric:'score',entries:[entry]},'gomoku:online':{metric:'moves',entries:[entry]}},
@@ -8,7 +8,9 @@ test('十二个游戏的单项榜入口与星客总榜',async ({page})=>{
   }}));
   await page.route('**/api/games/leaderboard*',r=>r.fulfill({json:{entries:[]}}));
   await page.goto('/');
-  await expect(page.locator('.board-link')).toHaveCount(12);
+  const cardCount=await page.locator('#game-grid a.card-link').count();
+  expect(cardCount).toBeGreaterThanOrEqual(12);
+  await expect(page.locator('.board-link')).toHaveCount(cardCount);
   await page.getByRole('link',{name:'星蚀领域排行榜'}).click();
   await expect(page.locator('#lb-board-table')).toContainText('36 击破');
   await expect(page.locator('#lb-total-table')).toContainText('200');

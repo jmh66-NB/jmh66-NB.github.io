@@ -1,20 +1,25 @@
 const { test, expect } = require('@playwright/test');
 const { mockConfig } = require('./auth-mock');
 
-test('首页是十二个游戏位的游戏站，右上角有天气入口和账号入口', async ({ page }) => {
+test('首页是游戏库站点，预留一个开发中的游戏位，右上角有天气入口和账号入口', async ({ page }) => {
   await mockConfig(page, '/__test_api');
   await page.goto('/');
 
   await expect(page.locator('h1')).toHaveText('我的小项目基地');
-  await expect(page.locator('.game-slot')).toHaveCount(12);
-  await expect(page.locator('.game-slot:not(.game-placeholder)')).toHaveCount(12);
-  await expect(page.locator('.game-placeholder')).toHaveCount(0);
+
+  const realCount = await page.locator('.game-slot:not(.game-placeholder)').count();
+  expect(realCount).toBeGreaterThanOrEqual(12);
+  await expect(page.locator('.game-slot')).toHaveCount(realCount + 1);
+  await expect(page.locator('.game-placeholder')).toHaveCount(1);
+  await expect(page.locator('.game-placeholder')).toContainText('新游戏开发中');
+  await expect(page.locator('.game-placeholder')).toContainText('敬请期待');
   await expect(page.locator('#game-grid a.card-link[href="./gomoku/"]')).toBeVisible();
   await expect(page.locator('#game-grid a.card-link[href="./eatkun/"]')).toBeVisible();
-  await expect(page.locator('#game-grid a.card-link')).toHaveCount(12);
+  await expect(page.locator('#game-grid a.card-link')).toHaveCount(realCount);
   await expect(page.locator('#game-grid a.card-link[href="./weather/"]')).toHaveCount(0);
   await expect(page.locator('#game-grid')).not.toContainText('知天气');
   await expect(page.locator('.game-placeholder a')).toHaveCount(0);
+  await expect(page.locator('#hero-stats')).toContainText(`${realCount} 款小游戏`);
 
   await expect(page.locator('#weather-btn')).toBeVisible();
   await expect(page.locator('#weather-btn')).toHaveAttribute('href', './weather/');
@@ -22,12 +27,14 @@ test('首页是十二个游戏位的游戏站，右上角有天气入口和账�
   await expect(page.locator('.header-actions > :last-child')).toHaveAttribute('id', 'weather-btn');
 });
 
-test('首页十二宫格在手机宽度下不横向溢出', async ({ page }) => {
+test('首页游戏库在手机宽度下不横向溢出', async ({ page }) => {
   await mockConfig(page, '/__test_api');
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto('/');
 
-  await expect(page.locator('.game-slot')).toHaveCount(12);
+  const realCount = await page.locator('.game-slot:not(.game-placeholder)').count();
+  expect(realCount).toBeGreaterThan(0);
+  await expect(page.locator('.game-placeholder')).toHaveCount(1);
   const metrics = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
     innerWidth: window.innerWidth,
@@ -35,23 +42,38 @@ test('首页十二宫格在手机宽度下不横向溢出', async ({ page }) => 
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth + 1);
 });
 
-test('封面正确加载，分类和随机开玩使用同一个游戏集合', async ({ page }) => {
+test('封面正确加载，分类、随机开玩与开发中占位共用同一个游戏集合', async ({ page }) => {
   await page.goto('/');
+  const realCount = await page.locator('.game-slot:not(.game-placeholder)').count();
   const covers = page.locator('.game-cover');
-  await expect(covers).toHaveCount(12);
+  await expect(covers).toHaveCount(realCount);
   await covers.evaluateAll(images => Promise.all(images.map(image => {
     image.loading = 'eager';
     return image.decode();
   })));
+  await expect(page.locator('#hero-stats')).toContainText(`${realCount} 款小游戏`);
 
-  const visible = page.locator('.game-slot:visible');
-  for (const [name, count] of [['动作街机', 5], ['休闲益智', 4], ['全部', 12], ['棋类对战', 3]]) {
+  const visible = page.locator('.game-slot:not(.game-placeholder):visible');
+  let sum = 0;
+  for (const name of ['动作街机', '休闲益智', '棋类对战']) {
     const button = page.getByRole('button', { name, exact: true });
     await button.click();
     await expect(button).toHaveAttribute('aria-pressed', 'true');
-    await expect(visible).toHaveCount(count);
+    const count = await visible.count();
+    expect(count).toBeGreaterThan(0);
     await expect(visible.locator('.board-link')).toHaveCount(count);
+    await expect(page.locator('.game-placeholder')).toBeHidden();
+    sum += count;
   }
+  expect(sum).toBe(realCount);
+
+  const allButton = page.getByRole('button', { name: '全部', exact: true });
+  await allButton.click();
+  await expect(visible).toHaveCount(realCount);
+  await expect(page.locator('.game-placeholder')).toBeVisible();
+
+  // 随机开玩只在真实游戏卡里抽，抽到棋盘类时落在对应棋类页面
+  await page.getByRole('button', { name: '棋类对战', exact: true }).click();
   await page.getByRole('button', { name: '随机开玩' }).click();
   await expect(page).toHaveURL(/\/(gomoku|tictactoe|chess)\/$/);
 });
