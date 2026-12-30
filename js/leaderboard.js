@@ -8,6 +8,7 @@
       ['snake', '贪吃蛇'], ['tetris', '俄罗斯方块'], ['2048', '2048'],
       ['memory', '数字记忆'], ['planes', '飞机大战'],
       ['huangtuanzi:easy', '奶龙 · 简单'], ['huangtuanzi:hard', '奶龙 · 困难'],
+      ['naiwa:classic', '奶娃 · 经典'], ['naiwa:timed', '奶娃 · 90 秒挑战'],
     ] },
     { group: '扫雷用时榜', boards: [
       ['minesweeper:easy', '扫雷 · 初级'], ['minesweeper:medium', '扫雷 · 中级'], ['minesweeper:hard', '扫雷 · 高级'],
@@ -44,7 +45,7 @@
     snake:'贪吃蛇', planes:'飞机大战', memory:'数字记忆', tetris:'俄罗斯方块',
     '2048':'2048', minesweeper:'扫雷', sokoban:'推箱子', chess:'中国象棋',
     tictactoe:'井字棋', gomoku:'五子棋', starfall:'星蚀领域',
-    huangtuanzi:'奶龙干饭记', eatkun:'鸡你太美',
+    huangtuanzi:'奶龙干饭记', eatkun:'鸡你太美', naiwa:'奶娃记牌',
   };
   const byGame = new Map();
   for (const pair of ALL_BOARDS) {
@@ -52,7 +53,7 @@
     if (!byGame.has(game)) byGame.set(game, []);
     byGame.get(game).push(pair);
   }
-  const modeName = label => label.replace(/^(扫雷|井字棋|奶龙|象棋) · /,'');
+  const modeName = label => label.replace(/^(扫雷|井字棋|奶龙|奶娃|象棋) · /,'');
   function renderTabs() {
     const game = activeBoard.split(':')[0];
     const modes = byGame.get(game);

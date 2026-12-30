@@ -4,7 +4,7 @@ const GAMES = [
   ['snake', '贪吃蛇'], ['tetris', '俄罗斯方块'], ['2048', '2048'],
   ['memory', '数字记忆'], ['minesweeper', '扫雷'], ['tictactoe', '井字棋'],
   ['planes', '飞机大战'], ['sokoban', '推箱子'], ['chess', '中国象棋'],
-  ['huangtuanzi', '奶龙干饭记'],
+  ['huangtuanzi', '奶龙干饭记'], ['naiwa', '奶娃记牌'],
 ];
 
 test('首页展示全部游戏、一个开发中占位与鸡米花总榜入口', async ({ page }) => {

@@ -13,6 +13,8 @@ const SCORE_BOARDS = {
   planes: { game: 'planes', label: '飞机大战 · 经典', metric: 'score', max: 1000000 },
   'huangtuanzi:easy': { game: 'huangtuanzi', label: '奶龙干饭记 · 简单', metric: 'score', max: 100000 },
   'huangtuanzi:hard': { game: 'huangtuanzi', label: '奶龙干饭记 · 困难', metric: 'score', max: 100000 },
+  'naiwa:classic': { game: 'naiwa', label: '奶娃记牌 · 经典', metric: 'score', max: 100000 },
+  'naiwa:timed': { game: 'naiwa', label: '奶娃记牌 · 90 秒挑战', metric: 'score', max: 100000 },
 };
 
 const MINE_DIFFICULTIES = {
