@@ -2,22 +2,92 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>俄罗斯方块 · 我的小项目基地</title>
-  <link rel="icon" type="image/png" sizes="128x128" href="../assets/arcade/icons/tetris.png">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100d38">
+  <title>俄罗斯方块 · 课间游戏厅</title>
+  <link rel="icon" type="image/png" href="../assets/arcade/icons/tetris.png">
   <link rel="stylesheet" href="../css/site.css?v=2">
   <link rel="stylesheet" href="../css/game.css?v=2">
-  <link rel="stylesheet" href="./css/game-tetris.css">
+  <link rel="stylesheet" href="./css/game-tetris.css?v=3">
 </head>
 <body>
   <div class="game-page">
-    <div id="game-topbar" class="game-topbar"></div>
-    <div id="game-hud" class="game-hud"></div>
-    <div class="game-stage" id="game-stage"></div>
+    <header id="game-topbar" class="game-topbar"></header>
+    <main class="game-stage" id="game-stage">
+      <div class="tetris-game" data-state="ready">
+        <section class="panel stats">
+          <h2><span>得分</span><small>SCORE</small></h2>
+          <strong id="g-score">0</strong>
+          <div id="best"></div>
+          <div class="counts">
+            <span>等级 <strong id="g-level">1</strong></span>
+            <span>消行 <strong id="g-lines">0</strong></span>
+          </div>
+          <div id="progress" aria-hidden="true"></div>
+          <small id="level-tip">再消 10 行升级</small>
+        </section>
+        <button class="panel reserve" type="button" data-act="hold" aria-label="暂存或交换方块，快捷键 C">
+          <span class="panel-title">暂存 <small>HOLD</small></span>
+          <span class="slot"><canvas width="184" height="96" id="hold"></canvas><span id="empty">＋</span></span>
+          <span id="hold-tip">按 C 暂存</span>
+        </button>
+        <div class="panel record">
+          <span>本局用时 <b id="clock">00:00</b></span>
+          <span>最高连击 <b id="chain">0</b></span>
+        </div>
+        <div class="actions">
+          <button id="pause" type="button" disabled><svg viewBox="0 0 20 20"><path d="M6 4v12M14 4v12"/></svg><span>暂停</span></button>
+          <button id="g-restart" type="button"><svg viewBox="0 0 20 20"><path d="M3 3v5h5M3 8a7 7 0 1 1 1 7"/></svg><span>重开</span></button>
+        </div>
+        <div class="well">
+          <canvas id="g-canvas" width="300" height="600" aria-label="俄罗斯方块棋盘，点击顺时针旋转"></canvas>
+          <div class="cover">
+            <svg id="ready" viewBox="0 0 195 42" aria-hidden="true"></svg>
+            <h2 id="state-title" hidden></h2>
+            <p id="g-msg" role="status"></p>
+            <button id="g-start" type="button">开始游戏</button>
+            <button id="cancel" type="button" hidden>取消</button>
+            <small id="enter-tip">或按 Enter 键</small>
+          </div>
+        </div>
+        <section class="panel upcoming">
+          <h2>预告 <small>NEXT</small></h2>
+          <div id="queue" aria-label="接下来的三个方块">
+            <canvas width="184" height="96"></canvas>
+            <canvas width="184" height="96"></canvas>
+            <canvas width="184" height="96"></canvas>
+          </div>
+        </section>
+        <section class="panel keys">
+          <h2>操作 <small>KEYS</small></h2>
+          <div><span>移动</span><b>A D <i>/</i> ← →</b></div>
+          <div><span>旋转</span><b>W <i>/</i> ↑ <i>/</i> 鼠标左键</b></div>
+          <div><span>逆旋</span><b>Z</b></div>
+          <div><span>加速</span><b>S <i>/</i> ↓</b></div>
+          <div><span>落底</span><b>空格</b></div>
+          <div><span>暂存</span><b>C</b></div>
+          <div><span>暂停</span><b>P <i>/</i> Esc</b></div>
+        </section>
+        <div class="pad" role="group" aria-label="方块控制">
+          <button data-act="left" aria-label="左移">←</button>
+          <button data-act="down" aria-label="加速">↓</button>
+          <button data-act="right" aria-label="右移">→</button>
+          <button data-act="rotate" aria-label="顺时针旋转">↻</button>
+          <button data-act="drop" aria-label="直接落底">落底</button>
+        </div>
+      </div>
+    </main>
+    <section class="game-hud" id="game-hud" aria-label="本项排行榜"></section>
+    <details class="rules">
+      <summary>玩法与计分</summary>
+      <p>填满一整行即可消除。一次消除 1、2、3、4 行，分别获得 100、300、500、800 分，再乘以消行后的等级。每消 10 行升一级，下落速度随等级提高。</p>
+      <p>虚线标出落点。点击棋盘顺时针旋转，贴地后有半秒调整位置。按空格或点「落底」立即放下。每放下一块，下一块可以暂存或交换一次。新方块没有空间出现时游戏结束。</p>
+    </details>
   </div>
   <script src="../js/config.js"></script>
   <script src="../js/api.js"></script>
   <script src="../js/game-sdk.js?v=2"></script>
-  <script src="./js/game.js"></script>
+  <script src="./js/rules.js?v=3"></script>
+  <script src="./js/game.js?v=3"></script>
 </body>
 </html>
