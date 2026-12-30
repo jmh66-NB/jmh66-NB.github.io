@@ -58,6 +58,15 @@ test('Netlify 本地存储 · 入房、回合验证、并发版本保护、判�
   assert.equal(all.boards['gomoku:normal'].entries[0].value,10);
   assert.equal(all.boards['starfall:hard'].entries[0].value,22);
   assert(!JSON.stringify(all).includes(token));
+  const day=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+  const daily={player:token,boardKey:'xixi:daily',value:25000,day};
+  assert.equal((await submit({...daily,day:'2001-01-01'})).status,400);
+  for(const boardKey of ['xixi:3','xixi:4','xixi:5','xixi:daily']){
+    for(const value of [25000,17100,23000])assert.equal((await submit({...daily,boardKey,value})).status,200);
+    const result=(await get()).boards[boardKey];
+    assert.equal(result.metric,'time');
+    assert.equal(result.entries[0].value,17100);
+  }
   assert.equal((await submit({boardKey:'eatkun',player:token,value:-1})).status,400);
   assert.equal((await submit({boardKey:'toString',player:token,value:1})).status,400);
   for(let value=1;value<=12;value++)await submit({player:randomBytes(32).toString('hex'),boardKey:'eatkun',value});

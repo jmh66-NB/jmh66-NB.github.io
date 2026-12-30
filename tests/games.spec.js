@@ -565,7 +565,8 @@ test('鸡米花总榜：游客可查看并看到登录上榜标签', async ({ pa
   await expect(page.locator('h1')).toHaveText('鸡米花总榜');
   await expect(page.locator('#lb-login-tag')).toBeVisible();
   const boards = page.locator('#lb-board-tabs');
-  await expect(boards.locator('[data-board]')).toHaveCount(33);
+  await expect(boards.locator('[data-board]')).toHaveCount(37);
+  await expect(boards.locator('[data-board^="xixi:"]')).toHaveCount(4);
   await expect(boards.locator('[data-board="memory"]')).toHaveCount(1);
   await expect(boards.locator('[data-board^="sokoban:"]')).toHaveCount(10);
   await expect(boards.locator('[data-board^="naiwa:"]')).toHaveCount(2);
