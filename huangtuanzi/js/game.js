@@ -1,21 +1,48 @@
-/* 奶龙干饭记 · 站点版
- * 原单文件游戏逻辑保持不动，外层换成站点外壳：
+/* 奶龙干饭记 · 站点版（简单 / 困难双模式）
  *  - 顶栏 / 我的最佳 / 本项前十榜 由 GameSdk 渲染
- *  - 本局得分结算时提交到 huangtuanzi 榜（score，越大越好）
+ *  - 每档难度各有独立得分榜：huangtuanzi:easy / huangtuanzi:hard（score，越大越好）
+ *  - 两档只改变节奏、容错与辣椒密度，美食分值、连击加成等计分口径完全一致
  *  - 游客只写 sessionStorage，不发榜请求
  */
 (function () {
   'use strict';
 
   var GAME_KEY = 'huangtuanzi';
-  var BOARD_KEY = 'huangtuanzi';
   var METRIC = 'score';
+  var MODE_ORDER = ['easy', 'hard'];
+
+  /* 两档难度参数集中在这里：想调松紧只需要改这一处 */
+  var MODES = {
+    easy: {
+      key: 'easy', label: '简单', boardKey: 'huangtuanzi:easy',
+      lives: 4, moveSpeed: 355, weightMul: 0.85,
+      baseSpeed: 122, speedGrow: 1.15, speedGrowMax: 95,
+      spawnStart: 1.02, spawnMin: 0.62, spawnDecay: 0.0032,
+      chiliBase: 0.035, chiliGrow: 0.045,
+      vegBase: 0.055, vegGrow: 0.02,
+      drumBase: 0.05, drumGrow: 0.03,
+      desc: '4 颗爱心 · 下落较慢 · 辣椒更少',
+    },
+    hard: {
+      key: 'hard', label: '困难', boardKey: 'huangtuanzi:hard',
+      lives: 3, moveSpeed: 335, weightMul: 1.25,
+      baseSpeed: 176, speedGrow: 2.45, speedGrowMax: 160,
+      spawnStart: 0.70, spawnMin: 0.36, spawnDecay: 0.0052,
+      chiliBase: 0.11, chiliGrow: 0.10,
+      vegBase: 0.08, vegGrow: 0.04,
+      drumBase: 0.06, drumGrow: 0.04,
+      desc: '3 颗爱心 · 下落更快 · 辣椒更密 · 吃胖更快',
+    },
+  };
+  var mode = 'easy';
 
   var sdk = window.GameSdk.setup({
     gameKey: GAME_KEY,
     title: '奶龙干饭记',
     subtitle: 'EAT · GROW · DODGE',
-    boards: [{ key: BOARD_KEY, label: '奶龙干饭记 · 经典', metric: METRIC }],
+    boards: MODE_ORDER.map(function (key) {
+      return { key: MODES[key].boardKey, label: '奶龙干饭记 · ' + MODES[key].label, metric: METRIC };
+    }),
     metric: METRIC
   });
 
@@ -27,8 +54,15 @@
           <div class="htz-hud">
             <div class="htz-stat"><span>分数</span><b id="score">0</b></div>
             <div class="htz-stat"><span>连击</span><b id="combo">0</b></div>
-            <div class="htz-stat"><span>爱心</span><b id="hearts">❤❤❤</b></div>
+            <div class="htz-stat"><span>爱心</span><b id="hearts">❤❤❤❤</b></div>
             <div class="htz-stat"><span>体型</span><b id="shape" class="htz-gold">小胃口</b></div>
+          </div>
+          <div class="htz-modes">
+            <div class="htz-mode-group" id="modeBar" role="radiogroup" aria-label="游戏难度">
+              <button class="htz-mode is-active" type="button" data-mode="easy" role="radio" aria-checked="true">简单</button>
+              <button class="htz-mode" type="button" data-mode="hard" role="radio" aria-checked="false">困难</button>
+            </div>
+            <span class="htz-mode-desc" id="modeDesc"></span>
           </div>
           <div class="htz-screen" id="canvasWrap">
             <canvas id="game" aria-label="奶龙干饭记游戏画面"></canvas>
@@ -79,6 +113,8 @@
   var ovBtn = document.getElementById('ovBtn');
   var btnPause = document.getElementById('btnPause');
   var btnSound = document.getElementById('btnSound');
+  var modeDescEl = document.getElementById('modeDesc');
+  var modeButtons = Array.prototype.slice.call(document.querySelectorAll('.htz-mode'));
 
   /* ===== 原图角色贴图（三张参考图抠图，随页面一起放在 ./assets/） ===== */
   var POSE_URL = {
@@ -146,8 +182,12 @@
     if (!isFinal && now - lastSubmitAt < 4000) return;
     submittedScore = score;
     lastSubmitAt = now;
-    void sdk.submitResult({ gameKey: GAME_KEY, boardKey: BOARD_KEY, metric: METRIC, value: score })
+    var submitMode = mode;
+    var submitBoard = MODES[submitMode].boardKey;
+    void sdk.submitResult({ gameKey: GAME_KEY, boardKey: submitBoard, metric: METRIC, value: score })
       .then(function (res) {
+        // 玩法切换难度后忽略旧难度的回调，避免把新难度的最佳成绩写乱
+        if (submitMode !== mode) return;
         if (!res || res.guest) return;
         if (res.stat && typeof res.stat.bestValue === 'number' && res.stat.bestValue > best) {
           best = res.stat.bestValue;
@@ -212,13 +252,27 @@
   function updateHUD() {
     scoreEl.textContent = String(score);
     comboEl.textContent = String(combo);
-    heartsEl.textContent = new Array(Math.max(0, lives) + 1).join('❤') + new Array(Math.max(0, 3 - lives) + 1).join('♡');
+    var maxLives = MODES[mode].lives;
+    var full = Math.max(0, Math.min(lives, maxLives));
+    var empty = Math.max(0, maxLives - full);
+    heartsEl.textContent = new Array(full + 1).join('❤') + new Array(empty + 1).join('♡');
     if (shapeEl) shapeEl.textContent = weightTitle(weight);
+  }
+
+  function updateModeUI() {
+    modeButtons.forEach(function (btn) {
+      var on = btn.dataset.mode === mode;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-checked', String(on));
+      btn.disabled = (state === 'playing' || state === 'paused');
+    });
+    if (modeDescEl) modeDescEl.textContent = MODES[mode].desc;
   }
 
   function setPauseBtn() {
     btnPause.textContent = state === 'paused' ? '继续' : '暂停';
     btnPause.disabled = (state === 'ready' || state === 'over');
+    updateModeUI();
   }
 
   /* ===== 粒子 ===== */
@@ -234,11 +288,12 @@
 
   /* ===== 道具 ===== */
   function pickType() {
+    var m = MODES[mode];
     var t = Math.min(1, elapsed / 75);
     var r = Math.random();
-    var chiliW = 0.07 + 0.08 * t;
-    var vegW = 0.08 + 0.03 * t;
-    var drumW = 0.05 + 0.03 * t;
+    var chiliW = m.chiliBase + m.chiliGrow * t;
+    var vegW = m.vegBase + m.vegGrow * t;
+    var drumW = m.drumBase + m.drumGrow * t;
     if (r < chiliW) return 'chili';
     if (r < chiliW + vegW) return 'veggie';
     if (r < chiliW + vegW + drumW) return 'drumstick';
@@ -260,7 +315,8 @@
     var type = pickType();
     var r = ITEM[type].r;
     var x = 36 + r + Math.random() * (W - 72 - r * 2);
-    var speed = (150 + Math.min(215, elapsed * 1.9)) * ITEM[type].sp;
+    var m = MODES[mode];
+    var speed = (m.baseSpeed + Math.min(m.speedGrowMax, elapsed * m.speedGrow)) * ITEM[type].sp;
     items.push(makeItem(type, x, -r - 12, speed, false));
   }
   function spawnAmbient() {
@@ -288,7 +344,7 @@
 
   /* ===== 对局控制 ===== */
   function resetGame() {
-    score = 0; combo = 0; maxCombo = 0; lives = 3; weight = 0;
+    score = 0; combo = 0; maxCombo = 0; lives = MODES[mode].lives; weight = 0;
     elapsed = 0; spawnTimer = 0.55; shake = 0; redFlash = 0;
     submittedScore = -1; lastSubmitAt = 0;
     items = []; particles = [];
@@ -316,7 +372,7 @@
     setPauseBtn();
     setOverlayIcon('stand');
     ovTitle.textContent = '暂停中';
-    ovSub.innerHTML = '喘口气，美食还在天上等着呢<br>当前分数 <b>' + score + '</b> · 连击 <b>' + combo + '</b>';
+    ovSub.innerHTML = '难度：<b>' + MODES[mode].label + '</b> · 喘口气，美食还在天上等着呢<br>当前分数 <b>' + score + '</b> · 连击 <b>' + combo + '</b>';
     ovBtn.textContent = '继续干饭';
     overlay.classList.remove('is-hidden');
     flushScore(false);
@@ -348,7 +404,7 @@
     setPauseBtn();
     setOverlayIcon('hurt');
     ovTitle.textContent = '被辣哭啦！';
-    ovSub.innerHTML = '得分 <b>' + score + '</b> · 最高连击 <b>' + maxCombo + '</b><br>体型：<b>' + weightTitle(weight) + '</b> · 我的最佳 <b>' + best + '</b>'
+    ovSub.innerHTML = '难度：<b>' + MODES[mode].label + '</b> · 得分 <b>' + score + '</b> · 最高连击 <b>' + maxCombo + '</b><br>体型：<b>' + weightTitle(weight) + '</b> · 本难度最佳 <b>' + best + '</b>'
       + (isNew && score > 0 ? '<br><span class="record">🎉 新纪录！</span>' : '');
     ovBtn.textContent = '再来一局';
     overlay.classList.remove('is-hidden');
@@ -365,7 +421,7 @@
     if (d.hazard === 'shrink') {
       combo = 0;
       score = Math.max(0, score + d.points);
-      weight = Math.max(0, weight + d.weight);
+      weight = Math.max(0, weight + d.weight * MODES[mode].weightMul);
       player.chew = 0.35;
       addCrumbs(it.x, it.y, CRUMB[it.type], 8);
       addText(it.x, it.y - 12, '变瘦了 ' + d.points, '#8fe08a', 19);
@@ -394,7 +450,7 @@
     var bonus = Math.min(5, Math.floor(combo / 4));
     var pts = d.points + bonus;
     score += pts;
-    weight += d.weight;
+    weight += d.weight * MODES[mode].weightMul;
     player.chew = 0.55;
     addCrumbs(it.x, it.y, CRUMB[it.type], 7);
     addText(it.x, it.y - 12, '+' + pts, '#ffe08a', 22);
@@ -442,7 +498,7 @@
 
     elapsed += dt;
     var s = player.scale;
-    var maxSpeed = 345 * (1 - 0.24 * Math.min(1, (s - 1) / 0.55));
+    var maxSpeed = MODES[mode].moveSpeed * (1 - 0.24 * Math.min(1, (s - 1) / 0.55));
 
     // 移动
     if (player.targetX != null) {
@@ -473,7 +529,8 @@
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnItem();
-      var interval = Math.max(0.42, 0.80 - elapsed * 0.004);
+      var m = MODES[mode];
+      var interval = Math.max(m.spawnMin, m.spawnStart - elapsed * m.spawnDecay);
       spawnTimer = interval * (0.8 + Math.random() * 0.4);
     }
     moveItems(dt);
@@ -994,20 +1051,96 @@
   });
   window.addEventListener('resize', resize);
 
+  /* ===== 难度切换 ===== */
+  function modeRulesHtml(key) {
+    if (key === 'hard') {
+      return '<b>困难模式</b>：3 颗爱心 · 下落更快 · 辣椒更密 · 吃胖更快';
+    }
+    return '<b>简单模式</b>：4 颗爱心 · 下落较慢 · 辣椒更少';
+  }
+
+  function refreshModeBest() {
+    best = 0;
+    void sdk.getBest(MODES[mode].boardKey).then(function (value) {
+      if (typeof value === 'number' && value > best) best = value;
+    }).catch(function () {});
+  }
+
+  function syncBoardTab() {
+    var tabs = document.querySelectorAll('.game-board-tab');
+    for (var i = 0; i < tabs.length; i++) {
+      if (tabs[i].dataset.board === MODES[mode].boardKey) {
+        if (!tabs[i].classList.contains('is-active')) tabs[i].click();
+        return;
+      }
+    }
+  }
+
+  function showReady() {
+    state = 'ready';
+    resetGame();
+    setOverlayIcon('stand');
+    ovTitle.textContent = '奶龙干饭记';
+    ovSub.innerHTML = modeRulesHtml(mode)
+      + '<br><span class="food">🍔 美食</span>：吃下去加分、越长越胖（好接但跑不快）'
+      + '<br><span class="chili">🌶️ 辣椒</span>：辣到掉一颗心（爱心掉光就结束）'
+      + '<br><span class="veg">🥦 西兰花</span>：变瘦扣分、断连击'
+      + '<br>漏掉美食会断连击 · 连续吃有连击加分';
+    ovBtn.textContent = '开始干饭 · ' + MODES[mode].label;
+    overlay.classList.remove('is-hidden');
+    setPauseBtn();
+    updateHUD();
+  }
+
+  function setMode(next, opts) {
+    if (!MODES[next] || next === mode) return;
+    if (state === 'playing' || state === 'paused') return;
+    mode = next;
+    refreshModeBest();
+    showReady();
+    if (!(opts && opts.fromTab)) syncBoardTab();
+    void sdk.refresh();
+  }
+
+  modeButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (state === 'playing' || state === 'paused') return;
+      setMode(btn.dataset.mode);
+    });
+  });
+
+  // 底部的榜单标签与难度按钮联动：点榜单标签也能切换难度与对应榜单
+  document.addEventListener('click', function (e) {
+    var tab = e.target && e.target.closest ? e.target.closest('.game-board-tab') : null;
+    if (!tab) return;
+    var key = tab.dataset.board || '';
+    if (key.indexOf('huangtuanzi:') !== 0) return;
+    if (state === 'playing' || state === 'paused') {
+      if (key !== MODES[mode].boardKey) syncBoardTab();
+      return;
+    }
+    var next = key.slice('huangtuanzi:'.length);
+    if (next !== mode) setMode(next, { fromTab: true });
+  });
+
+  // 只读状态与配置，供调参与回归测试使用，不参与成绩上报
+  window.Huangtuanzi = Object.freeze({
+    config: MODES,
+    modeOrder: MODE_ORDER.slice(),
+    snapshot: function () {
+      var c = MODES[mode];
+      return {
+        mode: mode, boardKey: c.boardKey, boardLabel: '奶龙干饭记 · ' + c.label,
+        state: state, score: score, combo: combo, lives: lives, maxLives: c.lives,
+        weight: weight, best: best, elapsed: elapsed,
+      };
+    },
+  });
+
   /* ===== 启动 ===== */
   resize();
-  updateHUD();
-  setPauseBtn();
-  setOverlayIcon('stand');
-  ovTitle.textContent = '奶龙干饭记';
-  ovSub.innerHTML = '<span class="food">🍔 美食</span>：吃下去加分、越长越胖（好接但跑不快）<br><span class="chili">🌶️ 辣椒</span>：辣到掉一颗心（3 颗心掉光就结束）<br><span class="veg">🥦 西兰花</span>：变瘦扣分、断连击<br>漏掉美食会断连击 · 连续吃有连击加分';
-  ovBtn.textContent = '开始干饭';
-  overlay.classList.remove('is-hidden');
-
-  // 站点面板的「我的最佳」由 GameSdk 负责；这里只取一份用于本地新纪录判断
-  void sdk.getBest(BOARD_KEY).then(function (value) {
-    if (typeof value === 'number' && value > best) best = value;
-  }).catch(function () {});
+  refreshModeBest();
+  showReady();
 
   window.requestAnimationFrame(frame);
 })();

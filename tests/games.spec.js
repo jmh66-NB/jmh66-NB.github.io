@@ -460,6 +460,87 @@ test('象棋：响应式棋盘、Canvas 线条与棋子平滑滑动，两档难�
   await expect(page.locator('.game-board-tab[data-board]')).toHaveCount(2);
 });
 
+test('奶龙干饭记：简单/困难双模式、独立榜单与游客存档', async ({ page }) => {
+  // 固定随机数：第一个美食会落在画布正中（玩家初始位置），可确定性接住
+  await page.addInitScript(() => { Math.random = () => 0.5; });
+  const writes = [];
+  await page.route('**/api/games/leaderboard*', (route) => {
+    const url = new URL(route.request().url());
+    void route.fulfill({
+      json: { boardKey: url.searchParams.get('board') || '', label: '', metric: 'score', entries: [] },
+    });
+  });
+  await page.route('**/api/games/result', (route) => { writes.push(route.request().postData()); void route.abort(); });
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/huangtuanzi/');
+  await expect(page.locator('.htz-game')).toBeVisible();
+  await expect(page.locator('.game-board-tab')).toHaveCount(2);
+  await expect(page.locator('.game-board-tab[data-board="huangtuanzi:easy"]')).toHaveClass(/is-active/);
+  await expect(page.locator('.htz-mode[data-mode="easy"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#hearts')).toHaveText('❤❤❤❤');
+  await expect(page.locator('#modeDesc')).toContainText('4 颗爱心');
+
+  const cfg = await page.evaluate(() => ({
+    order: window.Huangtuanzi.modeOrder,
+    easy: window.Huangtuanzi.config.easy,
+    hard: window.Huangtuanzi.config.hard,
+  }));
+  expect(cfg.order).toEqual(['easy', 'hard']);
+  expect(cfg.easy.boardKey).toBe('huangtuanzi:easy');
+  expect(cfg.hard.boardKey).toBe('huangtuanzi:hard');
+  expect(cfg.easy.lives).toBe(4);
+  expect(cfg.hard.lives).toBe(3);
+  // 困难模式：下落更快、生成更密、辣椒更多、吃胖更快
+  expect(cfg.hard.baseSpeed).toBeGreaterThan(cfg.easy.baseSpeed);
+  expect(cfg.hard.spawnStart).toBeLessThan(cfg.easy.spawnStart);
+  expect(cfg.hard.spawnMin).toBeLessThan(cfg.easy.spawnMin);
+  expect(cfg.hard.chiliBase).toBeGreaterThan(cfg.easy.chiliBase);
+  expect(cfg.hard.weightMul).toBeGreaterThan(cfg.easy.weightMul);
+
+  // 简单模式：接住美食后写入 huangtuanzi:easy 的游客最佳，游客不发上报请求
+  await page.click('#ovBtn');
+  await expect(page.locator('#score')).not.toHaveText('0', { timeout: 12000 });
+  await expect(page.locator('.htz-mode[data-mode="easy"]')).toBeDisabled();
+  await page.click('#btnPause');
+  await expect(page.locator('.htz-mode[data-mode="hard"]')).toBeDisabled();
+  const easyScore = Number(await page.locator('#score').textContent());
+  const easyStored = await page.evaluate(() => sessionStorage.getItem('game-guest:best:huangtuanzi:easy'));
+  expect(Number(easyStored)).toBeGreaterThanOrEqual(easyScore);
+  expect(writes).toEqual([]);
+
+  // 重新加载：模式按钮与榜单标签双向联动，困难模式独立榜单与爱心数
+  await page.reload();
+  await page.locator('.htz-mode[data-mode="hard"]').click();
+  await expect(page.locator('.htz-mode[data-mode="hard"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('.game-board-tab[data-board="huangtuanzi:hard"]')).toHaveClass(/is-active/);
+  await expect(page.locator('#ovSub')).toContainText('困难模式');
+  await expect(page.locator('#hearts')).toHaveText('❤❤❤');
+  await expect(page.locator('#modeDesc')).toContainText('3 颗爱心');
+  await page.locator('.game-board-tab[data-board="huangtuanzi:easy"]').click();
+  await expect(page.locator('.htz-mode[data-mode="easy"]')).toHaveAttribute('aria-checked', 'true');
+  await page.locator('.game-board-tab[data-board="huangtuanzi:hard"]').click();
+  await expect(page.locator('.htz-mode[data-mode="hard"]')).toHaveAttribute('aria-checked', 'true');
+
+  await page.click('#ovBtn');
+  await expect(page.locator('#score')).not.toHaveText('0', { timeout: 12000 });
+  const hardStored = await page.evaluate(() => sessionStorage.getItem('game-guest:best:huangtuanzi:hard'));
+  expect(Number(hardStored)).toBeGreaterThan(0);
+  const snap = await page.evaluate(() => window.Huangtuanzi.snapshot());
+  expect(snap.mode).toBe('hard');
+  expect(snap.boardKey).toBe('huangtuanzi:hard');
+  expect(snap.maxLives).toBe(3);
+  expect(writes).toEqual([]);
+
+  // 375px 移动端不横向溢出
+  await page.click('#btnPause');
+  const metrics = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth + 1);
+});
+
 test('鸡米花总榜：游客可查看并看到登录上榜标签', async ({ page }) => {
   await page.route('**/api/games/leaderboard*', (route) => {
     const url = new URL(route.request().url());
@@ -472,6 +553,6 @@ test('鸡米花总榜：游客可查看并看到登录上榜标签', async ({ pa
   await page.goto('/leaderboard.html');
   await expect(page.locator('h1')).toHaveText('鸡米花总榜');
   await expect(page.locator('#lb-login-tag')).toBeVisible();
-  await expect(page.locator('#lb-board-tabs [data-board]')).toHaveCount(30);
+  await expect(page.locator('#lb-board-tabs [data-board]')).toHaveCount(31);
   await expect(page.locator('#lb-total-table')).toContainText('还没有人上榜');
 });

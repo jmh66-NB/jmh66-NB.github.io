@@ -11,7 +11,8 @@ const SCORE_BOARDS = {
   '2048': { game: '2048', label: '2048 · 经典', metric: 'score', max: 10000000 },
   memory: { game: 'memory', label: '数字记忆 · 经典', metric: 'score', max: 100000 },
   planes: { game: 'planes', label: '飞机大战 · 经典', metric: 'score', max: 1000000 },
-  huangtuanzi: { game: 'huangtuanzi', label: '奶龙干饭记 · 经典', metric: 'score', max: 100000 },
+  'huangtuanzi:easy': { game: 'huangtuanzi', label: '奶龙干饭记 · 简单', metric: 'score', max: 100000 },
+  'huangtuanzi:hard': { game: 'huangtuanzi', label: '奶龙干饭记 · 困难', metric: 'score', max: 100000 },
 };
 
 const MINE_DIFFICULTIES = {

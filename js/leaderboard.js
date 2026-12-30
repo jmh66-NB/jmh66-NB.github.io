@@ -6,7 +6,8 @@
     ...window.Arcade.groups,
     { group: '得分榜', boards: [
       ['snake', '贪吃蛇'], ['tetris', '俄罗斯方块'], ['2048', '2048'],
-      ['memory', '数字记忆'], ['planes', '飞机大战'], ['huangtuanzi', '奶龙干饭记'],
+      ['memory', '数字记忆'], ['planes', '飞机大战'],
+      ['huangtuanzi:easy', '奶龙 · 简单'], ['huangtuanzi:hard', '奶龙 · 困难'],
     ] },
     { group: '扫雷用时榜', boards: [
       ['minesweeper:easy', '扫雷 · 初级'], ['minesweeper:medium', '扫雷 · 中级'], ['minesweeper:hard', '扫雷 · 高级'],

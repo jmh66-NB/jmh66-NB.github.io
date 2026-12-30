@@ -1579,6 +1579,37 @@ test('小游戏战绩：得分取最高、用时取最短、胜场累加与榜�
   assert.equal(bTotal.totalPoints, 100);
 });
 
+test('小游戏战绩：奶龙简单与困难分别记录得分，gameKey 不匹配时拒绝', async () => {
+  const player = await register('huangtuanzi@example.com', 'password123');
+  const easy = await call('/games/result', {
+    method: 'POST', token: player.token,
+    body: { gameKey: 'huangtuanzi', boardKey: 'huangtuanzi:easy', metric: 'score', value: 42 },
+  });
+  assert.equal(easy.status, 200, easy.text);
+  assert.equal(easy.json.stat.bestValue, 42);
+
+  const hard = await call('/games/result', {
+    method: 'POST', token: player.token,
+    body: { gameKey: 'huangtuanzi', boardKey: 'huangtuanzi:hard', metric: 'score', value: 99 },
+  });
+  assert.equal(hard.status, 200, hard.text);
+  assert.equal(hard.json.stat.bestValue, 99);
+
+  const easyBoard = await call('/games/leaderboard?board=huangtuanzi%3Aeasy');
+  assert.equal(easyBoard.status, 200, easyBoard.text);
+  assert.equal(easyBoard.json.entries[0].value, 42);
+  const hardBoard = await call('/games/leaderboard?board=huangtuanzi%3Ahard');
+  assert.equal(hardBoard.status, 200, hardBoard.text);
+  assert.equal(hardBoard.json.entries[0].value, 99);
+
+  const wrongGame = await call('/games/result', {
+    method: 'POST', token: player.token,
+    body: { gameKey: 'snake', boardKey: 'huangtuanzi:easy', metric: 'score', value: 1 },
+  });
+  assert.equal(wrongGame.status, 400);
+  assert.equal(wrongGame.json.error.code, 'INVALID_GAME_BOARD');
+});
+
 test('小游戏进度可保存、恢复与清除，并随账号导出与注销清理', async () => {
   const account = await register('progress@example.com', 'password123');
   const token = account.token;
