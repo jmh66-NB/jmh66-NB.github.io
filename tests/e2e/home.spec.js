@@ -78,7 +78,7 @@ test('封面正确加载，分类、随机开玩与开发中占位共用同一�
   await expect(page).toHaveURL(/\/(gomoku|tictactoe|chess)\/$/);
 });
 
-test('手机上首页不露出联机入口，海报直达人机五子棋', async ({ page }) => {
+test('手机上首页主视觉不露出五子棋入口，游戏卡直达人机五子棋', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.route('**/js/config.js', (route) => route.fulfill({
     status: 200,
@@ -86,9 +86,10 @@ test('手机上首页不露出联机入口，海报直达人机五子棋', async
     body: "window.WEATHER_CONFIG = Object.freeze({ apiBase: '/__test_api', gomokuOnline: false });",
   }));
   await page.goto('/');
-  await expect(page.getByRole('link', { name: '双人五子棋' })).toHaveCount(0);
+  await expect(page.locator('.hero-actions a')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /五子棋/ })).toHaveCount(1);
   await expect(page.locator('#game-grid .game-slot a.card-link[href="./gomoku/"] p')).toHaveText('五子棋 · 人机对战');
-  await page.locator('.hero-actions a[href="./gomoku/"]').click();
+  await page.locator('#game-grid .game-slot a.card-link[href="./gomoku/"]').click();
   await expect(page.locator('#board')).toBeVisible();
   await expect(page.locator('#online-mode')).toBeHidden();
   await expect(page.locator('#lobby')).toBeHidden();

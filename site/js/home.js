@@ -26,17 +26,8 @@
   filters.hidden = false;
   surprise.hidden = false;
 
-  // 五子棋双人联机下架期间：首页不露出联机入口，卡片只宣传人机对战（恢复时把 config.js 开关改回 true 即可）。
+  // 五子棋双人联机下架期间：卡片只宣传人机对战，榜单入口改到人机榜（恢复时把 config.js 开关改回 true 即可）。
   if (window.WEATHER_CONFIG?.gomokuOnline !== true) {
-    const heroOnline = document.querySelector('.hero-actions a[href="./gomoku/?mode=online"]');
-    if (heroOnline) {
-      heroOnline.href = './gomoku/';
-      for (const node of heroOnline.childNodes) {
-        if (node.nodeType === 3 && node.textContent.includes('双人五子棋')) {
-          node.textContent = node.textContent.replace('双人五子棋', '人机五子棋');
-        }
-      }
-    }
     const gomokuCard = document.querySelector('#game-grid .game-slot a.card-link[href="./gomoku/"]');
     const gomokuDesc = gomokuCard && gomokuCard.querySelector('p');
     if (gomokuDesc) gomokuDesc.textContent = '五子棋 · 人机对战';
