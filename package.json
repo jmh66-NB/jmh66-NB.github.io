@@ -6,7 +6,7 @@
   "scripts": {
     "check": "node scripts/check-syntax.mjs && node scripts/check-publish.mjs",
     "db:init": "node scripts/db/init.mjs",
-    "db:migrate": "node scripts/db/migrate-email-verification.mjs && node scripts/db/migrate-password-reset.mjs && node scripts/db/migrate-account-center.mjs && node scripts/db/migrate-games.mjs",
+    "db:migrate": "node scripts/db/migrate-email-verification.mjs && node scripts/db/migrate-password-reset.mjs && node scripts/db/migrate-account-center.mjs && node scripts/db/migrate-games.mjs && node scripts/db/migrate-sicnu-news.mjs",
     "demo:gomoku": "node scripts/dev/gomoku-demo.mjs",
     "serve": "http-server site -p 8139 -c-1",
     "test": "playwright test",

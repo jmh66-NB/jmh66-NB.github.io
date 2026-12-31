@@ -18,7 +18,8 @@
     "xixi"
   ],
   "apps": [
-    "weather"
+    "weather",
+    "sicnu"
   ],
   "shared": [
     "assets",
