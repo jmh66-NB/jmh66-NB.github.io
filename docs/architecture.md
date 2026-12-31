@@ -12,6 +12,8 @@
 
 其余目录都是工程设施：`src/starfall/` 源码工程、`scripts/` 运维与开发脚本、`db/` 表结构、`tests/` 测试、`docs/` 文档、`.github/` CI 与发布工作流。
 
+`site/` 是唯一的对外目录，里面只允许放浏览器要用的文件。说明文档、预览图、测试、脚本、配置一律放 `site/` 外面（文档在 `docs/`，模块说明在 `docs/weather/` 与 `docs/games/`）；`npm run check` 会扫描 `site/`，发现 `.md`、`.env*`、`.map` 或测试类文件直接报错——没有构建步骤帮忙过滤，只能靠这条检查守住边界。
+
 ## 2. 目录总览
 
 ```text
@@ -19,7 +21,7 @@
 ├── site/
 │   ├── index.html 404.html leaderboard.html verify-email.html reset-password.html
 │   ├── <15 个游戏目录>/             # 目录名 = URL，见 game-matrix.md
-│   ├── weather/                    # 知天气 PWA 子应用（自带 manifest、sw.js、README）
+│   ├── weather/                    # 知天气 PWA 子应用（自带 manifest、sw.js）
 │   ├── assets/arcade/              # 大厅封面、15 个图标、controller.svg、天空背景
 │   ├── assets/scenes/              # 游戏通用场景图
 │   ├── css/                        # 8 个跨页面共享样式
@@ -30,7 +32,8 @@
 ├── services/friends/               # functions/{arcade,gomoku}.mjs、lib/{gomoku-engine,arcade-points}.mjs、public/、test.mjs
 ├── src/starfall/                   # main.ts battle.ts render.ts check.cjs
 ├── scripts/
-│   ├── check-syntax.mjs            # npm run check
+│   ├── check-syntax.mjs            # npm run check：全部 JS 语法扫描
+│   ├── check-publish.mjs           # npm run check：确认 site/ 里没有非对外文件
 │   ├── db/{init,migrate-*}.mjs     # 数据库初始化与迁移（公共连接逻辑在 shared.mjs）
 │   └── dev/gomoku-demo.mjs         # 本地联机演示服务（端口 8140）
 ├── db/schema.sql
@@ -39,6 +42,9 @@
 │   ├── api/api.test.mjs            # node:test 接口集成测试（MySQL）
 │   └── support/{helpers,fixtures,auth-mock}.js
 ├── docs/
+│   ├── architecture.md deploy.md adding-a-game.md game-matrix.md
+│   ├── weather/                    # 知天气说明与预览图
+│   └── games/                      # 需要单独说明的游戏：gomoku.md、eatkun.md
 └── .github/workflows/{ci,deploy-pages}.yml
 ```
 
@@ -93,14 +99,15 @@ site/<game>/
 ├── css/<样式>.css
 ├── js/game.js            # 页面入口/渲染/状态
 ├── js/<logic>.js         # 可被 Node require 的纯逻辑（规则、AI、生成器）
-├── assets/               # 仅本游戏使用的素材
-└── README.md             # 入口 URL、玩法、文件说明、测试命令
+└── assets/               # 仅本游戏使用的素材
 ```
 
-- **联机增强型 `gomoku/`**：`css/style.css` + `css/shore.css`；`js/` 下 `ai.js`（规则与 AI，同时被后端复用）、`game.js`、`online.js`、`whale.js`、`qrcode.js`（含 `qrcode-license.txt`）。
+测试命令、文件说明、玩法一句话写在 `docs/games/<game>.md`（例如 [games/gomoku.md](games/gomoku.md)、[games/eatkun.md](games/eatkun.md)），不放进 `site/`：`site/` 里的任何文件都会被公开发布。
+
+- **联机增强型 `gomoku/`**：`css/style.css` + `css/shore.css`；`js/` 下 `ai.js`（规则与 AI，同时被后端复用）、`game.js`、`online.js`、`whale.js`、`qrcode.js`（含 `qrcode-license.txt`）；说明见 [games/gomoku.md](games/gomoku.md)。
 - **构建产物型 `starfall/`**：`css/style.css`、`js/game.js`（由 `src/starfall` 用 esbuild 打包，勿手改）、`art/`（立绘、字体、音频与许可）。
-- **第三方移植 `eatkun/`**：保持上游 `static/` 结构（bootstrap、createjs、图片、音乐），不按本站模板改造。
-- **PWA 子应用 `weather/`**：自带 `README.md`、`manifest.webmanifest`、`sw.js`、`assets/icons/`、`docs/` 预览图。
+- **第三方移植 `eatkun/`**：保持上游 `static/` 结构（bootstrap、createjs、图片、音乐），不按本站模板改造；说明见 [games/eatkun.md](games/eatkun.md)。
+- **PWA 子应用 `weather/`**：自带 `manifest.webmanifest`、`sw.js`、`assets/icons/`；说明与预览图在 [weather/README.md](weather/README.md)。
 
 ### 3.5 素材归属规则
 
@@ -128,7 +135,7 @@ site/<game>/
 | `sensitive-words.mjs` | 昵称敏感词后端实现（与 `site/js/sensitive-words.js` 等价） |
 
 - 数据表（`db/schema.sql`）：`users`、`local_credentials`、`oauth_accounts`、`email_verifications`、`password_reset_tokens`、`email_change_tokens`、`sessions`、`favorites`、`city_history`、`game_stats`、`game_progress`、`gomoku_rooms`。
-- 接口全集与字段说明见 `site/weather/README.md` 的接口表与 `server/functions/api.mjs`。
+- 接口全集与字段说明见 `docs/weather/README.md` 的接口表与 `server/functions/api.mjs`。
 
 ### 4.2 好友房独立站：`services/friends/`
 
@@ -154,6 +161,7 @@ site/<game>/
 | 层 | 位置 | 命令 | 依赖 |
 |---|---|---|---|
 | JS 语法扫描 | `scripts/check-syntax.mjs` | `npm run check` | 无 |
+| 发布目录检查 | `scripts/check-publish.mjs` | `npm run check` | 无 |
 | 浏览器回归 | `tests/e2e/` | `npm test`（自动起 8139 静态站与 8140 联机演示） | Chromium |
 | 接口集成 | `tests/api/api.test.mjs` | `npm run test:api` | MySQL 测试库（会清表） |
 | 好友房函数单测 | `services/friends/test.mjs` | 在该目录 `npm test` | 无（Node 内置 test runner） |

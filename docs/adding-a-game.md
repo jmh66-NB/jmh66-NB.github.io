@@ -10,13 +10,14 @@ site/<game>/
 ├── css/<样式>.css        # 建议 game-<game>.css；多主题再拆
 ├── js/game.js            # 入口/渲染/状态
 ├── js/<logic>.js         # 纯规则/AI/生成器，用 UMD 或 CommonJS 包装，便于 Node 直接 require 做单测
-├── assets/               # 仅本游戏使用的图片/音频/字体
-└── README.md             # 入口 URL、玩法一句话、文件说明、测试命令
+└── assets/               # 仅本游戏使用的图片/音频/字体
+
+docs/games/<game>.md     # 说明文档：入口 URL、玩法一句话、文件说明、测试命令
 ```
 
 - 目录名只用小写英文/数字（它就是公开 URL `/game/`），**上线后不要改名**。
 - 页面内引用共享资源用相对路径：`../css/site.css`、`../js/config.js`、`../js/game-sdk.js` 等；改完共享 JS/CSS 记得同步提升页面里的 `?v=N` 版本号。
-- 服务器只发布 `site/`；不要把脚本、测试或源码放进 `site/`。
+- 服务器只发布 `site/`；不要把脚本、测试、源码或说明文档放进 `site/`——`site/` 里的每个文件都会被公开访问，`npm run check` 会拦截 `.md`、`.env*`、`.map` 和测试文件。
 
 ## 2. 接入经典玩法（有云端成绩/排行榜）
 
@@ -45,6 +46,7 @@ site/<game>/
 ## 5. 文档
 
 - 更新 `docs/game-matrix.md`：目录、中文名、分类、榜单 key、备注/例外。
+- 需要单独说明的游戏写 `docs/games/<game>.md`（入口 URL、玩法、文件说明、测试命令），不要放进 `site/<game>/`。
 - 若游戏目录结构偏离模板（第三方移植、带构建步骤、PWA 等），在 `docs/architecture.md` 的"游戏目录模板与例外"里补一条，并写清原因。
 - 如有构建步骤：源码工程放 `src/<game>/`，产物输出到 `site/<game>/js/...`，并在这里写明构建命令。
 

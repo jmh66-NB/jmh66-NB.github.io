@@ -40,7 +40,7 @@ npm run db:migrate            # 依次执行 scripts/db/ 下的增量迁移
 | `scripts/` | `db/` 数据库初始化与迁移、`dev/` 本地演示服务、`check-syntax.mjs` 语法检查 | — |
 | `db/schema.sql` | 全部数据库表结构 | `db/schema.sql` |
 | `tests/` | `e2e/` Playwright 回归、`api/` 接口集成测试、`support/` 公共夹具 | [docs/architecture.md](docs/architecture.md) |
-| `docs/` | 架构、部署、新增游戏、游戏矩阵 | [docs/deploy.md](docs/deploy.md) |
+| `docs/` | 架构、部署、新增游戏、游戏矩阵；`docs/weather/`、`docs/games/` 放子应用与游戏的模块说明和预览图 | [docs/deploy.md](docs/deploy.md) |
 | `.github/workflows/` | `ci.yml` 检查；`deploy-pages.yml` 发布 `site/` 到 GitHub Pages | [docs/deploy.md](docs/deploy.md) |
 
 ## 游戏与子应用
@@ -60,4 +60,5 @@ npm run db:migrate            # 依次执行 scripts/db/ 下的增量迁移
 - 新游戏按 [docs/adding-a-game.md](docs/adding-a-game.md) 的模板与同步点清单接入，不再新增口口相传的约定。
 - 不重命名游戏目录；目录名就是 URL，也是线上链接和 PWA scope 的一部分。
 - 后端代码在 `server/`，不要在 `site/` 里放服务端逻辑；`server/lib/gomoku.mjs` 复用 `site/gomoku/js/ai.js`、并复用 `services/friends/lib/gomoku-engine.mjs` 的房间状态机，是仅有的跨层引用，见架构文档。
+- `site/` 只放对外文件：说明文档写到 `docs/`，测试、脚本、配置、预览图都不要留在 `site/` 里（`npm run check` 会拦截）。
 - 提交前至少跑通 `npm run check && npm test`；改动 `server/` 或 `db/` 时在独立测试库跑 `npm run test:api`。

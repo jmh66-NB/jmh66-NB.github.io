@@ -6,7 +6,7 @@
 |---|---|---|---|---|
 | `starfall/` | 星蚀领域 | 动作街机 | `starfall:normal`、`starfall:hard`、`starfall:extreme`（比较单局击破数） | 源码工程在 `src/starfall/`，`js/game.js` 是 esbuild 产物；素材在 `art/` |
 | `gomoku/` | 与鱼对弈（五子棋） | 棋类对战 | `gomoku:easy`、`gomoku:normal`、`gomoku:online`（连五时己方用子数，越少越好） | 联机增强型：`js/ai.js` 同时被 `server/lib/gomoku.mjs` 复用；`css/style.css` + `css/shore.css` |
-| `eatkun/` | 鸡你太美 | 动作街机 | `eatkun`（20 秒限时得分） | 第三方移植（上游 EatKano），保持 `static/` 结构，`README.md` 记录来源与许可 |
+| `eatkun/` | 鸡你太美 | 动作街机 | `eatkun`（20 秒限时得分） | 第三方移植（上游 EatKano），保持 `static/` 结构，来源与许可见 [games/eatkun.md](games/eatkun.md) |
 | `snake/` | 贪吃蛇 | 动作街机 | `snake` | 标准模板 |
 | `tetris/` | 俄罗斯方块 | 动作街机 | `tetris` | 规则在 `js/rules.js`（单测直接 require） |
 | `2048/` | 2048 | 休闲益智 | `2048` | 标准模板 |
@@ -24,7 +24,7 @@
 
 | 目录 | 名称 | 说明 |
 |---|---|---|
-| `weather/` | 知天气 | 独立 PWA（`manifest.webmanifest`、`sw.js` scope 为 `./`），自带 `README.md`（接口表、环境变量、实现要点）、`docs/` 界面预览图 |
+| `weather/` | 知天气 | 独立 PWA（`manifest.webmanifest`、`sw.js` scope 为 `./`），说明、接口表与界面预览图见 [weather/README.md](weather/README.md) |
 
 ## 榜单归属速查
 

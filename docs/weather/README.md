@@ -6,11 +6,11 @@
 
 ## 界面预览
 
-![知天气桌面端预览](docs/preview.png)
+![知天气桌面端预览](preview.png)
 
 <p align="center">手机端效果：</p>
 
-<p align="center"><img src="docs/preview-mobile.png" alt="知天气手机端预览" width="300"></p>
+<p align="center"><img src="preview-mobile.png" alt="知天气手机端预览" width="300"></p>
 
 > 预览图为早期游客模式截图；登录入口已经移到站点首页，天气页顶栏不再显示登录按钮。
 
@@ -69,8 +69,7 @@ jmh66-NB.github.io/                        # 仓库根
 │     ├─ manifest.webmanifest / sw.js      # PWA（不缓存 /api）
 │     ├─ css/style.css                     # 天气主题、图表等样式
 │     ├─ js/app.js                         # 天气、图表、收藏、静默会话恢复与同步、PWA
-│     ├─ assets/icons/                     # PWA 图标
-│     └─ docs/                             # 预览图
+│     └─ assets/icons/                     # PWA 图标
 ├─ server/functions/api.mjs                # 主站 API 入口（Netlify Functions，路径 /api/*）
 ├─ server/lib/                             # db / auth / http / validation / mail / games / gomoku* 模块
 ├─ db/schema.sql                           # MySQL 表结构
@@ -78,7 +77,7 @@ jmh66-NB.github.io/                        # 仓库根
 ├─ scripts/db/migrate-*.mjs                # 邮箱验证 / 密码重置 / 账户中心 / 游戏榜迁移（幂等）
 ├─ tests/api/api.test.mjs                  # Node 测试运行器的 API 集成测试
 ├─ tests/e2e/                              # Playwright 测试
-├─ docs/                                   # 架构、部署、新增游戏、游戏矩阵
+├─ docs/                                   # 架构、部署、新增游戏、游戏矩阵；weather/ 与 games/ 放模块说明
 ├─ .env.example                            # 后端环境变量示例
 ├─ netlify.toml                            # Netlify 手动部署配置（publish=site, functions=server/functions）
 ├─ package.json / playwright.config.js
