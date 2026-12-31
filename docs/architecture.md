@@ -37,13 +37,15 @@
 ├── src/starfall/                   # main.ts battle.ts render.ts check.cjs
 ├── scripts/
 │   ├── check-syntax.mjs            # npm run check：全部 JS 语法扫描
-│   ├── check-publish.mjs           # npm run check：确认 site/ 里没有非对外文件
+│   ├── check-publish.mjs           # npm run check：发布目录、根目录、公开 URL 清单与 games.json 一致性
+│   ├── games.json                  # 游戏登记表（名称/分类/榜单唯一数据源，check 用它核对卡片、图标、封面、榜单）
 │   ├── db/{init,migrate-*}.mjs     # 数据库初始化与迁移（公共连接逻辑在 shared.mjs）
 │   └── dev/gomoku-demo.mjs         # 本地联机演示服务（端口 8140）
 ├── db/schema.sql
 ├── tests/
 │   ├── e2e/*.spec.js               # Playwright（端口 8139 静态站 + 8140 联机演示）
 │   ├── api/api.test.mjs            # node:test 接口集成测试（MySQL）
+│   ├── logic/*.test.mjs            # node:test 游戏规则单测（npm run test:unit）
 │   └── support/{helpers,fixtures,auth-mock}.js
 ├── docs/
 │   ├── architecture.md deploy.md adding-a-game.md game-matrix.md
@@ -57,7 +59,7 @@
 ### 3.1 页面类型
 
 - **大厅**：`index.html`，静态 HTML 卡片 + `js/home.js`（筛选、随机开玩）、`js/hall-weather.js`（天气背景）、`js/playroom.js`（侧栏）。
-- **账号相关页**：`verify-email.html`、`reset-password.html`、`leaderboard.html`；登录/注册/我的账户弹窗都在大厅内由 `js/account.js` 驱动。
+- **账号相关页**：`verify-email.html`、`reset-password.html`、`leaderboard.html`；登录/注册/我的账户弹窗都在大厅内由 `js/account*.js`（core / session / auth / profile / security 五个模块 + 入口 `account.js`）驱动。
 - **游戏页**：每个目录一个 `index.html`，经典游戏共用 `css/site.css`、`css/game.css`、`js/config.js`、`js/api.js`、`js/game-sdk.js`、`js/playroom.js`。
 - **知天气**：`weather/` 独立子应用，`manifest.webmanifest` 与 `sw.js` 的 scope 都是 `./`（即 `/weather/`），所以整个目录必须整体移动，不能把 PWA 文件拆到别处。
 
@@ -73,7 +75,12 @@
 | `leaderboard.js` | 全站总榜页逻辑：经典榜配置、鸡米花分总榜、榜单渲染 | `leaderboard.html` |
 | `home.js` | 大厅分类筛选、随机开玩 | `index.html` |
 | `hall-weather.js` | 大厅背景天气（跟随天气页所选城市，15 分钟刷新，失败退回设备时间） | `index.html` |
-| `account.js` | 登录、注册、邮箱验证、找回/修改密码、我的账户全部逻辑（资料/邮箱/密码/注销四个折叠面板共用 `createPanel`） | 大厅及账号页 |
+| `account-core.js` | 账号公共层：`els` 元素引用、共享 `state`、头像渲染、会话存储、`createPanel` 面板工厂与面板互斥注册表 | `account*.js` 其余模块 |
+| `account-session.js` | 会话层：登录态写入/更新/清理、登录失效提示、刷新后静默恢复 | `account*.js` 其余模块 |
+| `account-auth.js` | 登录/注册/邮箱验证/忘记密码/退出，账号弹窗打开与关闭 | 大厅、`account.js` |
+| `account-profile.js` | 我的账户：修改昵称与头像、导出账号数据（JSON） | 大厅 |
+| `account-security.js` | 账户安全：修改密码、更换邮箱、注销账号三个面板 | 大厅 |
+| `account.js` | 账号入口：只做事件绑定、`?auth=1` 回跳与启动；加载顺序见 `index.html` 底部脚本 | 大厅 |
 | `feedback.js` | 意见箱弹窗与提交 | 大厅 |
 | `sensitive-words.js` | 昵称敏感词前端校验；**与 `server/lib/sensitive-words.mjs` 是两份等价实现**，`tests/e2e/auth.spec.js` 有一致性断言 | 账号模块 |
 | `password-toggle.js` | 密码输入框显示/隐藏切换 | 登录、注册、重置页 |
@@ -159,15 +166,15 @@ site/<game>/
 6. **`site/weather/sw.js` 与 `manifest.webmanifest`**：scope 为 `./`，随 `weather/` 整体移动有效，拆分文件会破坏 PWA 安装与离线缓存。
 7. **缓存刷新参数**：页面用 `?v=2`、`?v=fish2` 等手写版本号刷新静态资源缓存，改共享 JS/CSS 后要记得同步提升引用处的版本号。
 8. **部署路径**：`netlify.toml` 写死了 `publish = "site"`、`functions = "server/functions"`；`api/index.mjs`（Vercel）已移除，不要再从旧入口引用 `netlify/`。
-9. **公开 URL 清单与根目录白名单**：`scripts/public-urls.json` 登记 `site/` 下全部游戏、子应用、共享目录和根文件；目录名就是网址，新增/改名/搬动必须同步这份清单，`npm run check` 会拦住不一致，清单里的 `renameSyncPoints` 列出了要一起改的地方。仓库根目录由 `scripts/check-publish.mjs` 的 `ROOT_ALLOWED` 守，新增顶层条目要先登记。
+9. **公开 URL 清单、游戏登记表与根目录白名单**：`scripts/public-urls.json` 登记 `site/` 下全部游戏、子应用、共享目录和根文件，目录名就是网址，新增/改名/搬动必须同步这份清单，`npm run check` 会拦住不一致，清单里的 `renameSyncPoints` 列出了要一起改的地方。`scripts/games.json` 是游戏元数据唯一数据源（目录名、大厅名称、分类、榜单键），`npm run check` 用它核对大厅卡片、封面、图标、`arcade.js` / `leaderboard.js` 的榜单键与 `titles` 键，新增游戏漏改任何一处都会报错。仓库根目录由 `scripts/check-publish.mjs` 的 `ROOT_ALLOWED` 守，新增顶层条目要先登记。
 
 ## 6. 测试分层
 
 | 层 | 位置 | 命令 | 依赖 |
 |---|---|---|---|
 | JS 语法扫描 | `scripts/check-syntax.mjs` | `npm run check` | 无 |
-| 发布目录检查 | `scripts/check-publish.mjs` | `npm run check` | 无（含公开 URL 清单 `scripts/public-urls.json` 核对、目录命名规则） |
-| 根目录白名单 | `scripts/check-publish.mjs`（`ROOT_ALLOWED`） | `npm run check` | 无 |
+| 发布目录与游戏登记检查 | `scripts/check-publish.mjs` | `npm run check` | 无（含公开 URL 清单 `scripts/public-urls.json`、游戏登记表 `scripts/games.json` 与卡片/图标/封面/榜单核对、目录命名规则、根目录白名单） |
+| 规则单元测试 | `tests/logic/*.test.mjs` | `npm run test:unit` | 无（Node 内置 test runner，直接 `require` 游戏纯逻辑模块） |
 | 浏览器回归 | `tests/e2e/` | `npm test`（自动起 8139 静态站与 8140 联机演示） | Chromium |
 | 接口集成 | `tests/api/api.test.mjs` | `npm run test:api` | MySQL 测试库（会清表） |
 | 好友房函数单测 | `services/friends/test.mjs` | 在该目录 `npm test` | 无（Node 内置 test runner） |

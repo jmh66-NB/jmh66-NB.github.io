@@ -12,7 +12,8 @@
 ```bash
 npm ci                        # 安装依赖（package.json 在仓库根）
 npm run serve                 # 本地静态服务：http://127.0.0.1:8139/
-npm run check                 # 自动扫描全部项目 JS 做语法检查
+npm run check                 # 语法扫描 + 发布目录 / 公开 URL 清单 / 游戏登记表一致性检查
+npm run test:unit             # 游戏规则单元测试（tests/logic，秒级）
 npm test                      # Playwright 浏览器回归测试
 npm run demo:gomoku           # 本地五子棋联机演示：http://127.0.0.1:8140/gomoku/
 npm run test:api              # API 集成测试（需要 MySQL 测试库，会清空业务表）
@@ -37,9 +38,9 @@ npm run db:migrate            # 依次执行 scripts/db/ 下的增量迁移
 | `server/` | 主站后端：Netlify Function 入口 `functions/api.mjs` + `lib/` 业务模块 | [docs/architecture.md](docs/architecture.md) |
 | `services/friends/` | 独立好友房站点：`/api/arcade` 与 `/api/gomoku` 两个函数 | [services/friends/README.md](services/friends/README.md) |
 | `src/starfall/` | 星蚀领域 TypeScript 源码工程；`npm run build` 输出到 `site/starfall/js/game.js` | `src/starfall/package.json` |
-| `scripts/` | `db/` 数据库初始化与迁移、`dev/` 本地演示服务、`check-syntax.mjs` 语法检查 | — |
+| `scripts/` | `db/` 数据库初始化与迁移、`dev/` 本地演示服务、`check-syntax.mjs` 语法检查、`check-publish.mjs` 发布与登记检查、`games.json` 游戏登记表、`public-urls.json` 公开 URL 清单 | — |
 | `db/schema.sql` | 全部数据库表结构 | `db/schema.sql` |
-| `tests/` | `e2e/` Playwright 回归、`api/` 接口集成测试、`support/` 公共夹具 | [docs/architecture.md](docs/architecture.md) |
+| `tests/` | `e2e/` Playwright 回归、`logic/` 游戏规则单测、`api/` 接口集成测试、`support/` 公共夹具 | [docs/architecture.md](docs/architecture.md) |
 | `docs/` | 架构、部署、新增游戏、游戏矩阵；`docs/weather/`、`docs/games/` 放子应用与游戏的模块说明和预览图 | [docs/deploy.md](docs/deploy.md) |
 | `.github/workflows/` | `ci.yml` 检查；`deploy-pages.yml` 发布 `site/` 到 GitHub Pages | [docs/deploy.md](docs/deploy.md) |
 
@@ -58,8 +59,8 @@ npm run db:migrate            # 依次执行 scripts/db/ 下的增量迁移
 ## 开发约定
 
 - 新游戏按 [docs/adding-a-game.md](docs/adding-a-game.md) 的模板与同步点清单接入，不再新增口口相传的约定。
-- 不重命名游戏目录；目录名就是 URL，也是线上链接和 PWA scope 的一部分。公开 URL 清单在 `scripts/public-urls.json`，`npm run check` 会核对该清单与 `site/` 的实际内容。
+- 不重命名游戏目录；目录名就是 URL，也是线上链接和 PWA scope 的一部分。公开 URL 清单在 `scripts/public-urls.json`，游戏名称/分类/榜单的唯一数据源在 `scripts/games.json`；`npm run check` 会核对清单、大厅卡片、封面、图标与榜单是否一致。
 - 后端代码在 `server/`，不要在 `site/` 里放服务端逻辑；`server/lib/gomoku.mjs` 复用 `site/gomoku/js/ai.js`、并复用 `services/friends/lib/gomoku-engine.mjs` 的房间状态机，是仅有的跨层引用，见架构文档。
 - `site/` 只放对外文件：说明文档写到 `docs/`，测试、脚本、配置、预览图都不要留在 `site/` 里（`npm run check` 会拦截）。
 - 仓库根目录有白名单（`scripts/check-publish.mjs` 的 `ROOT_ALLOWED`）：新东西归到已有目录，不要在根目录另开文件夹；公开目录名只允许英文小写、数字和连字符。
-- 提交前必须跑通 `npm run check`（CI 也会跑，但本地先跑能早发现），再跑 `npm test`；改动 `server/` 或 `db/` 时在独立测试库跑 `npm run test:api`。
+- 提交前必须跑通 `npm run check && npm run test:unit`（CI 也会跑，但本地先跑能早发现），再跑 `npm test`；改动 `server/` 或 `db/` 时在独立测试库跑 `npm run test:api`。
