@@ -1,350 +1,271 @@
-/* 川师大官网 Demo — 新闻数据层
-   ----------------------------------------------------------------
-   设计：一个入口、两种存储、自动切换。
-   1) 后端模式：当 /sicnu-api/news 可访问时，读、写全部走后端接口（带鉴权）。
-   2) 演示模式：接口不可用时（比如纯 GitHub Pages 静态托管），自动落回
-      localStorage，并用 demo-data.js 的示例数据初始化，后台改动仅在当前浏览器生效。
-   ---------------------------------------------------------------- */
-(function () {
-  'use strict';
-
-  var CATEGORIES = ['焦点新闻', '校园新闻', '通知公告', '学术活动', '媒体师大'];
-  var STATUSES = ['published', 'draft'];
-  var DEMO_KEY = 'sicnu.demo.news.v1';
-  var TOKEN_KEY = 'sicnu.admin.token.v1';
-
-  var DEMO_PASSWORD = 'sicnu2026';
-
-  var config = window.WEATHER_CONFIG || {};
-  var API = resolveApiBase();
-
+/* 川师大 Demo 数据层：优先走后端 /sicnu-api/*；接口不可用时自动退化为浏览器本地演示模式，
+   这样 GitHub Pages 上的静态版本也能完整演示“后台改新闻 → 首页变化”。 */
+window.SicnuStore = (function () {
+  const config = window.WEATHER_CONFIG || {};
   function resolveApiBase() {
-    var configured = (config.sicnuApiBase || '').replace(/\/$/, '');
-    if (!configured) return '';
+    // 本地预览（scripts/dev/sicnu-demo.mjs）跑在同源，直接用 /sicnu-api；
+    // 线上静态页没有后端能力，才去用 config 里的远端地址。
+    const host = window.location.hostname;
+    if (['127.0.0.1', 'localhost', '0.0.0.0', '[::1]'].includes(host)) return '/sicnu-api';
+    return String(config.sicnuApiBase || config.apiBase || '').replace(/\/+$/, '');
+  }
+  const apiBase = resolveApiBase();
+  const DEMO_KEY = 'sicnu.demo.news.v1';
+  const TOKEN_KEY = 'sicnu.admin.token';
+  const DEMO_TOKEN = 'demo-local';
+  const DEMO_PASSWORD = 'sicnu2026';
+  const CATEGORIES = ['焦点新闻', '校园新闻', '通知公告', '学术活动', '媒体师大'];
+
+  let mode = 'pending';
+
+  const clone = (value) => JSON.parse(JSON.stringify(value));
+
+  function readDemo() {
     try {
-      var host = window.location.hostname;
-      if (host === 'localhost' || host === '127.0.0.1' || host === '') {
-        return '/sicnu-api';
+      const raw = window.localStorage.getItem(DEMO_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
       }
-    } catch (err) {
-      return configured;
+    } catch (error) {
+      // 隐私模式或存储被禁用时，退回内存数据
     }
-    return configured;
+    const seeded = clone(window.SICNU_DEMO_NEWS || []);
+    writeDemo(seeded);
+    return seeded;
   }
 
-  var backend = false;
-  var probePromise = null;
-
-  function probeBackend() {
-    if (!API) {
-      probePromise = Promise.resolve(false);
-      return probePromise;
-    }
-    if (probePromise) return probePromise;
-    var controller = typeof AbortController === 'function' ? new AbortController() : null;
-    var timer = controller ? setTimeout(function () { controller.abort(); }, 4000) : null;
-    probePromise = fetch(API + '/news?limit=1', {
-      signal: controller ? controller.signal : undefined,
-      headers: { accept: 'application/json' },
-    })
-      .then(function (res) {
-        if (!res.ok) return false;
-        return res.json().then(function (body) {
-          return !!(body && body.success !== false);
-        });
-      })
-      .catch(function () { return false; })
-      .then(function (ok) {
-        if (timer) clearTimeout(timer);
-        backend = !!ok;
-        return backend;
-      });
-    return probePromise;
-  }
-
-  /* ---------- 通用工具 ---------- */
-
-  function readJSON(key, fallback) {
+  function writeDemo(list) {
     try {
-      var raw = localStorage.getItem(key);
-      if (!raw) return fallback;
-      var parsed = JSON.parse(raw);
-      return parsed == null ? fallback : parsed;
-    } catch (err) {
-      return fallback;
+      window.localStorage.setItem(DEMO_KEY, JSON.stringify(list));
+    } catch (error) {
+      // 忽略写入失败
     }
   }
 
-  function writeJSON(key, value) {
-    try {
-      localStorage.setItem(key, JSON.stringify(value));
-      return true;
-    } catch (err) {
-      return false;
-    }
-  }
-
-  function clone(value) {
-    return JSON.parse(JSON.stringify(value));
-  }
-
-  function nowISO() {
-    var d = new Date();
-    var pad = function (n) { return String(n).padStart(2, '0'); };
-    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
-      'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + 'Z';
-  }
-
-  function normalize(row) {
-    var out = {
-      id: row.id,
-      title: row.title || '',
-      category: row.category || '校园新闻',
-      summary: row.summary || '',
-      body: row.body || '',
-      cover_url: row.cover_url || row.coverUrl || '',
-      pinned: !!Number(row.pinned),
-      status: row.status === 'draft' ? 'draft' : 'published',
-      published_at: row.published_at || row.publishedAt || '',
-      created_at: row.created_at || row.createdAt || '',
-      updated_at: row.updated_at || row.updatedAt || '',
-    };
-    if (row.pinned === true) out.pinned = true;
-    return out;
-  }
-
-  function sortNews(list) {
-    return list.sort(function (a, b) {
-      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-      var at = Date.parse(a.published_at) || 0;
-      var bt = Date.parse(b.published_at) || 0;
-      if (bt !== at) return bt - at;
-      return (b.id || 0) - (a.id || 0);
+  function sortDemo(list) {
+    return list.slice().sort((a, b) => {
+      if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+      return String(b.publishedAt || '').localeCompare(String(a.publishedAt || ''));
     });
-  }
-
-  function apiFetch(path, options) {
-    var opts = options || {};
-    var headers = Object.assign({ accept: 'application/json' }, opts.headers || {});
-    var token = getToken();
-    if (token && opts.auth) headers.Authorization = 'Bearer ' + token;
-    if (opts.body !== undefined) headers['content-type'] = 'application/json';
-    return fetch(API + path, {
-      method: opts.method || 'GET',
-      headers: headers,
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-    }).then(function (res) {
-      return res.json().catch(function () { return {}; }).then(function (body) {
-        if (!res.ok || (body && body.success === false)) {
-          var err = new Error((body && (body.message || body.error)) || ('请求失败：' + res.status));
-          err.status = res.status;
-          err.code = body && body.code;
-          throw err;
-        }
-        return body;
-      });
-    });
-  }
-
-  /* ---------- 演示模式存储 ---------- */
-
-  function seedList() {
-    var seed = Array.isArray(window.SICNU_SEED_NEWS) ? window.SICNU_SEED_NEWS : [];
-    return seed.map(normalize);
-  }
-
-  function demoAll() {
-    var raw = readJSON(DEMO_KEY, null);
-    if (!Array.isArray(raw)) {
-      var seeded = seedList();
-      writeJSON(DEMO_KEY, seeded);
-      return seeded;
-    }
-    return raw.map(normalize);
-  }
-
-  function demoSave(list) {
-    writeJSON(DEMO_KEY, list);
   }
 
   function nextId(list) {
-    var max = 100;
-    list.forEach(function (item) { if (item.id > max) max = item.id; });
-    return max + 1;
+    return list.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0) + 1;
   }
 
-  /* ---------- 令牌 ---------- */
+  async function request(path, { method = 'GET', body, token } = {}) {
+    const headers = {};
+    if (body) headers['Content-Type'] = 'application/json';
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const response = await fetch(`${apiBase}${path}`, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+
+    let payload = null;
+    try {
+      payload = await response.json();
+    } catch (error) {
+      payload = null;
+    }
+
+    if (!response.ok) {
+      const message = payload && payload.error ? payload.error.message : `请求失败（${response.status}）`;
+      const error = new Error(message);
+      error.status = response.status;
+      throw error;
+    }
+    return payload || {};
+  }
+
+  async function detectMode() {
+    if (mode !== 'pending') return mode;
+    if (!apiBase) {
+      mode = 'demo';
+      return mode;
+    }
+    try {
+      await request('/news?limit=1');
+      mode = 'server';
+    } catch (error) {
+      mode = 'demo';
+    }
+    return mode;
+  }
 
   function getToken() {
-    try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (err) { return ''; }
+    try {
+      return window.sessionStorage.getItem(TOKEN_KEY) || '';
+    } catch (error) {
+      return '';
+    }
   }
 
   function setToken(token) {
     try {
-      if (token) localStorage.setItem(TOKEN_KEY, token);
-      else localStorage.removeItem(TOKEN_KEY);
-    } catch (err) { /* ignore */ }
+      if (token) window.sessionStorage.setItem(TOKEN_KEY, token);
+      else window.sessionStorage.removeItem(TOKEN_KEY);
+    } catch (error) {
+      // 忽略
+    }
   }
 
-  /* ---------- 对外 API ---------- */
+  function isLoggedIn() {
+    const token = getToken();
+    return Boolean(token) && (mode !== 'demo' || token === DEMO_TOKEN);
+  }
 
-  var Store = {
-    categories: CATEGORIES,
-    statuses: STATUSES,
-    demoPassword: DEMO_PASSWORD,
+  async function listPublished({ category, limit = 12 } = {}) {
+    await detectMode();
+    if (mode === 'server') {
+      const query = new URLSearchParams({ limit: String(limit) });
+      if (category) query.set('category', category);
+      const data = await request(`/news?${query.toString()}`);
+      return data.items || [];
+    }
+    let items = sortDemo(readDemo()).filter((item) => item.status !== 'draft');
+    if (category) items = items.filter((item) => item.category === category);
+    return items.slice(0, limit);
+  }
 
-    init: function () { return probeBackend(); },
+  async function getPublished(id) {
+    await detectMode();
+    if (mode === 'server') {
+      const data = await request(`/news?id=${encodeURIComponent(id)}`);
+      return data.item;
+    }
+    const found = readDemo().find((item) => Number(item.id) === Number(id));
+    if (!found) throw new Error('这条新闻不存在或已下线');
+    return found;
+  }
 
-    isBackend: function () { return backend; },
+  async function adminLogin(password) {
+    await detectMode();
+    if (mode === 'server') {
+      const data = await request('/admin/login', { method: 'POST', body: { password } });
+      setToken(data.token);
+      return data;
+    }
+    if (password !== DEMO_PASSWORD) {
+      throw new Error('演示口令不正确（本地演示口令为 sicnu2026）');
+    }
+    setToken(DEMO_TOKEN);
+    return { token: DEMO_TOKEN, demo: true };
+  }
 
-    apiBase: function () { return API; },
+  async function adminLogout() {
+    setToken('');
+  }
 
-    /* 前台：已发布新闻 */
-    list: function (params) {
-      var opts = params || {};
-      return probeBackend().then(function (isBackend) {
-        if (isBackend) {
-          var q = ['limit=' + (opts.limit || 20)];
-          if (opts.category) q.push('category=' + encodeURIComponent(opts.category));
-          if (opts.offset) q.push('offset=' + opts.offset);
-          return apiFetch('/news?' + q.join('&')).then(function (body) {
-            var list = (body.data && body.data.list) || [];
-            return list.map(normalize);
-          });
-        }
-        var all = demoAll().filter(function (item) {
-          return item.status === 'published' && (!opts.category || item.category === opts.category);
-        });
-        sortNews(all);
-        return all.slice(opts.offset || 0, (opts.offset || 0) + (opts.limit || 20));
+  async function adminList({ status, keyword } = {}) {
+    await detectMode();
+    if (mode === 'server') {
+      const query = new URLSearchParams();
+      if (status) query.set('status', status);
+      if (keyword) query.set('keyword', keyword);
+      const suffix = query.toString() ? `?${query.toString()}` : '';
+      const data = await request(`/admin/news${suffix}`, { token: getToken() });
+      return data.items || [];
+    }
+    let items = sortDemo(readDemo());
+    if (status) items = items.filter((item) => item.status === status);
+    if (keyword) {
+      const needle = keyword.toLowerCase();
+      items = items.filter(
+        (item) =>
+          String(item.title).toLowerCase().includes(needle) ||
+          String(item.summary || '').toLowerCase().includes(needle)
+      );
+    }
+    return items;
+  }
+
+  function normalizeDemoPayload(payload, base, id) {
+    const now = new Date().toISOString().slice(0, 19);
+    return {
+      id,
+      title: String(payload.title || base.title || '').trim(),
+      category: payload.category || base.category || '校园新闻',
+      summary: String(payload.summary || base.summary || '').trim(),
+      body: String(payload.body || base.body || '').trim(),
+      coverUrl: payload.coverUrl || base.coverUrl || null,
+      pinned: payload.pinned !== undefined ? Boolean(payload.pinned) : Boolean(base.pinned),
+      status: payload.status || base.status || 'published',
+      publishedAt: payload.publishedAt || base.publishedAt || now,
+      createdAt: base.createdAt || now,
+      updatedAt: now,
+    };
+  }
+
+  async function createNews(payload) {
+    await detectMode();
+    if (mode === 'server') {
+      const data = await request('/admin/news', {
+        method: 'POST',
+        body: payload,
+        token: getToken(),
       });
-    },
+      return data.item;
+    }
+    const list = readDemo();
+    const item = normalizeDemoPayload(payload, {}, nextId(list));
+    list.push(item);
+    writeDemo(list);
+    return item;
+  }
 
-    /** 按分类取一组（首页多个板块用） */
-    byCategory: function (category, limit) {
-      return Store.list({ category: category, limit: limit || 8 });
-    },
-
-    /* 详情（前台点击标题时调用） */
-    get: function (id) {
-      return probeBackend().then(function (isBackend) {
-        if (isBackend) {
-          return apiFetch('/news?id=' + encodeURIComponent(id)).then(function (body) {
-            return body.data ? normalize(body.data) : null;
-          });
-        }
-        var found = demoAll().filter(function (item) { return String(item.id) === String(id); })[0];
-        return found || null;
+  async function updateNews(payload) {
+    await detectMode();
+    if (mode === 'server') {
+      const data = await request('/admin/news', {
+        method: 'PUT',
+        body: payload,
+        token: getToken(),
       });
-    },
+      return data.item;
+    }
+    const list = readDemo();
+    const index = list.findIndex((item) => Number(item.id) === Number(payload.id));
+    if (index < 0) throw new Error('这条新闻不存在');
+    list[index] = normalizeDemoPayload(payload, list[index], list[index].id);
+    writeDemo(list);
+    return list[index];
+  }
 
-    /* 后台：全部新闻 */
-    adminList: function (filters) {
-      var f = filters || {};
-      return probeBackend().then(function (isBackend) {
-        if (isBackend) {
-          var q = ['limit=200'];
-          if (f.status) q.push('status=' + encodeURIComponent(f.status));
-          if (f.keyword) q.push('keyword=' + encodeURIComponent(f.keyword));
-          return apiFetch('/admin/news?' + q.join('&'), { auth: true }).then(function (body) {
-            var list = (body.data && body.data.list) || [];
-            return list.map(normalize);
-          });
-        }
-        var list = demoAll();
-        if (f.status) list = list.filter(function (item) { return item.status === f.status; });
-        if (f.keyword) {
-          var kw = String(f.keyword).toLowerCase();
-          list = list.filter(function (item) {
-            return (item.title + item.summary).toLowerCase().indexOf(kw) >= 0;
-          });
-        }
-        return sortNews(list);
+  async function removeNews(id) {
+    await detectMode();
+    if (mode === 'server') {
+      await request(`/admin/news?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        token: getToken(),
       });
-    },
+      return true;
+    }
+    const list = readDemo().filter((item) => Number(item.id) !== Number(id));
+    writeDemo(list);
+    return true;
+  }
 
-    create: function (payload) {
-      return probeBackend().then(function (isBackend) {
-        if (isBackend) {
-          return apiFetch('/admin/news', { method: 'POST', body: payload, auth: true })
-            .then(function (body) { return body.data ? normalize(body.data) : null; });
-        }
-        var list = demoAll();
-        var item = normalize(Object.assign({}, payload, {
-          id: nextId(list),
-          created_at: nowISO(),
-          updated_at: nowISO(),
-          published_at: payload.published_at || nowISO(),
-        }));
-        list.push(item);
-        demoSave(list);
-        return item;
-      });
-    },
+  function resetDemoData() {
+    writeDemo(clone(window.SICNU_DEMO_NEWS || []));
+  }
 
-    update: function (id, patch) {
-      return probeBackend().then(function (isBackend) {
-        if (isBackend) {
-          return apiFetch('/admin/news?id=' + encodeURIComponent(id), {
-            method: 'PUT',
-            body: Object.assign({ id: id }, patch),
-            auth: true,
-          }).then(function (body) { return body.data ? normalize(body.data) : null; });
-        }
-        var list = demoAll();
-        var idx = -1;
-        for (var i = 0; i < list.length; i += 1) {
-          if (String(list[i].id) === String(id)) { idx = i; break; }
-        }
-        if (idx < 0) throw new Error('新闻不存在');
-        list[idx] = normalize(Object.assign({}, list[idx], patch, { updated_at: nowISO() }));
-        demoSave(list);
-        return list[idx];
-      });
-    },
-
-    remove: function (id) {
-      return probeBackend().then(function (isBackend) {
-        if (isBackend) {
-          return apiFetch('/admin/news?id=' + encodeURIComponent(id), { method: 'DELETE', auth: true });
-        }
-        var list = demoAll().filter(function (item) { return String(item.id) !== String(id); });
-        demoSave(list);
-        return { ok: true };
-      });
-    },
-
-    login: function (password) {
-      return probeBackend().then(function (isBackend) {
-        if (isBackend) {
-          return apiFetch('/admin/login', { method: 'POST', body: { password: password } })
-            .then(function (body) {
-              var token = body.data && body.data.token;
-              if (!token) throw new Error('后端未返回令牌');
-              setToken(token);
-              return true;
-            });
-        }
-        if (password !== DEMO_PASSWORD) {
-          var err = new Error('口令不正确（演示模式口令为 sicnu2026）');
-          err.code = 'BAD_PASSWORD';
-          throw err;
-        }
-        setToken('demo-token');
-        return true;
-      });
-    },
-
-    logout: function () { setToken(''); },
-
-    isLoggedIn: function () { return !!getToken(); },
-
-    /* 仅演示模式：把示例数据恢复回去 */
-    resetDemo: function () {
-      demoSave(seedList());
-      return seedList();
-    },
+  return {
+    CATEGORIES,
+    DEMO_PASSWORD,
+    detectMode,
+    getMode: () => mode,
+    isLoggedIn,
+    listPublished,
+    getPublished,
+    adminLogin,
+    adminLogout,
+    adminList,
+    createNews,
+    updateNews,
+    removeNews,
+    resetDemoData,
   };
-
-  window.SicnuStore = Store;
 })();
