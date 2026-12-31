@@ -45,7 +45,7 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const keys = new Set();
   const hangar = document.querySelectorAll('[data-ship]');
-  const intro = '困难模式弹幕随得分加密，2000 分后封顶。每轮末尾的旗舰更抗打：轮次越靠后、得分越高，血量越厚。击落一架得 10 分。';
+  const intro = '困难模式弹幕随得分加密，2000 分后封顶。每轮最后 5 秒会读秒提示「旗舰来袭」，旗舰越往后、得分越高越抗打。击落一架得 10 分。';
   let W = 480;
   let type = 'pulse';
   let game = new Flight(W,type);
@@ -221,12 +221,24 @@
     for (const b of game.rounds) round(ctx,b);
     disc(ctx,p.x,p.y,core+2,'#041532');
     disc(ctx,p.x,p.y,core,'#fff');
+    /* 旗舰倒计时：最后 5 秒在战场中部提示，读秒随秒数收缩的圆环一起动。 */
+    const eta = game.bossIn();
+    if (eta != null && eta <= 5) {
+      const n = Math.max(1,Math.ceil(eta));
+      const beat = 1-(eta-Math.floor(eta));
+      const size = Math.min(26,W/16);
+      const cy = H*.3;
+      circle(W/2,cy+size,72+34*beat,'#ff8a5c4d',2);
+      text('旗 舰 来 袭',W/2,cy,'#ffcf9a',size);
+      text(String(n),W/2,cy+size*2,'#ff8a5c',Math.min(44,W/9));
+    }
     if (game.power) text('火力强化 · '+Math.ceil(game.power)+'s',W/2,H-10,'#89ffff',14);
   }
 
   function hud() {
     label('lives',game.lives);
-    label('wave',game.wave+' · '+phases[game.phase]);
+    const eta = game.bossIn();
+    label('wave',game.wave+' · '+phases[game.phase]+(eta != null && eta <= 5 ? ' · 旗舰 '+Math.max(1,Math.ceil(eta))+'s' : ''));
     label('score',game.score);
     label('pulse',game.cooldown ? Math.ceil(game.cooldown)+' s' : '清弹 E');
     find('pulse').disabled = state !== 'playing' || !!game.cooldown;
@@ -295,14 +307,22 @@
     raf = requestAnimationFrame(loop);
   }
 
-  function restart() {
+  /* 开局：沿用当前战机直接进入战斗。 */
+  function begin() {
     game = new Flight(W,type);
     change('playing');
+  }
+  /* 重新开始：先回到机库（ready），这样能换战机，再按「立即出击」进入战斗。 */
+  function restart() {
+    game = new Flight(W,type);
+    change('ready');
+    label('msg','已返回机库：可换一架战机，再点「立即出击」开始。');
   }
   function toggle() {
     if (state === 'playing') change('paused');
     else if (state === 'paused') change('playing');
-    else restart();
+    else if (state === 'over') restart();
+    else begin();
   }
   function expand(on) {
     canvas.closest('.play-field').classList.toggle('expanded',on);
@@ -376,9 +396,11 @@
   new ResizeObserver(resize).observe(canvas);
   change('ready');
   resize();
+  // 便于自动化测试推进关卡时间，不参与渲染逻辑。
+  window.PlaneDebug = { flight: () => game };
   document.addEventListener('DOMContentLoaded',() => {
     document.querySelector('.planes-game .goal').textContent =
-      '鼠标、拖动或 WASD / 方向键移动，自动射击。只需让白点躲开红弹。按住 Shift 慢移，E 清弹，空格暂停。敌机头顶有血条，一轮末尾的旗舰一次比一次更肉。';
+      '鼠标、拖动或 WASD / 方向键移动，自动射击。只需让白点躲开红弹。按住 Shift 慢移，E 清弹，空格暂停。每轮最后 5 秒读秒提示旗舰来袭，旗舰一轮比一轮更肉。';
     resize();
   });
 })();

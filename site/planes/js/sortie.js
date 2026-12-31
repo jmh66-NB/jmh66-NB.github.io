@@ -72,6 +72,9 @@ const Sortie = (() => {
   const near = (a,b,r) => (a.x-b.x)**2 + (a.y-b.y)**2 <= r*r;
   const phases = ['前哨','侧袭','重装','旗舰'];
   const core = 4;
+  /* 一轮分三段推进（前哨/侧袭/重装），每段 PHASE_SECONDS 秒，末尾进入旗舰战。 */
+  const PHASE_SECONDS = 11;
+  const BOSS_PHASE = 3;
   class Flight {
     constructor(width, type) {
       this.width = width;
@@ -121,13 +124,18 @@ const Sortie = (() => {
       this.enemies.push({type,x,base:x,y:-def.r,r:def.r,hp,max:hp,age:0,
         timer:boss ? 2.45 : .82 + Math.random()*.32, volley:0, pattern:null});
     }
+    /* 距离旗舰出现还有多少秒（用于倒计时提示）；旗舰战期间返回 null。 */
+    bossIn() {
+      if (this.phase >= BOSS_PHASE || this.lives <= 0) return null;
+      return Math.max(0, PHASE_SECONDS * BOSS_PHASE - (this.phase * PHASE_SECONDS + this.elapsed));
+    }
     advance(dt,diff) {
       this.elapsed += dt;
-      if (this.phase === 3) return;
-      if (this.elapsed >= 11) {
+      if (this.phase === BOSS_PHASE) return;
+      if (this.elapsed >= PHASE_SECONDS) {
         this.phase++;
         this.elapsed = 0;
-        if (this.phase === 3) {
+        if (this.phase === BOSS_PHASE) {
           this.enemies.length = this.rounds.length = 0;
           this.launch('boss');
           return;

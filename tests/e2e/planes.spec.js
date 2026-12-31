@@ -118,8 +118,66 @@ test('飞机大战桌面宽战场、全屏、切换机型、暂停冻结冷却�
   await page.click('#g-full');
   await expect.poll(async () => (await canvas.boundingBox()).width).toBeCloseTo(width,0);
   await page.click('#g-restart');
+  await expect(page.locator('#g-title')).toHaveText('星际突围');
+  await expect(page.locator('[data-ship="lance"]')).toBeEnabled();
+  await page.click('#g-fly');
   await expect(page.locator('#g-pulse')).toBeEnabled();
   await expect(page.locator('#g-lives')).toHaveText('3');
+});
+
+test('飞机大战：旗舰来袭前 5 秒读秒提示，重开后能先换战机再出击', async ({page}) => {
+  await page.setViewportSize({width:1280,height:760});
+  await page.addInitScript(() => {
+    const proto = CanvasRenderingContext2D.prototype;
+    const fill = proto.fillText;
+    window.__texts = [];
+    proto.fillText = function(str,...args) {
+      if (this.canvas.id === 'g-canvas') window.__texts.push(String(str));
+      return fill.call(this,str,...args);
+    };
+  });
+  await page.goto('/planes/');
+  await page.click('#g-fly');
+  // 直接推进到第 3 段尾声，剩约 1.4 秒进入旗舰战
+  await page.evaluate(() => {
+    const f = window.PlaneDebug.flight();
+    f.phase = 2;
+    f.elapsed = 9.6;
+  });
+  await expect.poll(() => page.evaluate(() => window.__texts.includes('旗 舰 来 袭'))).toBe(true);
+  const nums = await page.evaluate(() => window.__texts.filter(t => t === '1' || t === '2'));
+  expect(nums.length).toBeGreaterThan(0);
+  await expect(page.locator('#g-wave')).toContainText('旗舰');
+  // 让时间真正走过去，旗舰出现后读秒消失
+  await page.evaluate(() => { window.__texts.length = 0; const f = window.PlaneDebug.flight(); f.elapsed = 11; });
+  await expect.poll(() => page.evaluate(() => window.PlaneDebug.flight().enemies.some(e => e.type === 'boss'))).toBe(true);
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.__texts.includes('旗 舰 来 袭'))).toBe(false);
+
+  // 重新开始 → 回到机库可换机，再出击
+  await page.click('#g-restart');
+  await expect(page.locator('#g-banner')).toBeVisible();
+  await page.click('[data-ship="fan"]');
+  await expect(page.locator('[data-ship="fan"]')).toHaveAttribute('aria-pressed','true');
+  expect(await page.evaluate(() => window.PlaneDebug.flight().player.type)).toBe('fan');
+  await page.click('#g-fly');
+  await expect(page.locator('#g-banner')).toBeHidden();
+  await expect(page.locator('#g-pulse')).toBeEnabled();
+  expect(await page.evaluate(() => window.PlaneDebug.flight().player.type)).toBe('fan');
+});
+
+test('飞机大战旗舰倒计时秒数随阶段单调递减，旗舰战期间为 null', () => {
+  const g = new Flight(480,'pulse');
+  expect(g.bossIn()).toBeCloseTo(33,5);
+  g.phase = 1;
+  g.elapsed = 0;
+  expect(g.bossIn()).toBeCloseTo(22,5);
+  g.phase = 2;
+  g.elapsed = 11;
+  expect(g.bossIn()).toBeCloseTo(0,5);
+  g.step(.01,0,0,false);
+  expect(g.enemies[0].type).toBe('boss');
+  expect(g.bossIn()).toBeNull();
 });
 
 test('飞机大战触屏拖动不遮住机芯，慢移和清弹按钮可用', async ({browser}) => {
