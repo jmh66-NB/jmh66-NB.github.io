@@ -26,6 +26,9 @@ jobs:
       - name: Syntax check
         run: npm run check
 
+      - name: Run unit tests
+        run: npm run test:unit
+
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
