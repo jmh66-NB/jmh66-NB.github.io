@@ -11,7 +11,7 @@
 ## 三种运行形态（自动切换，无需手改代码）
 
 1. **后端模式**：`/sicnu-api/news` 可访问时，读、写全部走后端（MySQL 表 `sicnu_news`），需管理员口令。
-2. **本地演示**：`scripts/dev/sicnu-demo.mjs` 在同源起 `/sicnu-api`，数据写临时 JSON 文件，不动数据库。
+2. **本地演示**：本地跑静态服务时没有 `/sicnu-api`，自动落回浏览器存储，方便离线看效果。
 3. **纯静态演示**：GitHub Pages 没函数时，`store.js` 自动落回 `localStorage`，用 `js/demo-data.js` 的示例数据初始化。
    此模式下后台仍可登录、新建、编辑、置顶、删除，但改动只在当前浏览器生效。演示口令固定为 `sicnu2026`。
 
@@ -33,8 +33,7 @@ server/
   functions/sicnu.mjs   独立函数，config.path = /sicnu-api/*
   lib/sicnu-news.mjs    字段校验 + MySQL CRUD
   lib/sicnu-auth.mjs    口令校验 + HMAC 令牌（8 小时）
-scripts/db/migrate-sicnu-news.mjs   建表迁移
-scripts/dev/sicnu-demo.mjs          本地演示服务（端口 8142）
+scripts/db/migrate-sicnu-news.mjs   建表迁移（npm run db:migrate 已包含）
 ```
 
 接口与主站 `/api/*` 完全隔离（独立函数 + 独立前缀），不影响首页、天气、五子棋等既有功能。
@@ -57,11 +56,9 @@ scripts/dev/sicnu-demo.mjs          本地演示服务（端口 8142）
 ## 本地预览
 
 ```bash
-node scripts/dev/sicnu-demo.mjs          # http://127.0.0.1:8142/sicnu/
-node scripts/dev/sicnu-demo.mjs --reset  # 恢复演示种子数据
+npm run serve        # http-server site -p 8139
+# 打开 http://127.0.0.1:8139/sicnu/ ，后台口令 sicnu2026（本地演示模式）
 ```
-
-后台口令：`sicnu2026`。
 
 ## 上线三步（启用真实后端）
 
