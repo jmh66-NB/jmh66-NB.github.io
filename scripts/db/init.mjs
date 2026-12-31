@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import mysql from 'mysql2/promise';
-import { getAdminConnectionOptions } from '../netlify/lib/db.mjs';
+import { getAdminConnectionOptions } from '../../netlify/lib/db.mjs';
 
 function loadDotEnvFile() {
   if (!existsSync('.env')) return;
@@ -27,7 +27,7 @@ function loadDotEnvFile() {
 async function main() {
   loadDotEnvFile();
 
-  const schemaPath = fileURLToPath(new URL('../db/schema.sql', import.meta.url));
+  const schemaPath = fileURLToPath(new URL('../../db/schema.sql', import.meta.url));
   const schema = readFileSync(schemaPath, 'utf8');
 
   const connection = await mysql.createConnection({

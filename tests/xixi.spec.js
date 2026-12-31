@@ -1,5 +1,5 @@
 const {test,expect}=require('@playwright/test');
-const puzzle=require('../xixi/puzzle');
+const puzzle=require('../xixi/js/puzzle');
 
 test('大肥鱼：三种棋盘随机开局，规划出的路径逐步合法并可完成',()=>{
   for(const n of [3,4,5]){

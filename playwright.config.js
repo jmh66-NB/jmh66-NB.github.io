@@ -26,7 +26,7 @@ module.exports = defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 30000,
   }, {
-    command: 'node scripts/gomoku-demo.mjs',
+    command: 'node scripts/dev/gomoku-demo.mjs',
     url: 'http://127.0.0.1:8140/gomoku/',
     reuseExistingServer: !process.env.CI,
     timeout: 15000,

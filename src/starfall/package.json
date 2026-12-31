@@ -2,7 +2,7 @@
   "name": "starfall",
   "private": true,
   "scripts": {
-    "build": "esbuild main.ts --bundle --format=iife --target=es2020 --minify --legal-comments=inline --outfile=../../starfall/game.js",
+    "build": "esbuild main.ts --bundle --format=iife --target=es2020 --minify --legal-comments=inline --outfile=../../starfall/js/game.js",
     "check": "tsc --noEmit --module esnext --moduleResolution bundler --target es2022 --skipLibCheck main.ts",
     "test": "node check.cjs"
   },

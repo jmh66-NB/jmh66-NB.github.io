@@ -5,9 +5,9 @@
   "description": "我的小项目基地：个人静态站点、知天气 PWA、五子棋与鸡你太美小游戏",
   "scripts": {
     "check": "node scripts/check-syntax.mjs",
-    "db:init": "node scripts/db-init.mjs",
-    "db:migrate": "node scripts/migrate-email-verification.mjs && node scripts/migrate-password-reset.mjs && node scripts/migrate-account-center.mjs && node scripts/migrate-games.mjs",
-    "demo:gomoku": "node scripts/gomoku-demo.mjs",
+    "db:init": "node scripts/db/init.mjs",
+    "db:migrate": "node scripts/db/migrate-email-verification.mjs && node scripts/db/migrate-password-reset.mjs && node scripts/db/migrate-account-center.mjs && node scripts/db/migrate-games.mjs",
+    "demo:gomoku": "node scripts/dev/gomoku-demo.mjs",
     "serve": "http-server . -p 8139 -c-1",
     "test": "playwright test",
     "test:api": "node --test api-tests/api.test.mjs"
