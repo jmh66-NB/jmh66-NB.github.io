@@ -48,7 +48,7 @@
 ├── docs/
 │   ├── architecture.md deploy.md adding-a-game.md game-matrix.md
 │   ├── weather/                    # 知天气说明与预览图
-│   └── games/                      # 需要单独说明的游戏：gomoku.md、eatkun.md
+│   └── games/                      # 需要单独说明的游戏：starfall.md、gomoku.md、eatkun.md
 └── .github/workflows/{ci,deploy-pages}.yml
 ```
 
@@ -106,10 +106,10 @@ site/<game>/
 └── assets/               # 仅本游戏使用的素材
 ```
 
-测试命令、文件说明、玩法一句话写在 `docs/games/<game>.md`（例如 [games/gomoku.md](games/gomoku.md)、[games/eatkun.md](games/eatkun.md)），不放进 `site/`：`site/` 里的任何文件都会被公开发布。
+测试命令、文件说明、玩法一句话写在 `docs/games/<game>.md`（例如 [games/starfall.md](games/starfall.md)、[games/gomoku.md](games/gomoku.md)、[games/eatkun.md](games/eatkun.md)），不放进 `site/`：`site/` 里的任何文件都会被公开发布。标准模板游戏不单独写文档，只在 [game-matrix.md](game-matrix.md) 占一行。
 
 - **联机增强型 `gomoku/`**：`css/style.css` + `css/shore.css`；`js/` 下 `ai.js`（规则与 AI，同时被后端复用）、`game.js`、`online.js`、`whale.js`、`qrcode.js`（含 `qrcode-license.txt`）；说明见 [games/gomoku.md](games/gomoku.md)。
-- **构建产物型 `starfall/`**：`css/style.css`、`js/game.js`（由 `src/starfall` 用 esbuild 打包，勿手改）、`art/`（立绘、字体、音频与许可）。
+- **构建产物型 `starfall/`**：`css/style.css`、`js/game.js`（由 `src/starfall` 用 esbuild 打包，勿手改）、`art/`（立绘、字体、音频与许可）；构建命令与许可见 [games/starfall.md](games/starfall.md)。
 - **第三方移植 `eatkun/`**：保持上游 `static/` 结构（bootstrap、createjs、图片、音乐），不按本站模板改造；说明见 [games/eatkun.md](games/eatkun.md)。
 - **PWA 子应用 `weather/`**：自带 `manifest.webmanifest`、`sw.js`、`assets/icons/`；说明与预览图在 [weather/README.md](weather/README.md)。
 

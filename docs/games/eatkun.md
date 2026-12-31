@@ -27,7 +27,6 @@
 eatkun/
 ├── index.html
 ├── LICENSE
-├── README.md
 └── static/
     ├── index.css
     ├── index.js

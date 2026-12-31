@@ -4,7 +4,7 @@
 
 | 目录（`site/` 下） | 中文名 | 大厅分类 | 榜单 / 模式（board key） | 备注 |
 |---|---|---|---|---|
-| `starfall/` | 星蚀领域 | 动作街机 | `starfall:normal`、`starfall:hard`、`starfall:extreme`（比较单局击破数） | 源码工程在 `src/starfall/`，`js/game.js` 是 esbuild 产物；素材在 `art/` |
+| `starfall/` | 星蚀领域 | 动作街机 | `starfall:normal`、`starfall:hard`、`starfall:extreme`（比较单局击破数） | 构建产物型：源码在 `src/starfall/`，`js/game.js` 是 esbuild 产物勿手改；素材在 `art/`；构建与许可见 [games/starfall.md](games/starfall.md) |
 | `gomoku/` | 与鱼对弈（五子棋） | 棋类对战 | `gomoku:easy`、`gomoku:normal`、`gomoku:online`（连五时己方用子数，越少越好） | 联机增强型：`js/ai.js` 同时被 `server/lib/gomoku.mjs` 复用；`css/style.css` + `css/shore.css` |
 | `eatkun/` | 鸡你太美 | 动作街机 | `eatkun`（20 秒限时得分） | 第三方移植（上游 EatKano），保持 `static/` 结构，来源与许可见 [games/eatkun.md](games/eatkun.md) |
 | `snake/` | 贪吃蛇 | 动作街机 | `snake` | 标准模板 |
@@ -19,6 +19,10 @@
 | `huangtuanzi/` | 奶龙干饭记 | 动作街机 | `huangtuanzi:easy`、`huangtuanzi:hard` | 标准模板 |
 | `naiwa/` | 奶娃记牌 | 休闲益智 | `naiwa:classic`、`naiwa:timed`（90 秒挑战） | 标准模板 |
 | `xixi/` | 大肥鱼数字华容道 | 休闲益智 | `xixi:3`、`xixi:4`、`xixi:5`、`xixi:daily`（用时榜） | 目录内部已规范为 `css/style.css` + `js/{game,companion,puzzle}.js` |
+
+- 标注「标准模板」的游戏按 `docs/adding-a-game.md` 的统一模板组织（`index.html` + `css/` + `js/` + `assets/`），不单独写说明文档；入口即 `https://jmh66-NB.github.io/<目录>/`。
+- 只有偏离模板或有额外说明价值的游戏才单写 `docs/games/<game>.md`（现为 `starfall`、`gomoku`、`eatkun` 三篇）；新增这样的游戏时同步在本表备注里补一条链接。
+- 测试命令各游戏通用：根目录 `npm run check` 与 `npm test`，个别游戏的独立测试命令写在其 `docs/games/<game>.md` 里。
 
 子应用：
 
