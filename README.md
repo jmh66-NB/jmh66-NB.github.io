@@ -61,4 +61,5 @@ npm run db:migrate            # 依次执行 scripts/db/ 下的增量迁移
 - 不重命名游戏目录；目录名就是 URL，也是线上链接和 PWA scope 的一部分。公开 URL 清单在 `scripts/public-urls.json`，`npm run check` 会核对该清单与 `site/` 的实际内容。
 - 后端代码在 `server/`，不要在 `site/` 里放服务端逻辑；`server/lib/gomoku.mjs` 复用 `site/gomoku/js/ai.js`、并复用 `services/friends/lib/gomoku-engine.mjs` 的房间状态机，是仅有的跨层引用，见架构文档。
 - `site/` 只放对外文件：说明文档写到 `docs/`，测试、脚本、配置、预览图都不要留在 `site/` 里（`npm run check` 会拦截）。
-- 提交前至少跑通 `npm run check && npm test`；改动 `server/` 或 `db/` 时在独立测试库跑 `npm run test:api`。
+- 仓库根目录有白名单（`scripts/check-publish.mjs` 的 `ROOT_ALLOWED`）：新东西归到已有目录，不要在根目录另开文件夹；公开目录名只允许英文小写、数字和连字符。
+- 提交前必须跑通 `npm run check`（CI 也会跑，但本地先跑能早发现），再跑 `npm test`；改动 `server/` 或 `db/` 时在独立测试库跑 `npm run test:api`。

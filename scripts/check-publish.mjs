@@ -38,6 +38,43 @@ const FORBIDDEN_FILES = new Set([
 // 允许的隐藏文件（GitHub Pages 用）。
 const ALLOWED_DOTFILES = new Set(['.nojekyll']);
 
+// 仓库根目录白名单：顶层只允许这些条目。想新增顶层目录/文件，先在这里登记并写明用途。
+const ROOT_ALLOWED = new Set([
+  // 工程目录
+  '.github',
+  'db',
+  'docs',
+  'scripts',
+  'server',
+  'services',
+  'site',
+  'src',
+  'tests',
+  // 根文件
+  '.env.example',
+  '.gitignore',
+  'README.md',
+  'netlify.toml',
+  'package-lock.json',
+  'package.json',
+  'playwright.config.js',
+  // 本地工具产物（已在 .gitignore 里，不进仓库）
+  '.git',
+  'node_modules',
+  'test-results',
+  'playwright-report',
+  'blob-report',
+  'playwright',
+  '.netlify',
+  '.vercel',
+  'coverage',
+  '.DS_Store',
+  'Thumbs.db',
+]);
+
+// 公开 URL 目录的命名规则：小写英文、数字、连字符；目录名就是网址，不能有大写/中文/空格。
+const PUBLIC_DIR_NAME = /^[a-z0-9][a-z0-9-]*$/;
+
 function walk(dir, out) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
@@ -66,7 +103,22 @@ function walk(dir, out) {
 
 let failed = false;
 
-// 1. 发布目录里不放非对外文件
+// 1. 仓库根目录只允许白名单里的条目
+const rootProblems = [];
+for (const entry of readdirSync(root, { withFileTypes: true })) {
+  if (ROOT_ALLOWED.has(entry.name)) continue;
+  const kind = entry.isDirectory() ? '目录' : '文件';
+  rootProblems.push(`${entry.name}（${kind}）不在根目录白名单里`);
+}
+if (rootProblems.length) {
+  failed = true;
+  console.error(`仓库顶层检查失败：根目录出现 ${rootProblems.length} 个未登记条目`);
+  for (const line of rootProblems) console.error(`  ${line}`);
+  console.error('\n处理方式：新东西归到已有目录——游戏放 site/<名字>/，脚本放 scripts/，文档放 docs/，');
+  console.error('测试放 tests/，临时产物加进 .gitignore；确实需要新的顶层目录，再到 scripts/check-publish.mjs 的 ROOT_ALLOWED 登记用途。');
+}
+
+// 2. 发布目录里不放非对外文件
 const violations = [];
 walk(publishDir, violations);
 violations.sort((a, b) => a.rel.localeCompare(b.rel));
@@ -79,7 +131,7 @@ if (violations.length) {
   console.error('测试、脚本、配置移到 site/ 外面，不要留在发布目录。');
 }
 
-// 2. 公开 URL 清单：目录名就是网址，改名/移动必须显式同步清单
+// 3. 公开 URL 清单：目录名就是网址，改名/移动必须显式同步清单
 if (!existsSync(urlManifestPath)) {
   console.error('缺少公开 URL 清单：scripts/public-urls.json');
   process.exit(1);
@@ -97,6 +149,9 @@ const seenIn = new Map();
 
 for (const [key, label] of groups) {
   for (const name of manifest[key] ?? []) {
+    if (!PUBLIC_DIR_NAME.test(name)) {
+      dirProblems.push(`目录名 "${name}" 不合规：只能用英文小写、数字和连字符（它是公开网址，不能有大写、中文或空格）`);
+    }
     if (seenIn.has(name)) {
       dirProblems.push(`清单里 ${name} 同时登记为${seenIn.get(name)}和${label}，只能留一处`);
     } else {
@@ -145,5 +200,5 @@ if (dirProblems.length) {
 if (failed) process.exit(1);
 
 console.log(
-  `发布目录检查通过：site/ 只有对外文件；公开 URL 清单一致（${manifest.games.length} 个游戏 + ${manifest.apps.length} 个子应用）`,
+  `发布目录检查通过：根目录无未登记条目；site/ 只有对外文件；公开 URL 清单一致（${manifest.games.length} 个游戏 + ${manifest.apps.length} 个子应用），目录命名合规`,
 );
