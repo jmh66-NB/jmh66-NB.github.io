@@ -5,6 +5,8 @@
 window.WEATHER_CONFIG = Object.freeze({
   arcadeBase: 'https://gomoku-friends-jmh66.netlify.app/api',
   apiBase: 'https://jmh66-weather.netlify.app/api',
+  // 川师大官网 Demo 的独立接口（server/functions/sicnu.mjs），刻意与主站 /api 分开
+  sicnuApiBase: 'https://jmh66-weather.netlify.app/sicnu-api',
   // 五子棋双人联机开关：false 时隐藏全部联机入口、旧邀请链接也不进房间（联机代码保留，改回 true 即恢复）。
   // 联机轮询很耗 Netlify 函数调用额度，额度紧张时保持 false。
   gomokuOnline: false,
