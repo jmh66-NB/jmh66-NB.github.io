@@ -1,10 +1,10 @@
 import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import mysql from 'mysql2/promise';
-import handler, { config } from '../netlify/functions/api.mjs';
-import { closePool, getAdminConnectionOptions } from '../netlify/lib/db.mjs';
-import { formatUtcDateTime, hashPassword, hashToken } from '../netlify/lib/auth.mjs';
-import { getCapturedEmails, resetCapturedEmails } from '../netlify/lib/mail.mjs';
+import handler, { config } from '../../server/functions/api.mjs';
+import { closePool, getAdminConnectionOptions } from '../../server/lib/db.mjs';
+import { formatUtcDateTime, hashPassword, hashToken } from '../../server/lib/auth.mjs';
+import { getCapturedEmails, resetCapturedEmails } from '../../server/lib/mail.mjs';
 
 // 本地测试默认值（Docker MySQL）；CI 会通过环境变量覆盖
 process.env.MYSQL_HOST ||= '127.0.0.1';

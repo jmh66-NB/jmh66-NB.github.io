@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { Flight, difficulty, boss, bossHp } = require('../planes/js/sortie');
+const { Flight, difficulty, boss, bossHp } = require('../../site/planes/js/sortie');
 
 test('飞机大战旗舰血量基础值上调，随轮次与得分变厚并封顶', () => {
   const g = new Flight(480,'pulse');

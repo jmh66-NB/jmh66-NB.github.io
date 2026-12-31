@@ -1,4 +1,4 @@
-/* 昵称敏感词：与 netlify/lib/sensitive-words.mjs 保持一致，tests/auth.spec.js 有前后端一致性断言 */
+/* 昵称敏感词：与 server/lib/sensitive-words.mjs 保持一致，tests/e2e/auth.spec.js 有前后端一致性断言 */
 (() => {
   'use strict';
 

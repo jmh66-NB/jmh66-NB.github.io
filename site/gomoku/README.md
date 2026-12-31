@@ -14,7 +14,7 @@
 
 ## 运行与测试
 
-从仓库根目录运行 `npm run demo:gomoku`，在浏览器打开 [本地试玩](http://127.0.0.1:8140/gomoku/)。本地好友房保存在进程内，重启后清空。用 `npx playwright test tests/gomoku.spec.js tests/gomoku-online.spec.js` 检查两种模式。
+从仓库根目录运行 `npm run demo:gomoku`，在浏览器打开 [本地试玩](http://127.0.0.1:8140/gomoku/)。本地好友房保存在进程内，重启后清空。用 `npx playwright test tests/e2e/gomoku.spec.js tests/e2e/gomoku-online.spec.js` 检查两种模式。
 
 - `js/ai.js` 负责棋盘规则、棋型评分与选点。
 - `js/game.js` 管理 Canvas、落子、悔棋和模式切换。

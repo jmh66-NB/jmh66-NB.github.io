@@ -11,7 +11,7 @@
   const STORAGE_KEYS = {
     session: 'weather-app:session',
   };
-  // 默认头像池：用户只能从中选择，key 与后端 netlify/lib/validation.mjs 的 AVATAR_PRESETS 保持一致。
+  // 默认头像池：用户只能从中选择，key 与后端 server/lib/validation.mjs 的 AVATAR_PRESETS 保持一致。
   // 如需扩展头像，同时给这里和后端白名单加上同一 key 即可（有测试断言两边一致）。
   const AVATAR_POOL = [
     { key: 'fish', emoji: '🐟', label: '小鱼' },

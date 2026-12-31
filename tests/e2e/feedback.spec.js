@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { mockConfig, createFakeApi } = require('./auth-mock');
+const { mockConfig, createFakeApi } = require('../support/auth-mock');
 
 const PLAYER = {
   id: 1,

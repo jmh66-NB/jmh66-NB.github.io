@@ -1,5 +1,5 @@
 const {test,expect} = require('@playwright/test');
-const {Round,cells} = require('../tetris/js/rules');
+const {Round,cells} = require('../../site/tetris/js/rules');
 
 test('俄罗斯方块：原地四旋还原，贴墙和触底时正确避让，堵死时保持原位', () => {
   const r = new Round();

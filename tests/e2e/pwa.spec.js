@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
-const fixtures = require('./fixtures');
-const { mockWeatherApis, unrouteWeatherApis } = require('./helpers');
+const fixtures = require('../support/fixtures');
+const { mockWeatherApis, unrouteWeatherApis } = require('../support/helpers');
 
 test.use({ serviceWorkers: 'allow' });
 

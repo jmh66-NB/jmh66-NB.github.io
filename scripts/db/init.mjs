@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import mysql from 'mysql2/promise';
-import { getAdminConnectionOptions } from '../../netlify/lib/db.mjs';
+import { getAdminConnectionOptions } from '../../server/lib/db.mjs';
 
 function loadDotEnvFile() {
   if (!existsSync('.env')) return;

@@ -8,9 +8,9 @@
     "db:init": "node scripts/db/init.mjs",
     "db:migrate": "node scripts/db/migrate-email-verification.mjs && node scripts/db/migrate-password-reset.mjs && node scripts/db/migrate-account-center.mjs && node scripts/db/migrate-games.mjs",
     "demo:gomoku": "node scripts/dev/gomoku-demo.mjs",
-    "serve": "http-server . -p 8139 -c-1",
+    "serve": "http-server site -p 8139 -c-1",
     "test": "playwright test",
-    "test:api": "node --test api-tests/api.test.mjs"
+    "test:api": "node --test tests/api/api.test.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

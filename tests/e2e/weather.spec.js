@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
-const fixtures = require('./fixtures');
-const { mockWeatherApis } = require('./helpers');
+const fixtures = require('../support/fixtures');
+const { mockWeatherApis } = require('../support/helpers');
 
 test.beforeEach(async ({ page }) => {
   await mockWeatherApis(page);

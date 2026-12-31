@@ -1,4 +1,4 @@
-/* 昵称敏感词：与 js/sensitive-words.js 保持一致，tests/auth.spec.js 有前后端一致性断言 */
+/* 昵称敏感词：与 site/js/sensitive-words.js 保持一致，tests/e2e/auth.spec.js 有前后端一致性断言 */
 
 /* 只拦明确词组，不拦单字，避免误伤常见游戏昵称（不死鸟、鬼影、秒杀、血月、刀塔等） */
 export const SENSITIVE_WORD_GROUPS = {

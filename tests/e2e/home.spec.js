@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { mockConfig } = require('./auth-mock');
+const { mockConfig } = require('../support/auth-mock');
 
 test('首页是游戏库站点，预留一个开发中的游戏位，右上角有天气入口和账号入口', async ({ page }) => {
   await mockConfig(page, '/__test_api');

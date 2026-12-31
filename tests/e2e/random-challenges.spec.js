@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { generate, levels } = require('../sokoban/js/generator');
+const { generate, levels } = require('../../site/sokoban/js/generator');
 
 const progress = (page, game) => page.evaluate(key =>
   JSON.parse(sessionStorage.getItem('game-guest:progress:'+key)), game);

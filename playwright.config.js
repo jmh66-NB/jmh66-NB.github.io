@@ -1,7 +1,7 @@
 const { defineConfig, devices } = require('@playwright/test');
 
 module.exports = defineConfig({
-  testDir: './tests',
+  testDir: './tests/e2e',
   timeout: 45000,
   expect: { timeout: 10000 },
   fullyParallel: false,
@@ -21,7 +21,7 @@ module.exports = defineConfig({
     },
   ],
   webServer: [{
-    command: 'npx http-server . -p 8139 -c-1',
+    command: 'npx http-server site -p 8139 -c-1',
     url: 'http://127.0.0.1:8139/',
     reuseExistingServer: !process.env.CI,
     timeout: 30000,

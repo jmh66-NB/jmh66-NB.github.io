@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import rules from '../../gomoku/js/ai.js';
+import rules from '../../site/gomoku/js/ai.js';
 import { getBearerToken, hashToken } from './auth.mjs';
 import { ApiError, jsonResponse, readJson } from './http.mjs';
 

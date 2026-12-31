@@ -1,7 +1,7 @@
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
-const { mockWeatherApis } = require('./helpers');
-const { mockConfig, makePlace, createFakeApi } = require('./auth-mock');
+const { mockWeatherApis } = require('../support/helpers');
+const { mockConfig, makePlace, createFakeApi } = require('../support/auth-mock');
 
 test('未配置 API 时首页隐藏登录，天气页没有登录入口，游客收藏保存在本地', async ({ page }) => {
   await mockConfig(page, '');
@@ -593,8 +593,8 @@ test('昵称敏感词命中时不发请求并给出提醒，正常昵称可保�
 });
 
 test('前后端敏感词规则与头像池白名单保持一致', async ({ page }) => {
-  const backend = await import('../netlify/lib/sensitive-words.mjs');
-  const validation = await import('../netlify/lib/validation.mjs');
+  const backend = await import('../../server/lib/sensitive-words.mjs');
+  const validation = await import('../../server/lib/validation.mjs');
   await mockConfig(page, '/__test_api');
   await page.goto('/');
 

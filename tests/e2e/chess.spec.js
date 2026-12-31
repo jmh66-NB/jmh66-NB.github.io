@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { START, applyMove, allLegalMoves, choose, inCheck } = require('../chess/js/engine');
+const { START, applyMove, allLegalMoves, choose, inCheck } = require('../../site/chess/js/engine');
 
 test('象棋开局三层合法着法计数与将帅照面', () => {
   const board = START.map(row => row.split(''));

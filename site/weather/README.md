@@ -43,51 +43,49 @@
 
 ### 后端（登录与云同步）
 
-- **Netlify Functions**（当前部署；`netlify/functions/api.mjs`，路径 `/api/*`）
-- **Vercel Functions**（备用入口 `api/index.mjs` + `vercel.json`；`vercel.app` 默认域名在当前网络不可访问，当前未使用）
+- **Netlify Functions**（当前部署；`server/functions/api.mjs`，路径 `/api/*`）
 - **MySQL**（mysql2 连接池；可启用 TLS）
 - Node 内置 `crypto.scrypt` 密码哈希、随机会话令牌、邮箱验证令牌和密码重置令牌（数据库只存 SHA-256 哈希）
-- **邮箱发信**：`nodemailer` + QQ 邮箱 SMTP 发送验证/密码重置链接（`netlify/lib/mail.mjs`）；测试环境用捕获模式，不真实发信
+- **邮箱发信**：`nodemailer` + QQ 邮箱 SMTP 发送验证/密码重置链接（`server/lib/mail.mjs`）；测试环境用捕获模式，不真实发信
 - 无服务器鉴权依赖；`Authorization: Bearer` 令牌，不使用跨站 Cookie
 
 ## 目录结构
 
 ```
-site/                                     # 站点仓库根目录
-├─ index.html                             # 游戏主站（九宫格游戏位、账号入口、天气预报按钮）
-├─ verify-email.html                      # 邮箱验证页（站点根目录）
-├─ reset-password.html                     # 重置密码页（站点根目录）
-├─ css/site.css / account.css             # 主站样式，以及账号弹窗/验证页样式
-├─ js/config.js                           # 全站共享配置：apiBase（当前指向 Netlify 后端）
-├─ js/api.js                              # 全站共享云端 API 客户端
-├─ js/account.js                          # 首页登录、注册、邮箱验证、找回密码、修改密码、记住我、退出
-├─ js/password-toggle.js                  # 显示/隐藏密码按钮增强
-├─ js/reset-password.js                   # 重置密码页脚本
-├─ js/verify-email.js                     # 邮箱验证页脚本
-├─ weather/                               # 知天气前端（无登录入口）
-│  ├─ index.html                          # 页面结构（搜索、天气、收藏栏）
-│  ├─ manifest.webmanifest / sw.js        # PWA（缓存版本 v7，不缓存 /api）
-│  ├─ css/style.css                       # 天气主题、图表等样式（无账号弹窗样式）
-│  ├─ js/app.js                           # 天气、图表、收藏、静默会话恢复与同步、PWA
-│  ├─ assets/icons/                       # PWA 图标
-│  └─ docs/                               # 预览图
-├─ api/index.mjs                          # Vercel 备用入口（复用同一份业务逻辑）
-├─ vercel.json                            # Vercel 配置：把 /api/* 重写到单一函数
-├─ netlify/functions/api.mjs              # 共享 API 实现，当前 Netlify 入口
-├─ netlify/lib/                           # db / auth / http / validation / mail 模块
-├─ db/schema.sql                          # MySQL 表结构
-├─ scripts/db-init.mjs                    # 数据库初始化脚本（可读取 .env）
-├─ scripts/migrate-email-verification.mjs # 邮箱验证结构迁移（幂等）
-├─ scripts/migrate-password-reset.mjs     # 密码重置令牌表迁移（幂等）
-├─ api-tests/api.test.mjs                 # Node 测试运行器的 API 集成测试
-├─ tests/                                 # Playwright 测试与模拟数据
-├─ .env.example                           # 后端环境变量示例
-├─ netlify.toml                           # Netlify 配置（当前使用）
+jmh66-NB.github.io/                        # 仓库根
+├─ site/                                   # 唯一对外发布目录（GitHub Pages artifact 根）
+│  ├─ index.html                           # 游戏大厅（账号入口、天气预报、总榜）
+│  ├─ verify-email.html                    # 邮箱验证页
+│  ├─ reset-password.html                  # 重置密码页
+│  ├─ css/site.css / account.css           # 主站样式、账号弹窗/验证页样式
+│  ├─ js/config.js                         # 全站共享配置：apiBase（主站 API）与 arcadeBase（好友房站）
+│  ├─ js/api.js                            # 全站共享云端 API 客户端
+│  ├─ js/account.js                        # 首页登录、注册、邮箱验证、找回密码、修改密码、记住我、退出
+│  ├─ js/password-toggle.js                # 显示/隐藏密码按钮增强
+│  ├─ js/reset-password.js                 # 重置密码页脚本
+│  ├─ js/verify-email.js                   # 邮箱验证页脚本
+│  └─ weather/                             # 知天气前端（无登录入口）
+│     ├─ index.html                        # 页面结构（搜索、天气、收藏栏）
+│     ├─ manifest.webmanifest / sw.js      # PWA（不缓存 /api）
+│     ├─ css/style.css                     # 天气主题、图表等样式
+│     ├─ js/app.js                         # 天气、图表、收藏、静默会话恢复与同步、PWA
+│     ├─ assets/icons/                     # PWA 图标
+│     └─ docs/                             # 预览图
+├─ server/functions/api.mjs                # 主站 API 入口（Netlify Functions，路径 /api/*）
+├─ server/lib/                             # db / auth / http / validation / mail / games / gomoku* 模块
+├─ db/schema.sql                           # MySQL 表结构
+├─ scripts/db/init.mjs                     # 数据库初始化脚本（可读取 .env）
+├─ scripts/db/migrate-*.mjs                # 邮箱验证 / 密码重置 / 账户中心 / 游戏榜迁移（幂等）
+├─ tests/api/api.test.mjs                  # Node 测试运行器的 API 集成测试
+├─ tests/e2e/                              # Playwright 测试
+├─ docs/                                   # 架构、部署、新增游戏、游戏矩阵
+├─ .env.example                            # 后端环境变量示例
+├─ netlify.toml                            # Netlify 手动部署配置（publish=site, functions=server/functions）
 ├─ package.json / playwright.config.js
-└─ .github/workflows/ci.yml               # GitHub Actions（前端测试 + API 测试）
+└─ .github/workflows/                      # ci.yml 检查；deploy-pages.yml 发布 site/
 ```
 
-> 本机旧的 `weather-app/` 文件夹仅作历史备份，当前源码与线上部署都在 `site/weather/`。
+> 知天气源码位于 `site/weather/`，随主站由 `.github/workflows/deploy-pages.yml` 一起发布。
 
 ## 运行方式
 
@@ -100,7 +98,7 @@ npm run serve
 
 浏览器访问 <http://127.0.0.1:8139/weather/>（站点首页为 <http://127.0.0.1:8139/>）。
 
-当前根目录 `js/config.js` 已指向线上 Netlify 后端。登录和注册在站点首页完成；如果把 `apiBase` 留空，首页账号入口会自动隐藏，天气页仍以游客模式使用收藏（本地）、天气和 PWA。天气页本身在任何情况下都不显示登录入口。
+当前 `site/js/config.js` 已指向线上 Netlify 后端。登录和注册在站点首页完成；如果把 `apiBase` 留空，首页账号入口会自动隐藏，天气页仍以游客模式使用收藏（本地）、天气和 PWA。天气页本身在任何情况下都不显示登录入口。
 
 ### 云端登录部署（当前：Netlify Functions + TiDB Cloud）
 
@@ -109,10 +107,10 @@ npm run serve
 - API：<https://jmh66-weather.netlify.app/api>
 - 健康检查：<https://jmh66-weather.netlify.app/api/health>（返回 `{"ok":true,"db":true}`）
 - Netlify 站点名：`jmh66-weather`
-- 根目录 `js/config.js` 的 `apiBase`：`https://jmh66-weather.netlify.app/api`
+- `site/js/config.js` 的 `apiBase`：`https://jmh66-weather.netlify.app/api`
 - 数据库：TiDB Cloud Starter（MySQL 兼容）；表结构在 `db/schema.sql`
 
-后端是用 **Netlify CLI 从本机手动部署**的（站点没有连接 GitHub 自动构建）。在 `site/` 下修改后端后，执行下面的命令即可重新发布：
+后端是用 **Netlify CLI 从本机手动部署**的（站点没有连接 GitHub 自动构建）。修改 `server/` 后，在仓库根目录执行下面的命令即可重新发布：
 
 ```bash
 npx netlify-cli deploy --prod --site jmh66-weather --no-build
@@ -122,7 +120,7 @@ Netlify 站点环境变量中已配置 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER
 
 本地 `.env` 用于初始化数据库、迁移和测试，除了应用账号外还保存仅本机使用的 `MYSQL_ADMIN_USER`、`MYSQL_ADMIN_PASSWORD`（迁移、测试清表需要 DDL；**不要配置到 Netlify**）和 `MAIL_TRANSPORT=capture` 等测试变量。**不要提交 `.env`**。
 
-> 仓库同时保留了 Vercel 入口（`api/index.mjs` + `vercel.json`），并且重写逻辑有 API 测试覆盖；但 `vercel.app` 默认域名在当前网络不可访问，所以当前实际使用 Netlify。
+> 历史上的 Vercel 备用入口（`api/index.mjs` + `vercel.json`）已移除；`server/functions/api.mjs` 仍保留 `__weather_path` 兼容逻辑并有 API 测试覆盖。
 
 #### 环境变量示例
 
@@ -208,7 +206,7 @@ npm run db:migrate                # 已有数据库升级结构（邮箱验证/�
 npm run test:api                  # Node 测试运行器，直接调用共享 API handler
 ```
 
-本地用 Docker 启动测试 MySQL 的示例（与 `api-tests` 的默认值匹配）：
+本地用 Docker 启动测试 MySQL 的示例（与 `tests/api/api.test.mjs` 的默认值匹配）：
 
 ```bash
 docker run -d --name weather-mysql-test \

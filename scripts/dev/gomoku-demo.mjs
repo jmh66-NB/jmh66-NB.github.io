@@ -1,8 +1,8 @@
 // Local preview. Serve only the game assets, never .env, scripts or database files.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { gomoku } from '../../netlify/lib/gomoku.mjs';
-import { ApiError, jsonResponse } from '../../netlify/lib/http.mjs';
+import { gomoku } from '../../server/lib/gomoku.mjs';
+import { ApiError, jsonResponse } from '../../server/lib/http.mjs';
 
 const rooms = new Map();
 const store = {
@@ -56,7 +56,7 @@ const server = createServer(async (req, res) => {
         .end('window.WEATHER_CONFIG = {apiBase: "/api"};');
     }
     if (files.has(path)) {
-      const content = await readFile(new URL('../../' + path, import.meta.url));
+      const content = await readFile(new URL('../../site' + path, import.meta.url));
       return res.writeHead(200, { 'Content-Type': files.get(path) + '; charset=utf-8' }).end(content);
     }
     if (req.method !== 'POST' || path !== '/api/gomoku') return res.writeHead(404).end();
