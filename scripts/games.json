@@ -1,0 +1,95 @@
+{
+  "说明": "游戏登记表（唯一数据源）：新增游戏先在这里加一条，再同步大厅卡片、图标、封面与榜单。npm run check 会核对下面这些位置是否和本表一致：site/index.html 卡片（目录名、分类、榜单快捷入口）、site/assets/arcade/<dir>.webp 封面、site/assets/arcade/icons/<dir>.png 图标、site/js/arcade.js 与 site/js/leaderboard.js 的榜单键（boards）与 titles 键。",
+  "games": [
+    {
+      "dir": "2048",
+      "name": "2048",
+      "category": "puzzle",
+      "boards": ["2048"]
+    },
+    {
+      "dir": "chess",
+      "name": "中国象棋",
+      "category": "board",
+      "boards": ["chess:easy", "chess:hard"]
+    },
+    {
+      "dir": "eatkun",
+      "name": "鸡你太美",
+      "category": "arcade",
+      "boards": ["eatkun"]
+    },
+    {
+      "dir": "gomoku",
+      "name": "与鱼对弈",
+      "category": "board",
+      "boards": ["gomoku:online", "gomoku:easy", "gomoku:normal"]
+    },
+    {
+      "dir": "huangtuanzi",
+      "name": "奶龙干饭记",
+      "category": "arcade",
+      "boards": ["huangtuanzi:easy", "huangtuanzi:hard"]
+    },
+    {
+      "dir": "memory",
+      "name": "数字记忆",
+      "category": "puzzle",
+      "boards": ["memory"]
+    },
+    {
+      "dir": "minesweeper",
+      "name": "扫雷",
+      "category": "puzzle",
+      "boards": ["minesweeper:easy", "minesweeper:medium", "minesweeper:hard"]
+    },
+    {
+      "dir": "naiwa",
+      "name": "奶娃记牌",
+      "category": "puzzle",
+      "boards": ["naiwa:classic", "naiwa:timed"]
+    },
+    {
+      "dir": "planes",
+      "name": "飞机大战",
+      "category": "arcade",
+      "boards": ["planes"]
+    },
+    {
+      "dir": "snake",
+      "name": "贪吃蛇",
+      "category": "arcade",
+      "boards": ["snake"]
+    },
+    {
+      "dir": "sokoban",
+      "name": "推箱子",
+      "category": "puzzle",
+      "boards": ["sokoban:total"]
+    },
+    {
+      "dir": "starfall",
+      "name": "星蚀领域",
+      "category": "arcade",
+      "boards": ["starfall:normal", "starfall:hard", "starfall:extreme"]
+    },
+    {
+      "dir": "tetris",
+      "name": "俄罗斯方块",
+      "category": "arcade",
+      "boards": ["tetris"]
+    },
+    {
+      "dir": "tictactoe",
+      "name": "井字棋",
+      "category": "board",
+      "boards": ["tictactoe:easy", "tictactoe:hard"]
+    },
+    {
+      "dir": "xixi",
+      "name": "大肥鱼数字华容道",
+      "category": "puzzle",
+      "boards": ["xixi:3", "xixi:4", "xixi:5", "xixi:daily"]
+    }
+  ]
+}

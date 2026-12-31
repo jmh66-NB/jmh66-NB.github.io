@@ -197,8 +197,142 @@ if (dirProblems.length) {
   console.error('如果确实要搬，按清单里的 renameSyncPoints 逐项同步；否则把目录名改回来。');
 }
 
+// 4. 游戏登记表：新增一个游戏要同步大厅卡片、图标、封面、榜单，靠记忆容易漏，这里逐项对齐。
+const catalogPath = join(root, 'scripts', 'games.json');
+const catalogProblems = [];
+let catalog = { games: [] };
+if (!existsSync(catalogPath)) {
+  catalogProblems.push('缺少游戏登记表 scripts/games.json');
+} else {
+  try {
+    catalog = JSON.parse(readFileSync(catalogPath, 'utf8'));
+  } catch (error) {
+    catalogProblems.push(`scripts/games.json 不是合法 JSON：${error.message}`);
+  }
+}
+
+if (catalogProblems.length === 0) {
+  const catalogGames = catalog.games ?? [];
+  const catalogDirs = catalogGames.map((g) => g.dir);
+  const manifestGames = manifest.games ?? [];
+  const catalogSet = new Set(catalogDirs);
+  const manifestSet = new Set(manifestGames);
+
+  const seenDirs = new Set();
+  for (const dir of catalogDirs) {
+    if (!PUBLIC_DIR_NAME.test(dir)) {
+      catalogProblems.push(`games.json 里的目录名 "${dir}" 不合规：只能用英文小写、数字和连字符`);
+    }
+    if (seenDirs.has(dir)) {
+      catalogProblems.push(`games.json 里目录名 "${dir}" 重复登记`);
+    }
+    seenDirs.add(dir);
+    if (!manifestSet.has(dir)) {
+      catalogProblems.push(`games.json 登记了 ${dir}，但 scripts/public-urls.json 的 games 里没有它`);
+    }
+  }
+  for (const dir of manifestGames) {
+    if (!catalogSet.has(dir)) {
+      catalogProblems.push(`scripts/public-urls.json 登记了 ${dir}，但 scripts/games.json 里没有它的名称/分类/榜单`);
+    }
+  }
+
+  // 4.1 大厅卡片：目录、分类、名称、封面、图标、榜单快捷入口
+  const homeHtml = readFileSync(join(publishDir, 'index.html'), 'utf8');
+  const cardPattern = /<article class="game-slot" data-category="([a-z]+)">([\s\S]*?)<\/article>/g;
+  const cards = new Map();
+  for (const match of homeHtml.matchAll(cardPattern)) {
+    const [, category, body] = match;
+    const dir = body.match(/class="card-link" href="\.\/([a-z0-9-]+)\/"/)?.[1];
+    if (!dir) continue;
+    cards.set(dir, {
+      category,
+      name: body.match(/<h3>([^<]+)<\/h3>/)?.[1] ?? '',
+      cover: body.match(/class="game-cover" src="([^"]+)"/)?.[1] ?? '',
+      board: body.match(/leaderboard\.html\?board=([a-z0-9:]+)/)?.[1] ?? '',
+    });
+  }
+  for (const game of catalogGames) {
+    const { dir, name, category, boards = [] } = game;
+    const card = cards.get(dir);
+    if (!card) {
+      catalogProblems.push(`大厅 site/index.html 缺少卡片 ./${dir}/（在 game-grid 里加一条 game-slot）`);
+      continue;
+    }
+    if (card.name !== name) {
+      catalogProblems.push(`大厅卡片 ./${dir}/ 的标题是「${card.name}」，games.json 记的是「${name}」`);
+    }
+    if (card.category !== category) {
+      catalogProblems.push(`大厅卡片 ./${dir}/ 的分类是 ${card.category}，games.json 记的是 ${category}`);
+    }
+    const coverRel = `assets/arcade/${dir}.webp`;
+    if (card.cover !== `./${coverRel}` || !existsSync(join(publishDir, coverRel))) {
+      catalogProblems.push(`游戏 ${dir} 缺少封面 site/${coverRel}，或卡片里的 src 不是它`);
+    }
+    const iconRel = `assets/arcade/icons/${dir}.png`;
+    if (!existsSync(join(publishDir, iconRel))) {
+      catalogProblems.push(`游戏 ${dir} 缺少图标 site/${iconRel}`);
+    }
+    if (boards.length > 0 && !card.board) {
+      catalogProblems.push(`游戏 ${dir} 有榜单，但大厅卡片没放榜单快捷入口（board-link）`);
+    }
+    if (card.board && !boards.includes(card.board)) {
+      catalogProblems.push(`大厅卡片 ./${dir}/ 的榜单入口指向 ${card.board}，但 games.json 里登记的榜单是 ${boards.join('、')}`);
+    }
+  }
+  for (const dir of cards.keys()) {
+    if (!catalogSet.has(dir)) {
+      catalogProblems.push(`大厅卡片 ./${dir}/ 不在 scripts/games.json 里（新增游戏要登记，或删掉多余卡片）`);
+    }
+  }
+
+  // 4.2 榜单：arcade.js 的动态分组 + leaderboard.js 的静态分组，全部键必须和 games.json 对得上
+  const boardPair = /\[\s*'([a-z0-9]+(?::[a-z0-9]+)?)'\s*,\s*'[^']+'\s*\]/g;
+  const listedBoards = new Set();
+  for (const file of ['arcade.js', 'leaderboard.js']) {
+    const source = readFileSync(join(publishDir, 'js', file), 'utf8');
+    for (const match of source.matchAll(boardPair)) listedBoards.add(match[1]);
+  }
+  const declaredBoards = new Set(catalogGames.flatMap((g) => g.boards ?? []));
+  for (const game of catalogGames) {
+    for (const key of game.boards ?? []) {
+      if (!listedBoards.has(key)) {
+        catalogProblems.push(`游戏 ${game.dir} 的榜单键 ${key} 没在 arcade.js / leaderboard.js 里注册`);
+      }
+    }
+  }
+  for (const key of listedBoards) {
+    if (!declaredBoards.has(key)) {
+      const dir = key.split(':')[0];
+      catalogProblems.push(`榜单键 ${key} 出现在 arcade.js / leaderboard.js，但 games.json 里${catalogSet.has(dir) ? `游戏 ${dir} 没登记它` : `没有对应的游戏 ${dir}`}`);
+    }
+  }
+  // 4.3 leaderboard.js 的 titles 键：每个游戏要有中文名，否则榜单标签是 undefined
+  const lbSource = readFileSync(join(publishDir, 'js', 'leaderboard.js'), 'utf8');
+  const titlesBlock = lbSource.match(/const titles = \{([\s\S]*?)\};/)?.[1] ?? '';
+  const titleKeys = new Set([...titlesBlock.matchAll(/'?([a-z0-9]+)'?\s*:/g)].map((m) => m[1]));
+  for (const dir of catalogDirs) {
+    if (!titleKeys.has(dir)) {
+      catalogProblems.push(`leaderboard.js 的 titles 缺少 ${dir}（榜单页会显示 undefined）`);
+    }
+  }
+  for (const dir of titleKeys) {
+    if (!catalogSet.has(dir)) {
+      catalogProblems.push(`leaderboard.js 的 titles 里多了 ${dir}，它不在 games.json 里`);
+    }
+  }
+}
+
+if (catalogProblems.length) {
+  failed = true;
+  console.error(`\n游戏登记表检查失败：scripts/games.json 与实际登记有 ${catalogProblems.length} 处不一致`);
+  for (const line of catalogProblems) console.error(`  ${line}`);
+  console.error('\n处理方式：新增/改名/删游戏时，按 scripts/games.json 里的游戏条目一次同步');
+  console.error('大厅卡片（site/index.html）、封面与图标（site/assets/arcade/）、榜单键（arcade.js、leaderboard.js）和 scripts/public-urls.json。');
+}
+
 if (failed) process.exit(1);
 
 console.log(
-  `发布目录检查通过：根目录无未登记条目；site/ 只有对外文件；公开 URL 清单一致（${manifest.games.length} 个游戏 + ${manifest.apps.length} 个子应用），目录命名合规`,
+  `发布目录检查通过：根目录无未登记条目；site/ 只有对外文件；公开 URL 清单一致（${manifest.games.length} 个游戏 + ${manifest.apps.length} 个子应用），目录命名合规；游戏登记表一致（${(catalog.games ?? []).length} 个游戏的卡片、封面、图标、榜单）`,
 );
