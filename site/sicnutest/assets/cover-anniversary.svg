@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-label="建校八十周年主题封面">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#04261c"/>
+      <stop offset=".5" stop-color="#0b3f2d"/>
+      <stop offset="1" stop-color="#156747"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".71" cy=".34" r=".62">
+      <stop offset="0" stop-color="#f6d68a" stop-opacity=".7"/>
+      <stop offset=".42" stop-color="#f6d68a" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#f6d68a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f8e3b2"/>
+      <stop offset="1" stop-color="#c9a45c"/>
+    </linearGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#072a1e"/>
+      <stop offset="1" stop-color="#03150e"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <rect width="1600" height="900" fill="url(#glow)"/>
+  <g fill="none" stroke="url(#gold)">
+    <circle cx="1140" cy="330" r="104" stroke-width="3" opacity=".55"/>
+    <circle cx="1140" cy="330" r="168" stroke-width="2" opacity=".4"/>
+    <circle cx="1140" cy="330" r="240" stroke-width="1.6" opacity=".3"/>
+    <circle cx="1140" cy="330" r="324" stroke-width="1.2" opacity=".2"/>
+    <circle cx="1140" cy="330" r="418" stroke-width="1" opacity=".12"/>
+  </g>
+  <g stroke="#f3d58e" stroke-opacity=".1" stroke-width="1.5">
+    <path d="M1140 330L20 40"/>
+    <path d="M1140 330L340 0"/>
+    <path d="M1140 330L700 0"/>
+    <path d="M1140 330L1580 0"/>
+    <path d="M1140 330L1600 180"/>
+    <path d="M1140 330L1600 470"/>
+  </g>
+  <text x="1140" y="470" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="330" font-weight="700" fill="#f3d58e" opacity=".2">80</text>
+  <text x="1140" y="300" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="26" letter-spacing="9" fill="#f5dfa9" opacity=".85">1946 — 2026</text>
+  <g fill="#f6e1ae">
+    <circle cx="150" cy="120" r="2.4" opacity=".55"/>
+    <circle cx="300" cy="200" r="1.8" opacity=".4"/>
+    <circle cx="470" cy="90" r="2" opacity=".5"/>
+    <circle cx="630" cy="170" r="1.4" opacity=".35"/>
+    <circle cx="810" cy="70" r="2.2" opacity=".5"/>
+    <circle cx="980" cy="140" r="1.6" opacity=".35"/>
+    <circle cx="1420" cy="110" r="2.2" opacity=".45"/>
+    <circle cx="1490" cy="240" r="1.6" opacity=".4"/>
+  </g>
+  <!-- 远处楼群 -->
+  <g fill="#0a3124" opacity=".92">
+    <rect x="60" y="600" width="120" height="170"/>
+    <rect x="200" y="560" width="90" height="210"/>
+    <rect x="310" y="620" width="150" height="150"/>
+    <rect x="1240" y="590" width="110" height="180"/>
+    <rect x="1370" y="560" width="80" height="210"/>
+    <rect x="1470" y="620" width="110" height="150"/>
+    <rect x="660" y="560" width="140" height="210"/>
+    <rect x="960" y="540" width="110" height="230"/>
+    <rect x="1090" y="590" width="170" height="180"/>
+  </g>
+  <!-- 近处校门剪影 -->
+  <g fill="#04190f">
+    <rect x="600" y="500" width="34" height="280"/>
+    <rect x="966" y="500" width="34" height="280"/>
+    <rect x="572" y="486" width="456" height="26" rx="4"/>
+    <rect x="620" y="512" width="360" height="14"/>
+    <path d="M700 470h200l26 22H674z"/>
+    <rect x="760" y="540" width="80" height="240"/>
+  </g>
+  <g fill="#f3d58e" opacity=".8">
+    <rect x="778" y="566" width="44" height="10" rx="2"/>
+    <rect x="778" y="566" width="44" height="10" rx="2" transform="translate(0 38)"/>
+    <rect x="640" y="560" width="14" height="14" rx="2"/>
+    <rect x="640" y="560" width="14" height="14" rx="2" transform="translate(46 0)"/>
+    <rect x="946" y="560" width="14" height="14" rx="2"/>
+  </g>
+  <!-- 前景地面 -->
+  <rect y="740" width="1600" height="160" fill="url(#ground)"/>
+  <g fill="none" stroke="#c9a45c" stroke-opacity=".3" stroke-width="2">
+    <path d="M0 780h1600"/>
+    <path d="M0 830h1600"/>
+  </g>
+</svg>

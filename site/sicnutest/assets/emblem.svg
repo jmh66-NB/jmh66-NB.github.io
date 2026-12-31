@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="川师主页 Demo 徽标">
+  <defs>
+    <linearGradient id="emblemBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#166a4b"/>
+      <stop offset="1" stop-color="#062e21"/>
+    </linearGradient>
+    <linearGradient id="emblemGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f6e1ae"/>
+      <stop offset="1" stop-color="#c9a45c"/>
+    </linearGradient>
+  </defs>
+  <circle cx="60" cy="60" r="58" fill="url(#emblemBg)"/>
+  <circle cx="60" cy="60" r="54.5" fill="none" stroke="#d8b878" stroke-width="1.6"/>
+  <circle cx="60" cy="60" r="50" fill="none" stroke="#d8b878" stroke-width="0.8" opacity=".55"/>
+  <!-- 塔尖与钟楼意象 -->
+  <path d="M60 22l4.5 9h-9z" fill="url(#emblemGold)"/>
+  <path d="M56 32h8v20h-8z" fill="#f4e3bd"/>
+  <path d="M52 55h16v4H52z" fill="#e6c98c"/>
+  <!-- 展开的书本 -->
+  <path d="M26 72c11-4 22-4 34 2 12-6 23-6 34-2v10c-11-4-22-4-34 2-12-6-23-6-34-2z" fill="#f4e3bd"/>
+  <path d="M28 69c11-4 21-4 31 2v11c-10-6-20-6-31-2z" fill="#ecd39b"/>
+  <path d="M92 69c-11-4-21-4-31 2v11c10-6 20-6 31-2z" fill="#e2c27f"/>
+  <path d="M60 71v11" stroke="#0b3d2c" stroke-width="1.2" opacity=".55"/>
+  <!-- 两侧枝叶 -->
+  <g fill="none" stroke="#d8b878" stroke-width="1.4" stroke-linecap="round" opacity=".85">
+    <path d="M26 62c2-6 6-10 12-12"/>
+    <path d="M94 62c-2-6-6-10-12-12"/>
+    <path d="M28 56c0-4 2-7 5-9"/>
+    <path d="M92 56c0-4-2-7-5-9"/>
+  </g>
+  <text x="60" y="103" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="8.5" letter-spacing="1.6" fill="#e6c98c">SICNU · DEMO</text>
+</svg>

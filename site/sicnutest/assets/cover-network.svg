@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-label="智能与网络主题封面">
+  <defs>
+    <linearGradient id="netSky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#07142f"/>
+      <stop offset=".5" stop-color="#123263"/>
+      <stop offset="1" stop-color="#1e5b8f"/>
+    </linearGradient>
+    <radialGradient id="netGlow" cx=".68" cy=".42" r=".55">
+      <stop offset="0" stop-color="#6fd4ff" stop-opacity=".45"/>
+      <stop offset=".55" stop-color="#3b8ed6" stop-opacity=".14"/>
+      <stop offset="1" stop-color="#3b8ed6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="nodeGold" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#fff3c8"/>
+      <stop offset=".5" stop-color="#f0c46a"/>
+      <stop offset="1" stop-color="#f0c46a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="nodeBlue" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#e6f8ff"/>
+      <stop offset=".5" stop-color="#69c8ff"/>
+      <stop offset="1" stop-color="#69c8ff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#netSky)"/>
+  <rect width="1600" height="900" fill="url(#netGlow)"/>
+  <!-- 网格地板 -->
+  <g stroke="#4f9ad6" stroke-opacity=".14" stroke-width="1.2">
+    <path d="M0 700L1600 620"/>
+    <path d="M0 740L1600 640"/>
+    <path d="M0 790L1600 668"/>
+    <path d="M0 850L1600 700"/>
+    <path d="M200 900L1000 560"/>
+    <path d="M500 900L1080 560"/>
+    <path d="M800 900L1160 560"/>
+    <path d="M1100 900L1250 560"/>
+    <path d="M1400 900L1350 560"/>
+  </g>
+  <!-- 连线 -->
+  <g stroke-linecap="round" fill="none">
+    <g stroke="#7ad1ff" stroke-opacity=".38" stroke-width="2">
+      <path d="M300 230L540 320L760 200L1010 310L1280 210"/>
+      <path d="M300 230L410 480L620 560L760 200"/>
+      <path d="M540 320L620 560L900 490L1010 310"/>
+      <path d="M1010 310L1160 520L1380 440L1280 210"/>
+      <path d="M900 490L1160 520L1280 210"/>
+      <path d="M410 480L300 670L620 560"/>
+      <path d="M300 670L560 640L900 490"/>
+      <path d="M1160 520L1380 670L1380 440"/>
+      <path d="M1010 310L1380 440"/>
+    </g>
+    <g stroke="#f0c46a" stroke-opacity=".35" stroke-width="1.6">
+      <path d="M540 320L900 490"/>
+      <path d="M760 200L1160 520"/>
+      <path d="M410 480L900 490"/>
+      <path d="M620 560L1010 310"/>
+    </g>
+  </g>
+  <!-- 节点光晕 -->
+  <g>
+    <circle cx="300" cy="230" r="44" fill="url(#nodeBlue)"/>
+    <circle cx="540" cy="320" r="34" fill="url(#nodeGold)"/>
+    <circle cx="760" cy="200" r="40" fill="url(#nodeBlue)"/>
+    <circle cx="1010" cy="310" r="34" fill="url(#nodeGold)"/>
+    <circle cx="1280" cy="210" r="40" fill="url(#nodeBlue)"/>
+    <circle cx="410" cy="480" r="32" fill="url(#nodeGold)"/>
+    <circle cx="620" cy="560" r="40" fill="url(#nodeBlue)"/>
+    <circle cx="900" cy="490" r="46" fill="url(#nodeGold)"/>
+    <circle cx="1160" cy="520" r="38" fill="url(#nodeBlue)"/>
+    <circle cx="1380" cy="440" r="34" fill="url(#nodeGold)"/>
+    <circle cx="300" cy="670" r="30" fill="url(#nodeBlue)"/>
+    <circle cx="560" cy="640" r="26" fill="url(#nodeGold)"/>
+    <circle cx="1380" cy="670" r="30" fill="url(#nodeBlue)"/>
+  </g>
+  <g fill="#eaf8ff">
+    <circle cx="300" cy="230" r="9"/>
+    <circle cx="760" cy="200" r="9"/>
+    <circle cx="1280" cy="210" r="9"/>
+    <circle cx="620" cy="560" r="9"/>
+    <circle cx="1160" cy="520" r="8"/>
+    <circle cx="300" cy="670" r="7"/>
+    <circle cx="1380" cy="670" r="7"/>
+  </g>
+  <g fill="#fff2c9">
+    <circle cx="540" cy="320" r="7"/>
+    <circle cx="1010" cy="310" r="7"/>
+    <circle cx="410" cy="480" r="6.5"/>
+    <circle cx="900" cy="490" r="10"/>
+    <circle cx="1380" cy="440" r="7"/>
+    <circle cx="560" cy="640" r="5.5"/>
+  </g>
+  <!-- 中央晶体 -->
+  <g transform="translate(900 490)" fill="none" stroke="#ffe6a8" stroke-width="2.4" opacity=".85">
+    <path d="M0-46L42-22V24L0 48-42 24V-22z"/>
+    <path d="M0-46V48"/>
+    <path d="M-42-22L0 0l42-22"/>
+    <path d="M-42 24L0 0l42 24"/>
+  </g>
+  <!-- 漂浮粒子 -->
+  <g fill="#9ddcff" opacity=".75">
+    <circle cx="120" cy="120" r="2.4"/>
+    <circle cx="230" cy="360" r="1.8"/>
+    <circle cx="950" cy="100" r="2.6"/>
+    <circle cx="1480" cy="160" r="2.2"/>
+    <circle cx="1460" cy="760" r="2"/>
+    <circle cx="150" cy="540" r="1.8"/>
+    <circle cx="700" cy="760" r="2.2"/>
+    <circle cx="1100" cy="740" r="1.6"/>
+  </g>
+</svg>

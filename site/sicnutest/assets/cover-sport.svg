@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-label="冬日奔跑主题封面">
+  <defs>
+    <linearGradient id="runSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3d1726"/>
+      <stop offset=".45" stop-color="#b3453b"/>
+      <stop offset=".8" stop-color="#f09a55"/>
+      <stop offset="1" stop-color="#f8c87e"/>
+    </linearGradient>
+    <radialGradient id="runSun" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#fff1c4" stop-opacity=".95"/>
+      <stop offset=".5" stop-color="#ffd88f" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#ffd88f" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="track" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8f2f33"/>
+      <stop offset="1" stop-color="#4a141a"/>
+    </linearGradient>
+    <linearGradient id="field" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f5a3f"/>
+      <stop offset="1" stop-color="#153524"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#runSky)"/>
+  <circle cx="800" cy="560" r="360" fill="url(#runSun)"/>
+  <circle cx="800" cy="560" r="170" fill="#ffe2a0" opacity=".9"/>
+  <!-- 云层 -->
+  <g fill="#f7c98e" opacity=".22">
+    <ellipse cx="300" cy="220" rx="190" ry="26"/>
+    <ellipse cx="1180" cy="180" rx="230" ry="30"/>
+    <ellipse cx="1350" cy="300" rx="140" ry="20"/>
+  </g>
+  <!-- 远山 -->
+  <path d="M0 600L220 470l180 90 200-120 200 130 220-100 180 80 200-110 200 110v220H0z" fill="#5d2530" opacity=".7"/>
+  <path d="M0 640l260-90 220 70 260-80 240 80 220-70 220 80 180-40v150H0z" fill="#3a1822" opacity=".85"/>
+  <!-- 操场草地 -->
+  <path d="M0 640h1600v60H0z" fill="url(#field)"/>
+  <!-- 跑道 -->
+  <path d="M0 700h1600v200H0z" fill="url(#track)"/>
+  <g fill="none" stroke="#f3d9c0" stroke-opacity=".55" stroke-width="3">
+    <path d="M0 720h1600"/>
+    <path d="M0 750h1600"/>
+    <path d="M0 784h1600"/>
+    <path d="M0 822h1600"/>
+    <path d="M0 864h1600"/>
+  </g>
+  <!-- 奔跑者剪影 -->
+  <g fill="#2a1016">
+    <!-- 跑者 1 -->
+    <g transform="translate(620 520)">
+      <circle cx="46" cy="18" r="20"/>
+      <path d="M36 38c14-8 30-4 38 10l10 42-20 10-12-34-26 16-14-14z"/>
+      <path d="M54 62l36 18-8 18-42-18z"/>
+      <path d="M78 96l18 42-20 8-22-40z"/>
+      <path d="M40 78l-30 34-14-12 28-42z"/>
+      <path d="M20 100l-10 48-20-2 12-56z"/>
+      <path d="M8 60L-30 76l-8-16 38-22z" />
+    </g>
+    <!-- 跑者 2 -->
+    <g transform="translate(880 490) scale(.92)">
+      <circle cx="46" cy="18" r="20"/>
+      <path d="M38 40c12-8 28-2 34 10l12 38-18 12-14-32-28 14-12-12z"/>
+      <path d="M52 64l34 22-10 16-38-18z"/>
+      <path d="M76 100l12 40-20 6-16-38z"/>
+      <path d="M40 76l-26 38-16-10 24-44z"/>
+      <path d="M14 104l-4 46-20 0 6-54z"/>
+      <path d="M16 58L-22 52l2-18 40 6z"/>
+    </g>
+    <!-- 跑者 3 -->
+    <g transform="translate(1120 540) scale(.8)" opacity=".85">
+      <circle cx="46" cy="18" r="20"/>
+      <path d="M36 38c14-8 30-4 38 10l10 42-20 10-12-34-26 16-14-14z"/>
+      <path d="M54 62l36 18-8 18-42-18z"/>
+      <path d="M78 96l18 42-20 8-22-40z"/>
+      <path d="M40 78l-30 34-14-12 28-42z"/>
+      <path d="M20 100l-10 48-20-2 12-56z"/>
+      <path d="M8 60L-30 76l-8-16 38-22z"/>
+    </g>
+  </g>
+  <!-- 光晕 -->
+  <rect y="0" width="1600" height="900" fill="url(#runSun)" opacity=".18"/>
+</svg>

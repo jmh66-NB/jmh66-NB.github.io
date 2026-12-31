@@ -19,7 +19,8 @@
   ],
   "apps": [
     "weather",
-    "sicnu"
+    "sicnu",
+    "sicnutest"
   ],
   "shared": [
     "assets",

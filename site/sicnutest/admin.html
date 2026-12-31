@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>内容管理后台 · 川师主页 Demo</title>
+  <meta name="description" content="川师主页 Demo 管理员后台：登录后可发布、编辑、置顶、下架与删除主页新闻。">
+  <meta name="theme-color" content="#0b3d2c">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./css/admin.css">
+</head>
+<body class="admin-body">
+
+  <!-- ======================= 登录页 ======================= -->
+  <section class="login-screen" id="loginView" aria-labelledby="loginTitle">
+    <div class="login-deco login-deco--1" aria-hidden="true"></div>
+    <div class="login-deco login-deco--2" aria-hidden="true"></div>
+    <div class="login-card">
+      <div class="login-brand">
+        <img src="./assets/emblem.svg" width="64" height="64" alt="">
+        <div>
+          <span class="login-kicker">SICNU · DEMO ADMIN</span>
+          <h1 id="loginTitle">川师主页 · 内容管理</h1>
+        </div>
+      </div>
+      <p class="login-sub">登录后可发布新闻、通知公告与学术活动，修改会即时同步到前台主页。</p>
+
+      <form id="loginForm" novalidate>
+        <div class="login-error" id="loginError" role="alert"></div>
+        <div class="field">
+          <label for="loginUser">管理员账号</label>
+          <input id="loginUser" name="username" type="text" autocomplete="username" placeholder="请输入账号" required>
+        </div>
+        <div class="field">
+          <label for="loginPass">登录密码</label>
+          <input id="loginPass" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" required>
+        </div>
+        <button class="btn btn--primary btn--block" id="loginBtn" type="submit">登录后台</button>
+      </form>
+
+      <div class="login-hint">
+        演示账号 <code>admin</code> · 演示密码 <code>sicnu@2026</code><br>
+        登录状态保持 8 小时；正式使用请通过环境变量修改账号与密码。
+      </div>
+      <a class="login-back" href="./index.html">← 返回川师主页 Demo</a>
+    </div>
+    <div class="login-foot">学习用演示站点 · 非四川师范大学官方网站</div>
+  </section>
+
+  <!-- ======================= 后台主体 ======================= -->
+  <div class="admin-shell" id="appView" hidden>
+    <aside class="admin-sidebar">
+      <div class="side-brand">
+        <img src="./assets/emblem.svg" width="46" height="46" alt="">
+        <div>
+          <strong>川师主页</strong>
+          <small>内容管理后台 · DEMO</small>
+        </div>
+      </div>
+
+      <nav class="side-nav" aria-label="后台导航">
+        <a class="is-active" href="#overview" data-nav="overview">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6"></rect><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.6"></rect><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"></rect><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.6"></rect></svg>
+          <span>内容概览</span>
+        </a>
+        <a href="#newsPanel" data-nav="news">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"></path><path d="M18 8h2v10a2 2 0 0 1-2 2"></path><path d="M8 8.5h7M8 12h7M8 15.5h4.5"></path></svg>
+          <span>新闻管理</span>
+        </a>
+        <button class="side-new" type="button" id="sideNewBtn">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+          <span>新建新闻</span>
+        </button>
+      </nav>
+
+      <div class="side-foot">
+        <span class="mode-badge" id="modeBadge">正在检测运行模式…</span>
+        <a class="side-front" href="./index.html" target="_blank" rel="noopener">查看前台主页 <span aria-hidden="true">↗</span></a>
+      </div>
+    </aside>
+
+    <div class="admin-main">
+      <header class="admin-topbar">
+        <div>
+          <h1>内容概览</h1>
+          <p class="topbar-sub">管理主页新闻、通知公告、学术活动与媒体资讯</p>
+        </div>
+        <div class="topbar-user">
+          <span class="avatar" aria-hidden="true">管</span>
+          <span class="topbar-user__name">系统管理员</span>
+          <button class="btn btn--ghost btn--sm" type="button" id="logoutBtn">退出登录</button>
+        </div>
+      </header>
+
+      <section class="stat-grid" id="overview" aria-label="数据概览">
+        <div class="stat-card stat-card--green">
+          <span class="stat-card__label">全部内容</span>
+          <span class="stat-card__value" id="statTotal">0</span>
+          <span class="stat-card__hint">新闻 · 通知 · 活动</span>
+        </div>
+        <div class="stat-card stat-card--green">
+          <span class="stat-card__label">已发布</span>
+          <span class="stat-card__value" id="statPublished">0</span>
+          <span class="stat-card__hint">前台主页可见</span>
+        </div>
+        <div class="stat-card stat-card--gold">
+          <span class="stat-card__label">草稿箱</span>
+          <span class="stat-card__value" id="statDraft">0</span>
+          <span class="stat-card__hint">仅后台可见</span>
+        </div>
+        <div class="stat-card stat-card--gold">
+          <span class="stat-card__label">置顶内容</span>
+          <span class="stat-card__value" id="statPinned">0</span>
+          <span class="stat-card__hint">所在栏目优先展示</span>
+        </div>
+      </section>
+
+      <section class="panel-card dist-card" aria-labelledby="distTitle">
+        <div class="panel-card__head">
+          <h2 id="distTitle">栏目内容分布</h2>
+          <span class="panel-card__hint">点击某个栏目可快速筛选对应新闻</span>
+        </div>
+        <div class="dist-list" id="distList"></div>
+      </section>
+
+      <section class="panel-card" id="newsPanel" aria-labelledby="newsPanelTitle">
+        <div class="panel-card__head">
+          <div>
+            <h2 id="newsPanelTitle">新闻管理</h2>
+            <p class="panel-card__sub">支持新建、编辑、置顶、发布 / 下架与删除，保存后前台即时生效</p>
+          </div>
+          <button class="btn btn--primary btn--sm" id="newNewsBtn" type="button">＋ 新建新闻</button>
+        </div>
+
+        <div class="filters">
+          <div class="filter-search">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.8-3.8"></path></svg>
+            <input id="filterKeyword" type="search" placeholder="搜索标题、摘要或正文" aria-label="搜索新闻">
+          </div>
+          <select id="filterCategory" class="filter-select" aria-label="按栏目筛选">
+            <option value="">全部栏目</option>
+            <option value="焦点新闻">焦点新闻</option>
+            <option value="校园新闻">校园新闻</option>
+            <option value="通知公告">通知公告</option>
+            <option value="学术活动">学术活动</option>
+            <option value="媒体师大">媒体师大</option>
+          </select>
+          <select id="filterStatus" class="filter-select" aria-label="按状态筛选">
+            <option value="">全部状态</option>
+            <option value="published">已发布</option>
+            <option value="draft">草稿</option>
+          </select>
+          <button class="btn btn--ghost btn--sm" id="filterReset" type="button">重置筛选</button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="news-table">
+            <thead>
+              <tr>
+                <th>标题</th>
+                <th>栏目</th>
+                <th>状态</th>
+                <th>发布日期</th>
+                <th class="th-actions">操作</th>
+              </tr>
+            </thead>
+            <tbody id="newsTbody">
+              <tr><td colspan="5" class="empty-cell">正在加载新闻列表…</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="table-foot">
+          <span id="tableSummary"></span>
+          <nav class="pager" id="pager" aria-label="列表分页"></nav>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ======================= 新建 / 编辑抽屉 ======================= -->
+  <div class="drawer-overlay" id="drawerOverlay"></div>
+  <aside class="drawer" id="newsDrawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" aria-hidden="true" inert>
+    <div class="drawer__head">
+      <h2 id="drawerTitle">新建新闻</h2>
+      <button class="drawer__close" id="drawerClose" type="button" aria-label="关闭编辑面板">×</button>
+    </div>
+    <form id="newsForm" class="drawer__form" novalidate>
+      <div class="drawer__body">
+        <div class="form-error" id="formError" role="alert"></div>
+
+        <div class="form-group">
+          <label for="fTitle">标题 <span class="req">*</span></label>
+          <input type="text" id="fTitle" maxlength="100" placeholder="请输入新闻标题" required>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="fCategory">所属栏目 <span class="req">*</span></label>
+            <select id="fCategory">
+              <option value="焦点新闻">焦点新闻（首页轮播）</option>
+              <option value="校园新闻" selected>校园新闻</option>
+              <option value="通知公告">通知公告</option>
+              <option value="学术活动">学术活动</option>
+              <option value="媒体师大">媒体师大</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="fStatus">发布状态</label>
+            <select id="fStatus">
+              <option value="published">立即发布</option>
+              <option value="draft">保存为草稿</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="fSummary">摘要</label>
+          <textarea id="fSummary" rows="2" maxlength="300" placeholder="一句话概括这条资讯；留空时会自动从正文截取"></textarea>
+          <div class="form-hint">显示在首页轮播与新闻列表中，建议 40–80 字。</div>
+        </div>
+
+        <div class="form-group">
+          <label for="fContent">正文内容</label>
+          <textarea id="fContent" rows="10" placeholder="请输入正文，用空行分隔段落"></textarea>
+          <div class="form-hint">纯文本即可，换行分段；前台会自动转义并排版，不需要写 HTML。</div>
+        </div>
+
+        <div class="form-group">
+          <label for="fCover">封面图片</label>
+          <div class="cover-row">
+            <input type="text" id="fCover" placeholder="留空使用渐变封面，或填写图片地址">
+            <button type="button" class="btn btn--ghost btn--sm" id="uploadBtn">上传图片</button>
+            <input type="file" id="coverFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+          </div>
+          <div class="form-hint">支持 PNG / JPG / WebP / GIF，单张不超过 3MB，建议 16:9 横图。</div>
+          <div class="cover-preview" id="coverPreview"></div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="fPublishedAt">发布日期</label>
+            <input type="datetime-local" id="fPublishedAt">
+          </div>
+          <div class="form-group">
+            <label>推荐设置</label>
+            <label class="switch-row" for="fPinned">
+              <input type="checkbox" id="fPinned">
+              <span>置顶显示（在所在栏目中优先展示）</span>
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="drawer__foot">
+        <button type="button" class="btn btn--ghost" id="drawerCancel">取消</button>
+        <button type="submit" class="btn btn--primary" id="saveBtn">保存新闻</button>
+      </div>
+    </form>
+  </aside>
+
+  <!-- ======================= 删除确认 ======================= -->
+  <div class="confirm-overlay" id="confirmOverlay" hidden>
+    <div class="confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+      <h3 id="confirmTitle">删除新闻</h3>
+      <p id="confirmText"></p>
+      <div class="confirm-actions">
+        <button class="btn btn--ghost btn--sm" id="confirmCancel" type="button">取消</button>
+        <button class="btn btn--danger btn--sm" id="confirmOk" type="button">确认删除</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script src="./js/config.js"></script>
+  <script src="./js/store.js"></script>
+  <script src="./js/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>四川师范大学 · 主页 Demo</title>
+  <meta name="description" content="四川师范大学主页学习演示站点（非官方）。新闻、通知公告与学术活动由后端驱动，可在管理后台实时修改。">
+  <meta name="theme-color" content="#0b3d2c">
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./css/site.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <header class="site-header">
+    <div class="topbar">
+      <div class="container topbar__inner">
+        <div class="topbar__left">
+          <span class="topbar__dot" aria-hidden="true"></span>
+          <span>学习演示站点 · 非官方页面</span>
+          <span class="mode-chip" id="modeChip" title="页面内容的数据来源">正在连接内容服务…</span>
+        </div>
+        <nav class="topbar__links" aria-label="快捷入口">
+          <a href="./admin.html">管理后台</a>
+          <a href="#footer">联系我们</a>
+        </nav>
+      </div>
+    </div>
+
+    <div class="masthead container">
+      <a class="brand" href="./" aria-label="川师主页 Demo 首页">
+        <img class="brand__emblem" src="./assets/emblem.svg" width="72" height="72" alt="">
+        <span class="brand__text">
+          <span class="brand__name">四川师范大学</span>
+          <span class="brand__en">SICHUAN NORMAL UNIVERSITY</span>
+        </span>
+      </a>
+      <div class="masthead__right">
+        <form class="search" id="searchForm" role="search" autocomplete="off">
+          <input type="search" id="searchInput" name="q" placeholder="搜索新闻、通知、活动" aria-label="搜索站内资讯">
+          <button type="submit" aria-label="搜索">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.8-3.8"></path></svg>
+          </button>
+        </form>
+        <div class="masthead__meta">
+          <span>重德 · 博学 · 务实 · 尚美</span>
+          <span>成都 · 中国</span>
+        </div>
+      </div>
+    </div>
+
+    <nav class="mainnav" aria-label="主导航">
+      <div class="container mainnav__inner">
+        <a class="is-active" href="./" aria-current="page">首页</a>
+        <a href="#news" data-nav>学校概况</a>
+        <a href="#news" data-nav>院系设置</a>
+        <a href="#news" data-nav>人才培养</a>
+        <a href="#news" data-nav>科学研究</a>
+        <a href="#news" data-nav>招生就业</a>
+        <a href="#campus">校园文化</a>
+        <a href="#news" data-nav>合作交流</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- 首屏：焦点新闻轮播 + 通知公告 + 快速通道 -->
+    <section class="hero container" aria-label="焦点内容">
+      <div class="hero__carousel" id="heroCarousel" aria-roledescription="轮播" aria-label="焦点新闻">
+        <div class="hero__slides" id="heroSlides">
+          <div class="hero__placeholder">
+            <span class="hero__placeholder-dot" aria-hidden="true"></span>
+            <p>正在加载焦点新闻…</p>
+          </div>
+        </div>
+        <div class="hero__top">
+          <span class="hero__eyebrow">FOCUS · 焦点新闻</span>
+          <span class="hero__counter" id="heroCounter" aria-live="off"></span>
+        </div>
+        <button class="hero__arrow hero__arrow--prev" id="heroPrev" type="button" aria-label="上一条焦点新闻">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+        </button>
+        <button class="hero__arrow hero__arrow--next" id="heroNext" type="button" aria-label="下一条焦点新闻">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
+        </button>
+        <div class="hero__dots" id="heroDots" role="tablist" aria-label="切换焦点新闻"></div>
+      </div>
+
+      <aside class="hero__side">
+        <section class="panel notices" aria-labelledby="noticesTitle">
+          <div class="panel__head">
+            <h2 class="panel__title" id="noticesTitle">通知公告</h2>
+            <button class="link-more" id="noticesMore" type="button">全部通知 <span aria-hidden="true">›</span></button>
+          </div>
+          <ul class="notice-list" id="noticeList">
+            <li class="notice-skeleton">正在加载通知公告…</li>
+          </ul>
+        </section>
+
+        <section class="panel quicklinks" aria-labelledby="quickTitle">
+          <div class="panel__head">
+            <h2 class="panel__title" id="quickTitle">快速通道</h2>
+            <span class="panel__hint">常用服务 · 演示入口</span>
+          </div>
+          <div class="quick-grid">
+            <a class="quick" href="#!" data-demo>
+              <span class="quick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"></path><path d="M4 18a2.5 2.5 0 0 1 2.5-2.5H20"></path><path d="M8.5 8h7"></path></svg></span>
+              <span>教务系统</span>
+            </a>
+            <a class="quick" href="#!" data-demo>
+              <span class="quick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-5 9 5"></path><path d="M5 9v9M9 9v9M15 9v9M19 9v9"></path><path d="M3 20.5h18"></path><path d="M4 17h16"></path></svg></span>
+              <span>图书馆</span>
+            </a>
+            <a class="quick" href="#!" data-demo>
+              <span class="quick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"></rect><path d="M2.5 10h19"></path><path d="M6.5 15h4"></path></svg></span>
+              <span>一卡通</span>
+            </a>
+            <a class="quick" href="#!" data-demo>
+              <span class="quick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"></rect><path d="M3.5 7l8.5 6 8.5-6"></path></svg></span>
+              <span>师大邮箱</span>
+            </a>
+            <a class="quick" href="#!" data-demo>
+              <span class="quick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z"></path></svg></span>
+              <span>校园网</span>
+            </a>
+            <a class="quick" href="#!" data-demo>
+              <span class="quick__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"></circle><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"></path><circle cx="17" cy="9" r="2.6"></circle><path d="M16.5 14.2c2.8.2 5 2.2 5 5.3"></path></svg></span>
+              <span>校友之家</span>
+            </a>
+          </div>
+        </section>
+      </aside>
+    </section>
+
+    <!-- 师大要闻 -->
+    <section class="section container" id="news" aria-labelledby="newsTitle">
+      <div class="section-head">
+        <div class="section-head__title">
+          <div class="eyebrow">NEWS &amp; EVENTS</div>
+          <h2 class="section-title" id="newsTitle">师大要闻</h2>
+          <p class="section-desc">聚焦校园动态、学术交流与媒体视角</p>
+        </div>
+        <div class="news-tabs" role="tablist" aria-label="资讯栏目">
+          <button class="news-tab is-active" type="button" role="tab" aria-selected="true" data-category="校园新闻">校园新闻</button>
+          <button class="news-tab" type="button" role="tab" aria-selected="false" data-category="学术活动">学术活动</button>
+          <button class="news-tab" type="button" role="tab" aria-selected="false" data-category="媒体师大">媒体师大</button>
+        </div>
+      </div>
+      <div class="news-panel">
+        <div class="news-grid" id="newsGrid">
+          <div class="empty-state">
+            <div class="empty-state__icon" aria-hidden="true">📰</div>
+            <p>正在加载资讯…</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 校园文化 -->
+    <section class="section container" id="campus" aria-labelledby="campusTitle">
+      <div class="section-head">
+        <div class="section-head__title">
+          <div class="eyebrow">CAMPUS LIFE</div>
+          <h2 class="section-title" id="campusTitle">校园文化</h2>
+          <p class="section-desc">讲堂、艺术、志愿与运动，构成多彩的校园日常</p>
+        </div>
+      </div>
+      <div class="campus-grid">
+        <button class="campus-card campus--1" type="button" data-demo data-char="讲">
+          <span class="campus-card__kicker">SISHAN FORUM</span>
+          <span class="campus-card__name">狮山讲堂</span>
+          <span class="campus-card__desc">名家学者走进校园，与师生面对面分享前沿思考与人文温度。</span>
+          <span class="campus-card__arrow">了解详情 <span aria-hidden="true">→</span></span>
+        </button>
+        <button class="campus-card campus--2" type="button" data-demo data-char="艺">
+          <span class="campus-card__kicker">ART &amp; CULTURE</span>
+          <span class="campus-card__name">青春艺苑</span>
+          <span class="campus-card__desc">校园文化艺术节、社团巡礼与毕业展演，让青春在舞台上闪光。</span>
+          <span class="campus-card__arrow">了解详情 <span aria-hidden="true">→</span></span>
+        </button>
+        <button class="campus-card campus--3" type="button" data-demo data-char="行">
+          <span class="campus-card__kicker">VOLUNTEER</span>
+          <span class="campus-card__name">志愿同行</span>
+          <span class="campus-card__desc">从社区服务到支教助学，用行动把温暖带到需要的地方。</span>
+          <span class="campus-card__arrow">了解详情 <span aria-hidden="true">→</span></span>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer" id="footer">
+    <div class="container footer__grid">
+      <div class="footer__brand">
+        <img src="./assets/emblem.svg" width="56" height="56" alt="">
+        <div>
+          <div class="footer__name">四川师范大学</div>
+          <p class="footer__desc">学习用演示站点，非四川师范大学官方网站。站内新闻、通知与数据均为示例内容，仅用于功能演示与学习交流。</p>
+        </div>
+      </div>
+      <div>
+        <h3>快速链接</h3>
+        <ul>
+          <li><a href="#news">师大要闻</a></li>
+          <li><a href="#campus">校园文化</a></li>
+          <li><a href="./admin.html">管理后台</a></li>
+          <li><a href="#!" data-demo>信息公开</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>内容管理</h3>
+        <ul>
+          <li><a href="./admin.html">登录后台</a></li>
+          <li><a href="./admin.html">发布新闻</a></li>
+          <li><a href="./api/health">接口状态</a></li>
+          <li><a href="#!" data-demo>使用说明</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>联系我们</h3>
+        <p class="footer__contact">地址：四川省成都市（示例地址）</p>
+        <p class="footer__contact">邮箱：demo@example.com</p>
+        <p class="footer__contact">后台账号：admin / sicnu@2026</p>
+      </div>
+    </div>
+    <div class="container footer__bottom">
+      <span>© 2026 四川师范大学主页 Demo · 仅用于学习交流，非官方</span>
+      <span>Node.js 后端 · 管理后台实时驱动</span>
+    </div>
+  </footer>
+
+  <!-- 新闻详情弹窗 -->
+  <div class="modal" id="newsModal" hidden>
+    <button class="modal__backdrop" type="button" data-close-modal aria-label="关闭弹窗"></button>
+    <div class="modal__dialog" role="dialog" aria-modal="true" aria-labelledby="articleTitle">
+      <button class="modal__close" type="button" data-close-modal aria-label="关闭弹窗">×</button>
+      <div class="modal__scroll" id="articleScroll">
+        <div class="article__loading">正在加载正文…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 搜索 / 公告列表弹窗 -->
+  <div class="modal" id="listModal" hidden>
+    <button class="modal__backdrop" type="button" data-close-modal aria-label="关闭弹窗"></button>
+    <div class="modal__dialog modal__dialog--wide" role="dialog" aria-modal="true" aria-labelledby="listTitle">
+      <button class="modal__close" type="button" data-close-modal aria-label="关闭弹窗">×</button>
+      <div class="modal__scroll" id="listContent"></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script src="./js/config.js"></script>
+  <script src="./js/store.js"></script>
+  <script src="./js/home.js"></script>
+</body>
+</html>
