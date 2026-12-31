@@ -15,7 +15,7 @@
 
 ## 1. 主站页面（GitHub Pages）
 
-**首次切换（只做一次，必须在新布局合并到 `main` 之前或同时完成）：**
+**切换状态：已于 2026-12-31 完成**（新布局首次上线时，先切 Source 再推 `main`，旧站点一直在线到 `Deploy Pages` 成功，没有 404 空窗）。仓库 Settings → Pages 的 Source 现在是 **GitHub Actions**，**不需要再操作**。以下是留档步骤，仅在重建仓库或更换 Pages 配置时参考：
 
 1. 打开仓库 Settings → Pages，把 Build and deployment 的 Source 从 "Deploy from a branch" 改为 **GitHub Actions**。
 2. 合并/推送包含 `.github/workflows/deploy-pages.yml` 的 `main`，等待 Actions 中的 `Deploy Pages` 运行成功。
@@ -67,6 +67,8 @@ curl -s https://jmh66-weather.netlify.app/api/health
 
 - Netlify 站点环境变量（在 Netlify 后台配置，不入库）：`MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER`（只有业务表读写权限的专用账号）、`MYSQL_PASSWORD`、`MYSQL_DATABASE`、`MYSQL_SSL`，发信 `SMTP_HOST`、`SMTP_PORT`、`SMTP_SECURE`、`SMTP_USER`、`SMTP_PASS`（QQ 邮箱授权码）、可选 `MAIL_FROM`、`PUBLIC_APP_URL`、`FEEDBACK_TO`，以及 CORS `ALLOWED_ORIGINS`（包含线上域名与本地 `http://127.0.0.1:8139`）。完整说明见 `.env.example` 与 `site/weather/README.md`。
 - 如果 `server/lib/gomoku.mjs` 的跨层导入（`../../site/gomoku/js/ai.js`）或 `server/` 目录位置发生变更，必须先重新部署并跑一次两台设备的好友房冒烟（建房、加入、落子、刷新、再战）。
+
+**额度限制（2026-12-31 记录）**：团队 `jmh66-nb` 为 Free 套餐，每月 300 credits（一次生产部署 15 credits，约 20 次），Free 不能买额度包也不能开自动充值。改后端前先确认还有额度；额度用尽时 CLI 会返回 `403 Forbidden: Account credit usage exceeded - new deploys are blocked until credits are added`，此时线上旧部署继续服务、**前端不受影响**（Pages 会自动发布），只有后端发不出去。恢复方式：升级到 Personal/Pro、等下个账单周期重置，或把后端迁到自有服务器（见工作区文档《B方案-后端迁到VPS.md》）。额度状态在 Netlify 后台 Usage & billing 查看。
 
 ## 3. 好友房独立站（`services/friends/`）
 
