@@ -5,7 +5,9 @@
 | 函数 | 路径 | 作用 | 存储 |
 |---|---|---|---|
 | `functions/arcade.mjs` | `/api/arcade` | 新增七榜（鸡你太美、五子棋三榜、星蚀三榜、华容道四榜）分数提交与查询 | Netlify Blobs |
-| `functions/gomoku.mjs` | `/api/gomoku` | 五子棋好友房：建房、加入、落子、认输、再战；内联完整棋盘规则 | Netlify Blobs |
+| `functions/gomoku.mjs` | `/api/gomoku` | 五子棋好友房：建房、加入、落子、认输、再战；内联最小棋盘规则 | Netlify Blobs |
+| `lib/gomoku-engine.mjs` | — | 好友房纯状态机，与主站 `server/lib/gomoku.mjs` 共用 | — |
+| `lib/arcade-points.mjs` | — | 鸡米花积分表，与主站 `server/lib/games.mjs` 共用 | — |
 
 主站前端通过 `site/js/config.js` 的 `arcadeBase` 访问本站点。七榜使用浏览器本地生成的"星客身份"（`arcade.player.v1`），不传主站账号令牌，不与账号积分合并；联机胜局校验房间、局号与席位。
 
@@ -13,8 +15,10 @@
 
 ```text
 services/friends/
-├── functions/arcade.mjs   # /api/arcade
-├── functions/gomoku.mjs   # /api/gomoku
+├── functions/arcade.mjs          # /api/arcade
+├── functions/gomoku.mjs          # /api/gomoku
+├── lib/arcade-points.mjs         # 鸡米花积分表（与主站共用）
+├── lib/gomoku-engine.mjs         # 五子棋好友房状态机（与主站共用；放在 functions/ 之外，避免被当成函数部署）
 ├── netlify.toml           # publish = "public", functions = "functions"
 ├── public/                # 占位目录（独立站点的静态壳不放在本仓库）
 ├── package.json           # 只依赖 @netlify/blobs，type: module
@@ -47,6 +51,6 @@ npm test
 
 ## 与主站后端的关系
 
-- 主站 `server/lib/gomoku.mjs` + `server/lib/gomoku-store.mjs`（MySQL，`gomoku_rooms` 表）是**备用方案**（本地演示 `scripts/dev/gomoku-demo.mjs` 也复用它）；生产联机走本目录 `functions/gomoku.mjs`（Blobs）。两套规则各自内联，修改五子棋规则时要同时检查这里与 `site/gomoku/js/ai.js`、`server/lib/gomoku.mjs`。
+- 主站 `server/lib/gomoku.mjs` + `server/lib/gomoku-store.mjs`（MySQL，`gomoku_rooms` 表）是**备用方案**（本地演示 `scripts/dev/gomoku-demo.mjs` 也复用它）；生产联机走本目录 `functions/gomoku.mjs`（Blobs）。房间状态机只有一份（`lib/gomoku-engine.mjs`），两边只在存储、鉴权与 HTTP 适配层不同；棋盘规则仍各自内联（这里是最小集，主站直接 import `site/gomoku/js/ai.js`），修改规则时要同时检查 `site/gomoku/js/ai.js`、`server/lib/gomoku.mjs`，并运行本目录 `npm test` 校验一致性。
 - 不要把本目录合并进主站 `server/`：两者部署平台相同但站点、存储、发布节奏完全独立。
 - 不要提交 `.netlify/`、`.env` 或任何本地密钥。

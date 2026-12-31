@@ -6,54 +6,26 @@
 (() => {
   'use strict';
 
-  const SESSION_KEY = 'weather-app:session';
   const GUEST_PREFIX = 'game-guest:';
-  const config = window.WEATHER_CONFIG || {};
-  const base = String(config.apiBase || '').trim().replace(/\/+$/, '');
+  const api = window.WeatherApi;
+  if (!api) throw new Error('WeatherApi 未加载');
+  const escapeHtml = api.escapeHtml;
   let sessionCache = null;
   let sessionCacheAt = 0;
 
-  function escapeHtml(value) {
-    return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-    })[ch]);
-  }
-
   function readSessionRaw() {
-    for (const store of [localStorage, sessionStorage]) {
-      try {
-        const raw = store.getItem(SESSION_KEY);
-        if (!raw) continue;
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.token) return { token: parsed.token, user: parsed.user || null };
-      } catch { /* ignore */ }
-    }
-    return null;
+    const { session } = api.readSession();
+    if (!session || !session.token) return null;
+    return { token: session.token, user: session.user || null };
   }
 
-  async function request(path, { method = 'GET', body, token } = {}) {
-    if (!base) throw new Error('云端服务尚未配置');
-    const headers = {};
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
-    if (token) headers.Authorization = `Bearer ${token}`;
-    const response = await fetch(`${base}${path}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    const payload = response.status === 204 ? null : await response.json().catch(() => null);
-    if (!response.ok) {
-      const error = new Error((payload && payload.error && payload.error.message) || `请求失败（${response.status}）`);
-      error.code = payload && payload.error ? payload.error.code : 'REQUEST_FAILED';
-      error.status = response.status;
-      throw error;
-    }
-    return payload;
+  async function request(path, options) {
+    return api.request(path, options);
   }
 
   async function getSession({ force = false } = {}) {
     const raw = readSessionRaw();
-    if (!raw || !base) return { loggedIn: false, token: null, user: null };
+    if (!raw || !api.isConfigured) return { loggedIn: false, token: null, user: null };
     const now = Date.now();
     if (!force && sessionCache && sessionCacheAt && now - sessionCacheAt < 60000
         && sessionCache.token === raw.token) {
@@ -205,6 +177,40 @@
       <thead><tr><th>名次</th><th>玩家</th><th>成绩</th><th>鸡米花分</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>`;
+  }
+
+  // 各游戏共用的 Web Audio 合成音效：按需创建 AudioContext，enabled 返回 false 时不发声。
+  function createToneSynth({ enabled = () => true } = {}) {
+    let ctx = null;
+    function audio() {
+      if (!enabled()) return null;
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      try {
+        if (!ctx) ctx = new Ctx();
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+        return ctx;
+      } catch {
+        return null;
+      }
+    }
+    function tone(freq, duration, type = 'sine', delay = 0, peak = 0.16) {
+      const actx = audio();
+      if (!actx) return;
+      const t0 = actx.currentTime + delay;
+      const osc = actx.createOscillator();
+      const gain = actx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t0);
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(peak, t0 + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+      osc.connect(gain);
+      gain.connect(actx.destination);
+      osc.start(t0);
+      osc.stop(t0 + duration + 0.02);
+    }
+    return { tone, resume: () => { audio(); } };
   }
 
   function setup(options) {
@@ -374,6 +380,7 @@
     defaultFormat,
     escapeHtml,
     renderBoardTable,
+    createToneSynth,
     setup,
   };
 })();

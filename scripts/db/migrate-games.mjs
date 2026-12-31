@@ -1,32 +1,7 @@
-import { existsSync, readFileSync } from 'node:fs';
-import mysql from 'mysql2/promise';
-import { getAdminConnectionOptions } from '../../server/lib/db.mjs';
-
-function loadDotEnvFile() {
-  if (!existsSync('.env')) return;
-  const content = readFileSync('.env', 'utf8');
-  for (const line of content.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-    const separator = trimmed.indexOf('=');
-    if (separator < 1) continue;
-    const key = trimmed.slice(0, separator).trim();
-    let value = trimmed.slice(separator + 1).trim();
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1);
-    }
-    value = value.replace(/\\n/g, '\n');
-    if (!(key in process.env)) process.env[key] = value;
-  }
-}
+import { withAdminConnection } from './shared.mjs';
 
 async function main() {
-  loadDotEnvFile();
-  const connection = await mysql.createConnection(getAdminConnectionOptions());
-  try {
+  await withAdminConnection(async (connection) => {
     await connection.query(
       `CREATE TABLE IF NOT EXISTS game_stats (
         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -64,9 +39,7 @@ async function main() {
     );
     console.log(`game_tables=${Number(tables[0].n)}/2`);
     console.log('小游戏战绩与进度结构迁移完成');
-  } finally {
-    await connection.end();
-  }
+  });
 }
 
 main().catch((error) => {

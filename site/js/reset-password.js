@@ -5,13 +5,7 @@
   const token = params.get('token') || '';
 
   // 读取后从地址栏移除令牌，避免留在历史记录或 Referer 中
-  if (window.location.search) {
-    try {
-      window.history.replaceState({}, document.title, window.location.pathname);
-    } catch (error) {
-      // 个别内嵌浏览器不允许 replaceState，继续使用已读取的令牌
-    }
-  }
+  if (window.WeatherApi) window.WeatherApi.clearUrlQuery();
 
   const els = {
     formView: document.getElementById('reset-form-view'),
@@ -26,16 +20,6 @@
   };
 
   let pending = false;
-
-  function isStrongPassword(value) {
-    return (
-      typeof value === 'string' &&
-      value.length >= 8 &&
-      value.length <= 128 &&
-      /[A-Za-z]/.test(value) &&
-      /[0-9]/.test(value)
-    );
-  }
 
   function showState(name) {
     els.formView.hidden = name !== 'form';
@@ -81,7 +65,7 @@
     const password = els.password.value;
     const confirm = els.confirm.value;
 
-    if (!isStrongPassword(password)) {
+    if (!api.isStrongPassword(password)) {
       showError('新密码需为 8–128 位，且至少包含一个字母和一个数字');
       els.password.focus();
       return;

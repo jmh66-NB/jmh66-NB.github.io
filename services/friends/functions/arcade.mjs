@@ -1,7 +1,6 @@
 import {getStore} from '@netlify/blobs';
 import {createHash} from 'node:crypto';
-
-const points = [100,80,65,55,45,35,25,20,15,10];
+import {JIMIHUA_POINTS as points} from '../lib/arcade-points.mjs';
 const boards = {
   eatkun: [1, 1000],
   'xixi:3': [1,86400000], 'xixi:4': [1,86400000], 'xixi:5': [1,86400000],

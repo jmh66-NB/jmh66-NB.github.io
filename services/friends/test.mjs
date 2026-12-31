@@ -7,7 +7,32 @@ import { join } from 'node:path';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { BlobsServer } from '@netlify/blobs/server';
 import { getStore } from '@netlify/blobs';
-import { respond, storeFor } from './functions/gomoku.mjs';
+import { respond, storeFor, rules as inlineRules } from './functions/gomoku.mjs';
+import aiRules from '../../site/gomoku/js/ai.js';
+
+test('内联棋盘规则与 site/gomoku/js/ai.js 判定一致', () => {
+  assert.deepEqual(inlineRules.createBoard(), aiRules.createBoard());
+  for (const [row, col] of [[0, 0], [0, 14], [14, 0], [14, 14], [-1, 0], [0, 15], [15, 15]]) {
+    assert.equal(inlineRules.inBounds(row, col), aiRules.inBounds(row, col));
+  }
+  const patterns = [
+    Array.from({ length: 5 }, (_, i) => [7, 5 + i]), // 横向连五
+    Array.from({ length: 5 }, (_, i) => [5 + i, 9]), // 纵向连五
+    Array.from({ length: 5 }, (_, i) => [3 + i, 3 + i]), // 主对角线
+    Array.from({ length: 5 }, (_, i) => [3 + i, 11 - i]), // 反对角线
+    [[0, 0], [1, 1], [2, 2], [3, 3]], // 四连不算赢
+  ];
+  for (const stones of patterns) {
+    const boards = [inlineRules.createBoard(), aiRules.createBoard()];
+    for (const board of boards) for (const [row, col] of stones) board[row][col] = inlineRules.BLACK;
+    for (const [row, col] of stones) {
+      assert.deepEqual(
+        inlineRules.getWinningLine(boards[0], row, col, inlineRules.BLACK),
+        aiRules.getWinningLine(boards[1], row, col, aiRules.BLACK)
+      );
+    }
+  }
+});
 
 test('Netlify 本地存储 · 入房、回合验证、并发版本保护、判胜和再战', async t => {
   const token = randomBytes(32).toString('hex');

@@ -173,7 +173,7 @@
   var shake = 0;
   var redFlash = 0;
   var soundOn = true;
-  var audioCtx = null;
+  var synth = window.GameSdk.createToneSynth({ enabled: function () { return soundOn; } });
   var keys = { left: false, right: false };
   var player = { x: W / 2, vx: 0, targetX: null, dir: 1, scale: 1, chew: 0, hurt: 0, step: 0, dust: 0 };
   var bokeh = [];
@@ -215,31 +215,15 @@
       .catch(function () {});
   }
 
-  /* ===== 音效 ===== */
+  /* ===== 音效：共享 GameSdk.createToneSynth ===== */
   function initAudio() {
-    if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume().catch(function () {}); return; }
-    try {
-      var AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) audioCtx = new AC();
-    } catch (e) { audioCtx = null; }
+    if (soundOn) synth.resume();
   }
   function beep(freq, dur, type, vol) {
-    if (!soundOn || !audioCtx) return;
-    try {
-      var t0 = audioCtx.currentTime;
-      var o = audioCtx.createOscillator();
-      var g = audioCtx.createGain();
-      o.type = type || 'sine';
-      o.frequency.setValueAtTime(freq, t0);
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.exponentialRampToValueAtTime(vol || 0.05, t0 + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-      o.connect(g); g.connect(audioCtx.destination);
-      o.start(t0); o.stop(t0 + dur + 0.03);
-    } catch (e) {}
+    synth.tone(freq, dur, type || 'sine', 0, vol || 0.05);
   }
   function melody(freqs, gap, type, vol) {
-    if (!soundOn || !audioCtx) return;
+    if (!soundOn) return;
     for (var i = 0; i < freqs.length; i++) {
       (function (f, delay) {
         window.setTimeout(function () { beep(f, 0.12, type || 'triangle', vol || 0.05); }, delay);

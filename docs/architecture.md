@@ -27,11 +27,11 @@
 ├── server/
 │   ├── functions/api.mjs           # 主站 API 唯一入口（约 1280 行，按路由分发）
 │   └── lib/                        # auth db http mail validation games gomoku* sensitive-words
-├── services/friends/               # functions/{arcade,gomoku}.mjs、public/、test.mjs
+├── services/friends/               # functions/{arcade,gomoku}.mjs、lib/{gomoku-engine,arcade-points}.mjs、public/、test.mjs
 ├── src/starfall/                   # main.ts battle.ts render.ts check.cjs
 ├── scripts/
 │   ├── check-syntax.mjs            # npm run check
-│   ├── db/{init,migrate-*}.mjs     # 数据库初始化与迁移
+│   ├── db/{init,migrate-*}.mjs     # 数据库初始化与迁移（公共连接逻辑在 shared.mjs）
 │   └── dev/gomoku-demo.mjs         # 本地联机演示服务（端口 8140）
 ├── db/schema.sql
 ├── tests/
@@ -56,14 +56,14 @@
 | 文件（`site/js/`） | 作用 | 主要使用方 |
 |---|---|---|
 | `config.js` | `window.WEATHER_CONFIG`：`apiBase` 指向主站 API，`arcadeBase` 指向好友房独立站 | 全站第一个加载 |
-| `api.js` | 主站 API 客户端（账号、云端数据、游戏成绩） | 账号、`game-sdk`、天气页 |
-| `game-sdk.js` | 经典游戏接入 SDK：`setup / boardKey / submitResult / saveProgress / loadProgress`、HTML 转义、榜单渲染 | 11 个经典游戏、`playroom.js` |
+| `api.js` | 全站共享客户端：API 请求、会话读写（`readSession/writeSession/removeSession`）、客户端校验、转义、toast 与 URL token 清理 | 账号、`game-sdk`、`feedback`、天气页、重置/验证页 |
+| `game-sdk.js` | 经典游戏接入 SDK：`setup / boardKey / submitResult / saveProgress / loadProgress`、榜单渲染、共享 Web Audio 合成器 `createToneSynth`（复用 `api.js` 的请求、会话与转义） | 11 个经典游戏、`playroom.js` |
 | `playroom.js` | 游戏页侧栏：榜单/好友房入口与"再来一局"等交互 | 11 个经典游戏页 |
 | `arcade.js` | 新增七榜（鸡你太美、五子棋三榜、星蚀三榜、华容道四榜）配置，结果提交走 `arcadeBase`，不带站点账号令牌 | 好友房站 API、总榜 |
 | `leaderboard.js` | 全站总榜页逻辑：经典榜配置、鸡米花分总榜、榜单渲染 | `leaderboard.html` |
 | `home.js` | 大厅分类筛选、随机开玩 | `index.html` |
 | `hall-weather.js` | 大厅背景天气（跟随天气页所选城市，15 分钟刷新，失败退回设备时间） | `index.html` |
-| `account.js` | 登录、注册、邮箱验证、找回/修改密码、我的账户全部逻辑（约 1346 行，待拆分） | 大厅及账号页 |
+| `account.js` | 登录、注册、邮箱验证、找回/修改密码、我的账户全部逻辑（资料/邮箱/密码/注销四个折叠面板共用 `createPanel`） | 大厅及账号页 |
 | `feedback.js` | 意见箱弹窗与提交 | 大厅 |
 | `sensitive-words.js` | 昵称敏感词前端校验；**与 `server/lib/sensitive-words.mjs` 是两份等价实现**，`tests/e2e/auth.spec.js` 有一致性断言 | 账号模块 |
 | `password-toggle.js` | 密码输入框显示/隐藏切换 | 登录、注册、重置页 |
@@ -122,8 +122,8 @@ site/<game>/
 | `auth.mjs` | 密码哈希与校验、会话令牌、邮箱验证/重置/换绑令牌、Bearer 鉴权、过期会话清理 |
 | `validation.mjs` | 邮箱、昵称、头像、密码、城市收藏字段校验与规范化 |
 | `mail.mjs` | QQ 邮箱 SMTP 发信（验证、重置、换绑通知、意见箱）；测试时用 `MAIL_TRANSPORT=capture` 捕获 |
-| `games.mjs` | 经典游戏榜单白名单与上限、成绩提交、单项榜、鸡米花总榜、进度快照（`SOKOBAN_LEVELS = 16`、`JIMIHUA_POINTS`） |
-| `gomoku.mjs` | 五子棋好友房服务端规则：房间、席位、回合、胜负校验、版本冲突；`import rules from '../../site/gomoku/js/ai.js'` |
+| `games.mjs` | 经典游戏榜单白名单与上限、成绩提交、单项榜、鸡米花总榜、进度快照；`JIMIHUA_POINTS` 与好友房 `lib/arcade-points.mjs` 共用，扫雷难度与 `site/minesweeper/js/config.js` 共用，推箱子 `SCALE` 与 `site/sokoban/js/score.js` 共用 |
+| `gomoku.mjs` | 五子棋好友房的 MySQL 适配层：注入 `site/gomoku/js/ai.js` 规则与主站鉴权/HTTP 适配，房间状态机复用 `services/friends/lib/gomoku-engine.mjs` |
 | `gomoku-store.mjs` | 五子棋房间的 MySQL 存储适配（`gomoku_rooms` 表，2 小时过期） |
 | `sensitive-words.mjs` | 昵称敏感词后端实现（与 `site/js/sensitive-words.js` 等价） |
 
@@ -132,21 +132,22 @@ site/<game>/
 
 ### 4.2 好友房独立站：`services/friends/`
 
-- `functions/arcade.mjs`：`/api/arcade`，用 Netlify Blobs 存新增七榜的分数，浏览器生成的"星客身份"做校验，不接触主站账号令牌。
-- `functions/gomoku.mjs`：`/api/gomoku`，用 Netlify Blobs 存好友房，内联一份完整的棋盘规则；与主站 `server/lib/gomoku.mjs`（MySQL 版备用方案）是两套实现。
-- 独立部署、独立依赖（仅 `@netlify/blobs`）与 `npm test`（`node --test test.mjs`）。详见 `services/friends/README.md`。
+- `functions/arcade.mjs`：`/api/arcade`，用 Netlify Blobs 存新增七榜的分数，浏览器生成的"星客身份"做校验，不接触主站账号令牌；积分表来自 `../lib/arcade-points.mjs`。
+- `functions/gomoku.mjs`：`/api/gomoku`，用 Netlify Blobs 存好友房；只内联最小棋盘规则（建棋盘 / 越界 / 连五），房间状态机与主站共用 `../lib/gomoku-engine.mjs`（放在 `functions/` 之外，避免被 Netlify 当成独立函数部署），两边的差异仅在存储、鉴权与 HTTP 适配。
+- 独立部署、独立依赖（仅 `@netlify/blobs`）与 `npm test`（`node --test test.mjs`，含内联棋盘规则与 `ai.js` 的一致性断言）。详见 `services/friends/README.md`。
 
 ## 5. 已知隐式耦合与同步点
 
 改动这些位置时最容易出事：
 
-1. **`server/lib/gomoku.mjs` → `site/gomoku/js/ai.js`**：后端直接 import 前端 UMD 规则文件，移动 `gomoku/` 或改名 `ai.js` 必须同步改这条相对路径（前端页面也直接加载它）。
+1. **`site/gomoku/js/ai.js` 与 `services/friends/lib/gomoku-engine.mjs`**：主站 `server/lib/gomoku.mjs` 直接 import 前端 UMD 规则 `ai.js`，房间状态机则来自好友房目录的 `lib/gomoku-engine.mjs`（好友房函数也从同处引入）；移动这些目录或改名时必须同步改相对路径，并运行 `services/friends` 的 `npm test` 校验内联棋盘规则与 `ai.js` 一致。
 2. **敏感词双份**：`site/js/sensitive-words.js` 与 `server/lib/sensitive-words.mjs`；`tests/e2e/auth.spec.js` 会对比两份导出的词表与提示语，改一忘一会被测试拦下。
 3. **`scripts/dev/gomoku-demo.mjs` 静态白名单**：手写列出了本地联机演示允许提供的 15 个文件 URL，并固定从 `site/` 读取；五子棋、大厅共享脚本、跨游戏素材改名或移动时要更新 `files` 表，否则本地演示和 `npm test` 的 8140 端口用例会 404。
 4. **三个榜单配置**：`site/js/leaderboard.js`（总榜分组）、`site/js/arcade.js`（新七榜）、`server/lib/games.mjs`（服务端经典榜白名单与上限）；新增游戏/榜单要三处一起看。
-5. **`site/weather/sw.js` 与 `manifest.webmanifest`**：scope 为 `./`，随 `weather/` 整体移动有效，拆分文件会破坏 PWA 安装与离线缓存。
-6. **缓存刷新参数**：页面用 `?v=2`、`?v=fish2` 等手写版本号刷新静态资源缓存，改共享 JS/CSS 后要记得同步提升引用处的版本号。
-7. **部署路径**：`netlify.toml` 写死了 `publish = "site"`、`functions = "server/functions"`；`api/index.mjs`（Vercel）已移除，不要再从旧入口引用 `netlify/`。
+5. **共享常量/配置模块**：`services/friends/lib/arcade-points.mjs`（鸡米花分）、`site/minesweeper/js/config.js`（扫雷难度）、`site/sokoban/js/score.js`（推箱子计分 SCALE）同时被浏览器页面与 Node 后端 import，文件需保持 UMD 兼容且在页面脚本顺序里先于游戏逻辑加载。
+6. **`site/weather/sw.js` 与 `manifest.webmanifest`**：scope 为 `./`，随 `weather/` 整体移动有效，拆分文件会破坏 PWA 安装与离线缓存。
+7. **缓存刷新参数**：页面用 `?v=2`、`?v=fish2` 等手写版本号刷新静态资源缓存，改共享 JS/CSS 后要记得同步提升引用处的版本号。
+8. **部署路径**：`netlify.toml` 写死了 `publish = "site"`、`functions = "server/functions"`；`api/index.mjs`（Vercel）已移除，不要再从旧入口引用 `netlify/`。
 
 ## 6. 测试分层
 

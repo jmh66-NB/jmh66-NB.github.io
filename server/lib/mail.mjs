@@ -21,6 +21,28 @@ function escapeHtml(value) {
   }[char]));
 }
 
+const EMAIL_FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft YaHei',sans-serif";
+
+// 统一邮件 HTML 外壳，避免各模板重复写字体、标题、落款。
+function emailLayout({ title, accent = '#4f46e5', greeting = true, body, footer }) {
+  return [
+    `<div style="font-family:${EMAIL_FONT};line-height:1.7;color:#1f2937">`,
+    `<h2 style="color:${accent}">${title}</h2>`,
+    ...(greeting ? ['<p>你好：</p>'] : []),
+    ...body,
+    footer || '<p style="color:#6b7280">小项目基地</p>',
+    '</div>',
+  ].join('');
+}
+
+function emailAction(safeUrl, label) {
+  return [
+    `<p><a href="${safeUrl}" style="display:inline-block;padding:10px 20px;border-radius:8px;background:#4f46e5;color:#ffffff;text-decoration:none">${label}</a></p>`,
+    '<p>如果按钮无法点击，请复制下面的链接到浏览器打开：<br>',
+    `<span style="word-break:break-all;color:#4f46e5">${safeUrl}</span></p>`,
+  ];
+}
+
 function parseBoolean(value, fallback) {
   if (value == null || value === '') return fallback;
   return ['1', 'true', 'yes', 'on'].includes(String(value).trim().toLowerCase());
@@ -40,18 +62,14 @@ function buildVerificationEmail(to, verifyUrl) {
     '小项目基地',
   ].join('\n');
 
-  const html = [
-    '<div style="font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',\'Microsoft YaHei\',sans-serif;line-height:1.7;color:#1f2937">',
-    '<h2 style="color:#4f46e5">验证你的邮箱</h2>',
-    '<p>你好：</p>',
-    '<p>你正在注册「小项目基地」。请在 24 小时内点击下面的按钮完成邮箱验证：</p>',
-    `<p><a href="${safeUrl}" style="display:inline-block;padding:10px 20px;border-radius:8px;background:#4f46e5;color:#ffffff;text-decoration:none">验证邮箱</a></p>`,
-    '<p>如果按钮无法点击，请复制下面的链接到浏览器打开：<br>',
-    `<span style="word-break:break-all;color:#4f46e5">${safeUrl}</span></p>`,
-    '<p>如果这不是你本人的操作，可以忽略这封邮件。</p>',
-    '<p style="color:#6b7280">小项目基地</p>',
-    '</div>',
-  ].join('');
+  const html = emailLayout({
+    title: '验证你的邮箱',
+    body: [
+      '<p>你正在注册「小项目基地」。请在 24 小时内点击下面的按钮完成邮箱验证：</p>',
+      ...emailAction(safeUrl, '验证邮箱'),
+      '<p>如果这不是你本人的操作，可以忽略这封邮件。</p>',
+    ],
+  });
 
   return { to, subject, text, html, verifyUrl };
 }
@@ -70,18 +88,14 @@ function buildPasswordResetEmail(to, resetUrl) {
     '小项目基地',
   ].join('\n');
 
-  const html = [
-    '<div style="font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',\'Microsoft YaHei\',sans-serif;line-height:1.7;color:#1f2937">',
-    '<h2 style="color:#4f46e5">重置你的密码</h2>',
-    '<p>你好：</p>',
-    '<p>你正在申请重置「小项目基地」的登录密码。请在 30 分钟内点击下面的按钮设置新密码：</p>',
-    `<p><a href="${safeUrl}" style="display:inline-block;padding:10px 20px;border-radius:8px;background:#4f46e5;color:#ffffff;text-decoration:none">重置密码</a></p>`,
-    '<p>如果按钮无法点击，请复制下面的链接到浏览器打开：<br>',
-    `<span style="word-break:break-all;color:#4f46e5">${safeUrl}</span></p>`,
-    '<p>如果这不是你本人的操作，请忽略这封邮件，你的密码不会被修改。</p>',
-    '<p style="color:#6b7280">小项目基地</p>',
-    '</div>',
-  ].join('');
+  const html = emailLayout({
+    title: '重置你的密码',
+    body: [
+      '<p>你正在申请重置「小项目基地」的登录密码。请在 30 分钟内点击下面的按钮设置新密码：</p>',
+      ...emailAction(safeUrl, '重置密码'),
+      '<p>如果这不是你本人的操作，请忽略这封邮件，你的密码不会被修改。</p>',
+    ],
+  });
 
   return { to, subject, text, html, resetUrl };
 }
@@ -103,19 +117,15 @@ function buildEmailChangeVerificationEmail(to, verifyUrl, oldEmail) {
     '小项目基地',
   ].join('\n');
 
-  const html = [
-    '<div style="font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',\'Microsoft YaHei\',sans-serif;line-height:1.7;color:#1f2937">',
-    '<h2 style="color:#4f46e5">确认更换邮箱</h2>',
-    '<p>你好：</p>',
-    `<p>你正在申请将「小项目基地」账号的登录邮箱从 <strong>${safeOldEmail}</strong> 更换为 <strong>${safeNewEmail}</strong>。</p>`,
-    '<p>请在 24 小时内点击下面的按钮确认更换：</p>',
-    `<p><a href="${safeUrl}" style="display:inline-block;padding:10px 20px;border-radius:8px;background:#4f46e5;color:#ffffff;text-decoration:none">确认更换邮箱</a></p>`,
-    '<p>如果按钮无法点击，请复制下面的链接到浏览器打开：<br>',
-    `<span style="word-break:break-all;color:#4f46e5">${safeUrl}</span></p>`,
-    '<p>如果这不是你本人的操作，请忽略这封邮件，你的邮箱不会被修改。</p>',
-    '<p style="color:#6b7280">小项目基地</p>',
-    '</div>',
-  ].join('');
+  const html = emailLayout({
+    title: '确认更换邮箱',
+    body: [
+      `<p>你正在申请将「小项目基地」账号的登录邮箱从 <strong>${safeOldEmail}</strong> 更换为 <strong>${safeNewEmail}</strong>。</p>`,
+      '<p>请在 24 小时内点击下面的按钮确认更换：</p>',
+      ...emailAction(safeUrl, '确认更换邮箱'),
+      '<p>如果这不是你本人的操作，请忽略这封邮件，你的邮箱不会被修改。</p>',
+    ],
+  });
 
   return { to, subject, text, html, verifyUrl, purpose: 'email-change' };
 }
@@ -132,15 +142,13 @@ function buildEmailChangedNoticeEmail(to, newEmail) {
     '小项目基地',
   ].join('\n');
 
-  const html = [
-    '<div style="font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',\'Microsoft YaHei\',sans-serif;line-height:1.7;color:#1f2937">',
-    '<h2 style="color:#4f46e5">邮箱已更换</h2>',
-    '<p>你好：</p>',
-    `<p>你的「小项目基地」账号邮箱刚刚被更换为 <strong>${safeNewEmail}</strong>。</p>`,
-    '<p>如果这不是你本人的操作，请立即通过新邮箱使用“忘记密码”重置密码，并检查账号安全。</p>',
-    '<p style="color:#6b7280">小项目基地</p>',
-    '</div>',
-  ].join('');
+  const html = emailLayout({
+    title: '邮箱已更换',
+    body: [
+      `<p>你的「小项目基地」账号邮箱刚刚被更换为 <strong>${safeNewEmail}</strong>。</p>`,
+      '<p>如果这不是你本人的操作，请立即通过新邮箱使用“忘记密码”重置密码，并检查账号安全。</p>',
+    ],
+  });
 
   return { to, subject, text, html, newEmail, purpose: 'email-changed' };
 }
@@ -188,19 +196,21 @@ function buildFeedbackEmail(to, { user, category, content, submittedAt }) {
     '—— 鸡米花游戏网意见箱',
   ].join('\n');
 
-  const html = [
-    '<div style="font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',\'Microsoft YaHei\',sans-serif;line-height:1.7;color:#1f2937">',
-    '<h2 style="color:#255de3">意见箱收到新意见</h2>',
-    '<p>「鸡米花游戏网」意见箱收到一条新意见：</p>',
-    '<table style="border-collapse:collapse;margin:0 0 14px">',
-    `<tr><td style="padding:3px 14px 3px 0;color:#6b7280">分类</td><td>${safeCategory}</td></tr>`,
-    `<tr><td style="padding:3px 14px 3px 0;color:#6b7280">用户</td><td>${safeName}（${safeEmail}，ID ${safeUserId}）</td></tr>`,
-    `<tr><td style="padding:3px 14px 3px 0;color:#6b7280">时间</td><td>${escapeHtml(timeText)}（北京时间）</td></tr>`,
-    '</table>',
-    `<div style="white-space:pre-wrap;word-break:break-word;padding:12px 14px;background:#f3f7ff;border:1px solid #dde6f6;border-radius:10px">${safeContent}</div>`,
-    '<p style="color:#6b7280;margin-top:18px">—— 鸡米花游戏网意见箱</p>',
-    '</div>',
-  ].join('');
+  const html = emailLayout({
+    title: '意见箱收到新意见',
+    accent: '#255de3',
+    greeting: false,
+    body: [
+      '<p>「鸡米花游戏网」意见箱收到一条新意见：</p>',
+      '<table style="border-collapse:collapse;margin:0 0 14px">',
+      `<tr><td style="padding:3px 14px 3px 0;color:#6b7280">分类</td><td>${safeCategory}</td></tr>`,
+      `<tr><td style="padding:3px 14px 3px 0;color:#6b7280">用户</td><td>${safeName}（${safeEmail}，ID ${safeUserId}）</td></tr>`,
+      `<tr><td style="padding:3px 14px 3px 0;color:#6b7280">时间</td><td>${escapeHtml(timeText)}（北京时间）</td></tr>`,
+      '</table>',
+      `<div style="white-space:pre-wrap;word-break:break-word;padding:12px 14px;background:#f3f7ff;border:1px solid #dde6f6;border-radius:10px">${safeContent}</div>`,
+    ],
+    footer: '<p style="color:#6b7280;margin-top:18px">—— 鸡米花游戏网意见箱</p>',
+  });
 
   return { to, subject, text, html, purpose: 'feedback', category, content, userEmail: email };
 }

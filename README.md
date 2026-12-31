@@ -59,5 +59,5 @@ npm run db:migrate            # 依次执行 scripts/db/ 下的增量迁移
 
 - 新游戏按 [docs/adding-a-game.md](docs/adding-a-game.md) 的模板与同步点清单接入，不再新增口口相传的约定。
 - 不重命名游戏目录；目录名就是 URL，也是线上链接和 PWA scope 的一部分。
-- 后端代码在 `server/`，不要在 `site/` 里放服务端逻辑；`server/lib/gomoku.mjs` 复用 `site/gomoku/js/ai.js` 是唯一的跨层引用，见架构文档。
+- 后端代码在 `server/`，不要在 `site/` 里放服务端逻辑；`server/lib/gomoku.mjs` 复用 `site/gomoku/js/ai.js`、并复用 `services/friends/lib/gomoku-engine.mjs` 的房间状态机，是仅有的跨层引用，见架构文档。
 - 提交前至少跑通 `npm run check && npm test`；改动 `server/` 或 `db/` 时在独立测试库跑 `npm run test:api`。

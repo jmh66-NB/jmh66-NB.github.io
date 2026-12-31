@@ -6,13 +6,7 @@
   const isEmailChange = params.get('type') === 'email-change';
 
   // 读取后立刻从地址栏移除令牌，避免留在历史记录或 Referer 中
-  if (window.location.search) {
-    try {
-      window.history.replaceState({}, document.title, window.location.pathname);
-    } catch (error) {
-      // 个别内嵌浏览器不允许 replaceState，继续验证即可
-    }
-  }
+  if (window.WeatherApi) window.WeatherApi.clearUrlQuery();
 
   const els = {
     loading: document.getElementById('verify-loading'),

@@ -46,16 +46,12 @@
   let playing = false;
   let submitted = 0;
   let timers = [];
-  let toastTimer = null;
 
   function clearTimers() { timers.forEach(clearTimeout); timers = []; }
   function wait(ms) { return new Promise((resolve) => { timers.push(setTimeout(resolve, ms)); }); }
 
   function showToast(text) {
-    toastEl.textContent = text;
-    toastEl.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1100);
+    window.WeatherApi.showToast(toastEl, text, 1100);
   }
 
   function startProgress(total) {
@@ -164,8 +160,7 @@
 
   function start() {
     clearTimers();
-    clearTimeout(toastTimer);
-    toastEl.classList.remove('show');
+    window.WeatherApi.hideToast(toastEl);
     sequence = [];
     round = 1;
     score = 0;

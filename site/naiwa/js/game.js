@@ -81,33 +81,11 @@
     timer: null,
   };
 
-  /* ================= 音效：Web Audio 现场合成 ================= */
-  let actx = null;
-
-  function audio() {
-    if (!state.sound) return null;
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return null;
-    if (!actx) actx = new Ctx();
-    if (actx.state === 'suspended') actx.resume();
-    return actx;
-  }
+  /* ================= 音效：Web Audio 现场合成（共享 GameSdk.createToneSynth） ================= */
+  const synth = window.GameSdk.createToneSynth({ enabled: () => state.sound });
 
   function tone(freq, duration, type = 'sine', delay = 0, peak = 0.16) {
-    const ctx = audio();
-    if (!ctx) return;
-    const t0 = ctx.currentTime + delay;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, t0);
-    gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.exponentialRampToValueAtTime(peak, t0 + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(t0);
-    osc.stop(t0 + duration + 0.02);
+    synth.tone(freq, duration, type, delay, peak);
   }
 
   const sfx = {

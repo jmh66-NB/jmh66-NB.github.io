@@ -1,9 +1,12 @@
 import { formatUtcDateTime } from './auth.mjs';
 import { getPool, withTransaction } from './db.mjs';
 import { ApiError } from './http.mjs';
+import { JIMIHUA_POINTS } from '../../services/friends/lib/arcade-points.mjs';
+import minesweeperConfig from '../../site/minesweeper/js/config.js';
+import sokobanScore from '../../site/sokoban/js/score.js';
 
-// 每个榜单前十名的「鸡米花分」，从高到低
-export const JIMIHUA_POINTS = [100, 80, 65, 55, 45, 35, 25, 20, 15, 10];
+// 每个榜单前十名的「鸡米花分」，从高到低（主站与好友房共用）
+export { JIMIHUA_POINTS };
 
 const SCORE_BOARDS = {
   snake: { game: 'snake', label: '贪吃蛇 · 经典', metric: 'score', max: 100000 },
@@ -17,11 +20,8 @@ const SCORE_BOARDS = {
   'naiwa:timed': { game: 'naiwa', label: '奶娃记牌 · 90 秒挑战', metric: 'score', max: 100000 },
 };
 
-const MINE_DIFFICULTIES = {
-  easy: { label: '初级', rows: 9, cols: 9, mines: 10 },
-  medium: { label: '中级', rows: 16, cols: 16, mines: 40 },
-  hard: { label: '高级', rows: 16, cols: 30, mines: 99 },
-};
+// 与前端 site/minesweeper/js/config.js 共用同一份难度配置
+const MINE_DIFFICULTIES = minesweeperConfig.DIFFICULTIES;
 
 const TIME_BOARDS = {};
 for (const [difficulty, config] of Object.entries(MINE_DIFFICULTIES)) {
@@ -48,9 +48,9 @@ for (const [difficulty, label] of [['easy', '简单'], ['hard', '困难']]) {
 }
 // 推箱子不按关卡开榜：关卡越多越碎，且随机地图让分关用时不可比。
 // 统一一条总榜，成绩 = 已通关各关「最少推数」之和 × 1000 + 已通关关数（难度越大分越高），越大越好。
-// 前端 sokoban/js/score.js 必须与这里的 SCALE 保持一致。
+// 与前端 site/sokoban/js/score.js 共用同一个 SCALE
 export const SOKOBAN_LEVELS = 16;
-export const SOKOBAN_SCALE = 1000;
+export const SOKOBAN_SCALE = sokobanScore.SCALE;
 SCORE_BOARDS['sokoban:total'] = {
   game: 'sokoban',
   label: '推箱子 · 闯关',

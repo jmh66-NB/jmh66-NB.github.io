@@ -34,11 +34,7 @@
   let revision=0;
   let currentUserId = null;
 
-  function formatMetric(metric, value) {
-    if (metric === 'time') return `${(value / 1000).toFixed(2)} 秒`;
-    if (metric === 'wins') return `${value} 胜`;
-    return String(value);
-  }
+  const formatMetric = window.GameSdk.defaultFormat;
 
   // 推箱子总榜：难度分 × 1000 + 已通关关数
   function sokobanLabel(value) {

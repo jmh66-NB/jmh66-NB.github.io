@@ -6,7 +6,6 @@
 (() => {
   'use strict';
 
-  const SESSION_KEY = 'weather-app:session';
   const MAX_LENGTH = 600;
   const $ = (selector) => document.querySelector(selector);
 
@@ -40,19 +39,10 @@
   let pending = false;
 
   function readSession() {
-    for (const store of [localStorage, sessionStorage]) {
-      try {
-        const raw = store.getItem(SESSION_KEY);
-        if (!raw) continue;
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed.token === 'string' && parsed.token) {
-          return { token: parsed.token, user: parsed.user || null };
-        }
-      } catch (error) {
-        /* 忽略损坏的本地缓存 */
-      }
-    }
-    return null;
+    if (!WeatherApi) return null;
+    const { session } = WeatherApi.readSession();
+    if (!session || typeof session.token !== 'string' || !session.token) return null;
+    return { token: session.token, user: session.user || null };
   }
 
   function displayNameOf(user) {

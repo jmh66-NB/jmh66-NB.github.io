@@ -21,7 +21,6 @@
     favorites: 'weather-app:favorites',
     unit: 'weather-app:unit',
     forecastCache: 'weather-app:forecast-cache',
-    session: 'weather-app:session',
   };
 
   const MAX_HISTORY = 6;
@@ -167,6 +166,7 @@
   };
 
   const WeatherApi = window.WeatherApi || null;
+  const escapeHtml = WeatherApi.escapeHtml;
 
   const state = {
     unit: 'C',                 // 'C' 或 'F'
@@ -186,7 +186,6 @@
     favoritePending: false,    // 收藏同步请求进行中
   };
 
-  let toastTimer = null;
   let chartResizeObserver = null;
   let chartResizeTimer = null;
   let lastChartWidth = 0;
@@ -194,16 +193,6 @@
   /* ============================================================
      三、通用工具函数
      ============================================================ */
-
-  function escapeHtml(value) {
-    return String(value == null ? '' : value).replace(/[&<>"']/g, (char) => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;',
-    }[char]));
-  }
 
   // 统一的 JSON 请求封装：把网络错误、HTTP 错误转换成可读的中文提示
   async function fetchJson(url) {
@@ -249,38 +238,7 @@
     }
   }
 
-  // 登录会话可能在 localStorage（记住我）或 sessionStorage（仅本次浏览器会话）
-  function readStoredSession() {
-    try {
-      const rawLocal = localStorage.getItem(STORAGE_KEYS.session);
-      if (rawLocal) return { session: JSON.parse(rawLocal), remember: true };
-      const rawTab = sessionStorage.getItem(STORAGE_KEYS.session);
-      if (rawTab) return { session: JSON.parse(rawTab), remember: false };
-    } catch (error) {
-      // 存储内容损坏时按未登录处理
-    }
-    return { session: null, remember: true };
-  }
-
-  function writeStoredSession(value, remember) {
-    try {
-      localStorage.removeItem(STORAGE_KEYS.session);
-      sessionStorage.removeItem(STORAGE_KEYS.session);
-      (remember ? localStorage : sessionStorage).setItem(STORAGE_KEYS.session, JSON.stringify(value));
-    } catch (error) {
-      // 忽略本地存储异常，当前页面内存中的会话仍可继续使用
-    }
-  }
-
-  function removeStoredSession() {
-    try {
-      localStorage.removeItem(STORAGE_KEYS.session);
-      sessionStorage.removeItem(STORAGE_KEYS.session);
-    } catch (error) {
-      // 忽略本地存储异常
-    }
-  }
-
+  // 登录会话由 site/js/api.js 统一读写（记住我写 localStorage，否则 sessionStorage）
   /* ---------- 天气数据离线缓存 ---------- */
 
   function readForecastCache() {
@@ -1196,12 +1154,7 @@
   }
 
   function showToast(message, duration = 3000) {
-    els.toast.textContent = message;
-    els.toast.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      els.toast.classList.remove('show');
-    }, duration);
+    WeatherApi.showToast(els.toast, message, duration);
   }
 
   /* ============================================================
@@ -1357,7 +1310,7 @@
     state.user = null;
     state.token = null;
 
-    removeStoredSession();
+    WeatherApi.removeSession();
     try {
       if (userId) {
         localStorage.removeItem(getUserCacheKey(userId, 'favorites'));
@@ -1385,7 +1338,7 @@
   async function restoreSession() {
     if (!WeatherApi || !WeatherApi.isConfigured) return;
 
-    const { session, remember } = readStoredSession();
+    const { session, remember } = WeatherApi.readSession();
     if (
       !session ||
       typeof session !== 'object' ||
@@ -1411,7 +1364,7 @@
       if (state.token !== restoredToken) return;
 
       state.user = meResult.user;
-      writeStoredSession({ token: restoredToken, user: state.user }, remember);
+      WeatherApi.writeSession({ token: restoredToken, user: state.user }, remember);
 
       const guestFavorites = loadGuestFavorites();
       const guestHistory = loadGuestHistory();

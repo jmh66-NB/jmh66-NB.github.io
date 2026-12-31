@@ -1,10 +1,6 @@
 (() => {
   'use strict';
-  const CONFIGS = {
-    easy: { label: '初级', rows: 9, cols: 9, mines: 10 },
-    medium: { label: '中级', rows: 16, cols: 16, mines: 40 },
-    hard: { label: '高级', rows: 16, cols: 30, mines: 99 },
-  };
+  const CONFIGS = window.MinesweeperConfig.DIFFICULTIES;
   const difficulties = Object.keys(CONFIGS);
   const sdk = window.GameSdk.setup({
     gameKey: 'minesweeper', title: '扫雷', icon: '💣',

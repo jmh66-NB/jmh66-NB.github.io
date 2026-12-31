@@ -8,9 +8,6 @@
      ============================================================ */
 
   const $ = (selector) => document.querySelector(selector);
-  const STORAGE_KEYS = {
-    session: 'weather-app:session',
-  };
   // 默认头像池：用户只能从中选择，key 与后端 server/lib/validation.mjs 的 AVATAR_PRESETS 保持一致。
   // 如需扩展头像，同时给这里和后端白名单加上同一 key 即可（有测试断言两边一致）。
   const AVATAR_POOL = [
@@ -127,70 +124,160 @@
     pendingAvatar: null,
   };
 
-  let toastTimer = null;
   let resendCooldownTimer = null;
   let resendPending = false;
   let resetCooldownTimer = null;
   let resetPending = false;
 
-  function loadRawStorage(storage, key, fallback) {
-    try {
-      const raw = storage.getItem(key);
-      return raw == null ? fallback : JSON.parse(raw);
-    } catch (error) {
-      return fallback;
+  // 资料 / 邮箱 / 密码 / 注销四个折叠面板共用同一套：错误提示、忙碌态、展示隐藏与互斥打开。
+  function createPanel({
+    form, toggle, error, submit, fields, stateKey,
+    idleLabel, busyLabel, toggleLabel, expandedLabel = '收起',
+    prepare, focusEl, onClose,
+  }) {
+    function showError(message) {
+      error.textContent = message;
+      error.hidden = false;
     }
+    function hideError() {
+      error.hidden = true;
+      error.textContent = '';
+    }
+    function setBusy(busy) {
+      state[stateKey] = busy;
+      [submit, toggle, ...fields].forEach((el) => { el.disabled = busy; });
+      submit.textContent = busy ? busyLabel : idleLabel;
+    }
+    function hide() {
+      form.reset();
+      form.hidden = true;
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.textContent = toggleLabel;
+      hideError();
+      if (onClose) onClose();
+    }
+    function open() {
+      hideError();
+      if (prepare) prepare();
+      form.hidden = false;
+      toggle.setAttribute('aria-expanded', 'true');
+      toggle.textContent = expandedLabel;
+      focusEl.focus();
+    }
+    function toggleOpen() {
+      if (state[stateKey]) return;
+      if (form.hidden) open();
+      else {
+        hide();
+        toggle.focus();
+      }
+    }
+    return { showError, hideError, setBusy, hide, open, toggle: toggleOpen };
   }
 
+  const passwordPanel = createPanel({
+    form: els.authPasswordForm, toggle: els.authPasswordToggle, error: els.authPasswordError,
+    submit: els.authPasswordSubmit,
+    fields: [els.authCurrentPassword, els.authNewPassword, els.authNewPasswordConfirm],
+    stateKey: 'passwordPending', idleLabel: '保存新密码', busyLabel: '保存中…',
+    toggleLabel: '修改密码', expandedLabel: '收起修改密码',
+    prepare: () => { hideProfileForm(); hideEmailForm(); hideDeleteForm(); },
+    focusEl: els.authCurrentPassword,
+  });
+  const {
+    showError: showPasswordError, hideError: hidePasswordError, setBusy: setPasswordBusy,
+    hide: hidePasswordForm, toggle: handleTogglePasswordForm,
+  } = passwordPanel;
+
+  const profilePanel = createPanel({
+    form: els.profileForm, toggle: els.profileToggle, error: els.profileError,
+    submit: els.profileSubmit, fields: [els.profileCancel, els.profileDisplayName],
+    stateKey: 'profilePending', idleLabel: '保存资料', busyLabel: '保存中…',
+    toggleLabel: '修改昵称与头像',
+    prepare: () => {
+      hidePasswordForm();
+      hideEmailForm();
+      hideDeleteForm();
+      els.profileDisplayName.value = state.user && state.user.displayName ? state.user.displayName : '';
+      const avatar = state.user && typeof state.user.avatarUrl === 'string' ? state.user.avatarUrl.trim() : '';
+      if (avatar.startsWith('preset:') && avatarPoolItem(avatar.slice('preset:'.length))) {
+        selectPendingAvatar(avatar);
+      } else {
+        selectPendingAvatar(null);
+      }
+    },
+    focusEl: els.profileDisplayName,
+    onClose: () => selectPendingAvatar(null),
+  });
+  const {
+    showError: showProfileError, hideError: hideProfileError, setBusy: setProfileBusy,
+    hide: hideProfileForm, open: openProfileForm, toggle: handleToggleProfile,
+  } = profilePanel;
+
+  const emailPanel = createPanel({
+    form: els.emailForm, toggle: els.emailToggle, error: els.emailError,
+    submit: els.emailSubmit,
+    fields: [els.emailCancel, els.emailNew, els.emailCurrentPassword],
+    stateKey: 'emailPending', idleLabel: '发送验证邮件', busyLabel: '发送中…',
+    toggleLabel: '更换邮箱',
+    prepare: () => {
+      hidePasswordForm();
+      hideProfileForm();
+      hideDeleteForm();
+      hideEmailMessage();
+      els.emailNew.value = '';
+      els.emailCurrentPassword.value = '';
+    },
+    focusEl: els.emailNew,
+    onClose: () => hideEmailMessage(),
+  });
+  const {
+    showError: showEmailError, hideError: hideEmailError, setBusy: setEmailBusy,
+    hide: hideEmailForm, toggle: handleToggleEmail,
+  } = emailPanel;
+
+  const deletePanel = createPanel({
+    form: els.deleteForm, toggle: els.deleteToggle, error: els.deleteError,
+    submit: els.deleteSubmit,
+    fields: [els.deleteCancel, els.deletePassword, els.deleteConfirm],
+    stateKey: 'deletePending', idleLabel: '永久注销账号', busyLabel: '注销中…',
+    toggleLabel: '注销账号',
+    prepare: () => {
+      hidePasswordForm();
+      hideProfileForm();
+      hideEmailForm();
+      els.deletePassword.value = '';
+      els.deleteConfirm.value = '';
+    },
+    focusEl: els.deleteConfirm,
+  });
+  const {
+    showError: showDeleteError, hideError: hideDeleteError, setBusy: setDeleteBusy,
+    hide: hideDeleteForm, toggle: handleToggleDelete,
+  } = deletePanel;
+
   function readStoredSession() {
-    const local = loadRawStorage(localStorage, STORAGE_KEYS.session, null);
-    if (local) return { session: local, remember: true };
-    const tab = loadRawStorage(sessionStorage, STORAGE_KEYS.session, null);
-    if (tab) return { session: tab, remember: false };
-    return { session: null, remember: true };
+    return WeatherApi ? WeatherApi.readSession() : { session: null, remember: true };
   }
 
   function writeStoredSession(value, remember) {
-    try {
-      localStorage.removeItem(STORAGE_KEYS.session);
-      sessionStorage.removeItem(STORAGE_KEYS.session);
-      const storage = remember ? localStorage : sessionStorage;
-      storage.setItem(STORAGE_KEYS.session, JSON.stringify(value));
-    } catch (error) {
-      // 隐私模式或存储空间不足时仍保留当前页面内存中的登录状态
-    }
+    if (WeatherApi) WeatherApi.writeSession(value, remember);
   }
 
   function removeStoredSession() {
-    try {
-      localStorage.removeItem(STORAGE_KEYS.session);
-      sessionStorage.removeItem(STORAGE_KEYS.session);
-    } catch (error) {
-      // 忽略本地存储异常
-    }
+    if (WeatherApi) WeatherApi.removeSession();
   }
 
   function showToast(message) {
-    els.toast.textContent = message;
-    els.toast.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      els.toast.classList.remove('show');
-    }, 3000);
+    WeatherApi.showToast(els.toast, message, 3000);
   }
 
   function isValidEmailClient(value) {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+    return WeatherApi.isValidEmail(value);
   }
 
   function isStrongPasswordClient(value) {
-    return (
-      typeof value === 'string' &&
-      value.length >= 8 &&
-      value.length <= 128 &&
-      /[A-Za-z]/.test(value) &&
-      /[0-9]/.test(value)
-    );
+    return WeatherApi.isStrongPassword(value);
   }
 
   function avatarPoolItem(key) {
@@ -441,52 +528,6 @@
     updateResetButton();
   }
 
-  function showPasswordError(message) {
-    els.authPasswordError.textContent = message;
-    els.authPasswordError.hidden = false;
-  }
-
-  function hidePasswordError() {
-    els.authPasswordError.hidden = true;
-    els.authPasswordError.textContent = '';
-  }
-
-  function setPasswordBusy(busy) {
-    state.passwordPending = busy;
-    els.authPasswordSubmit.disabled = busy;
-    els.authPasswordToggle.disabled = busy;
-    els.authCurrentPassword.disabled = busy;
-    els.authNewPassword.disabled = busy;
-    els.authNewPasswordConfirm.disabled = busy;
-    els.authPasswordSubmit.textContent = busy ? '保存中…' : '保存新密码';
-  }
-
-  function hidePasswordForm() {
-    els.authPasswordForm.reset();
-    els.authPasswordForm.hidden = true;
-    els.authPasswordToggle.setAttribute('aria-expanded', 'false');
-    els.authPasswordToggle.textContent = '修改密码';
-    hidePasswordError();
-  }
-
-  function showProfileError(message) {
-    els.profileError.textContent = message;
-    els.profileError.hidden = false;
-  }
-
-  function hideProfileError() {
-    els.profileError.hidden = true;
-    els.profileError.textContent = '';
-  }
-
-  function setProfileBusy(busy) {
-    state.profilePending = busy;
-    els.profileSubmit.disabled = busy;
-    els.profileCancel.disabled = busy;
-    els.profileDisplayName.disabled = busy;
-    els.profileSubmit.textContent = busy ? '保存中…' : '保存资料';
-  }
-
   function renderAvatarPresets() {
     if (!els.avatarPresets || els.avatarPresets.childElementCount) return;
     AVATAR_POOL.forEach(({ key, emoji, label }) => {
@@ -511,43 +552,6 @@
       button.classList.toggle('is-selected', selected);
       button.setAttribute('aria-checked', String(selected));
     });
-  }
-
-  function hideProfileForm() {
-    els.profileForm.reset();
-    els.profileForm.hidden = true;
-    els.profileToggle.setAttribute('aria-expanded', 'false');
-    els.profileToggle.textContent = '修改昵称与头像';
-    selectPendingAvatar(null);
-    hideProfileError();
-  }
-
-  function openProfileForm() {
-    hidePasswordForm();
-    hideEmailForm();
-    hideDeleteForm();
-    hideProfileError();
-    els.profileDisplayName.value = state.user && state.user.displayName ? state.user.displayName : '';
-    const avatar = state.user && typeof state.user.avatarUrl === 'string' ? state.user.avatarUrl.trim() : '';
-    if (avatar.startsWith('preset:') && avatarPoolItem(avatar.slice('preset:'.length))) {
-      selectPendingAvatar(avatar);
-    } else {
-      selectPendingAvatar(null);
-    }
-    els.profileForm.hidden = false;
-    els.profileToggle.setAttribute('aria-expanded', 'true');
-    els.profileToggle.textContent = '收起';
-    els.profileDisplayName.focus();
-  }
-
-  function handleToggleProfile() {
-    if (state.profilePending) return;
-    if (els.profileForm.hidden) {
-      openProfileForm();
-    } else {
-      hideProfileForm();
-      els.profileToggle.focus();
-    }
   }
 
   async function handleProfileSubmit(event) {
@@ -615,16 +619,6 @@
     showToast('已恢复默认头像，保存后生效');
   }
 
-  function showEmailError(message) {
-    els.emailError.textContent = message;
-    els.emailError.hidden = false;
-  }
-
-  function hideEmailError() {
-    els.emailError.hidden = true;
-    els.emailError.textContent = '';
-  }
-
   function showEmailMessage(message) {
     els.emailMessage.textContent = message || '';
     els.emailMessage.hidden = !message;
@@ -633,48 +627,6 @@
   function hideEmailMessage() {
     els.emailMessage.hidden = true;
     els.emailMessage.textContent = '';
-  }
-
-  function setEmailBusy(busy) {
-    state.emailPending = busy;
-    els.emailSubmit.disabled = busy;
-    els.emailCancel.disabled = busy;
-    els.emailNew.disabled = busy;
-    els.emailCurrentPassword.disabled = busy;
-    els.emailSubmit.textContent = busy ? '发送中…' : '发送验证邮件';
-  }
-
-  function hideEmailForm() {
-    els.emailForm.reset();
-    els.emailForm.hidden = true;
-    els.emailToggle.setAttribute('aria-expanded', 'false');
-    els.emailToggle.textContent = '更换邮箱';
-    hideEmailError();
-    hideEmailMessage();
-  }
-
-  function openEmailForm() {
-    hidePasswordForm();
-    hideProfileForm();
-    hideDeleteForm();
-    hideEmailError();
-    hideEmailMessage();
-    els.emailNew.value = '';
-    els.emailCurrentPassword.value = '';
-    els.emailForm.hidden = false;
-    els.emailToggle.setAttribute('aria-expanded', 'true');
-    els.emailToggle.textContent = '收起';
-    els.emailNew.focus();
-  }
-
-  function handleToggleEmail() {
-    if (state.emailPending) return;
-    if (els.emailForm.hidden) {
-      openEmailForm();
-    } else {
-      hideEmailForm();
-      els.emailToggle.focus();
-    }
   }
 
   async function handleEmailSubmit(event) {
@@ -726,56 +678,6 @@
       showEmailError(error && error.message ? error.message : '发送失败，请稍后重试');
     } finally {
       setEmailBusy(false);
-    }
-  }
-
-  function showDeleteError(message) {
-    els.deleteError.textContent = message;
-    els.deleteError.hidden = false;
-  }
-
-  function hideDeleteError() {
-    els.deleteError.hidden = true;
-    els.deleteError.textContent = '';
-  }
-
-  function setDeleteBusy(busy) {
-    state.deletePending = busy;
-    els.deleteSubmit.disabled = busy;
-    els.deleteCancel.disabled = busy;
-    els.deletePassword.disabled = busy;
-    els.deleteConfirm.disabled = busy;
-    els.deleteSubmit.textContent = busy ? '注销中…' : '永久注销账号';
-  }
-
-  function hideDeleteForm() {
-    els.deleteForm.reset();
-    els.deleteForm.hidden = true;
-    els.deleteToggle.setAttribute('aria-expanded', 'false');
-    els.deleteToggle.textContent = '注销账号';
-    hideDeleteError();
-  }
-
-  function openDeleteForm() {
-    hidePasswordForm();
-    hideProfileForm();
-    hideEmailForm();
-    hideDeleteError();
-    els.deletePassword.value = '';
-    els.deleteConfirm.value = '';
-    els.deleteForm.hidden = false;
-    els.deleteToggle.setAttribute('aria-expanded', 'true');
-    els.deleteToggle.textContent = '收起';
-    els.deleteConfirm.focus();
-  }
-
-  function handleToggleDelete() {
-    if (state.deletePending) return;
-    if (els.deleteForm.hidden) {
-      openDeleteForm();
-    } else {
-      hideDeleteForm();
-      els.deleteToggle.focus();
     }
   }
 
@@ -1126,23 +1028,6 @@
     } finally {
       resetPending = false;
       updateResetButton();
-    }
-  }
-
-  function handleTogglePasswordForm() {
-    if (state.passwordPending) return;
-    if (els.authPasswordForm.hidden) {
-      hideProfileForm();
-      hideEmailForm();
-      hideDeleteForm();
-      hidePasswordError();
-      els.authPasswordForm.hidden = false;
-      els.authPasswordToggle.setAttribute('aria-expanded', 'true');
-      els.authPasswordToggle.textContent = '收起修改密码';
-      els.authCurrentPassword.focus();
-    } else {
-      hidePasswordForm();
-      els.authPasswordToggle.focus();
     }
   }
 

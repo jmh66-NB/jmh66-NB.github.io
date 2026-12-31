@@ -43,7 +43,6 @@
   const SVG_X = '<svg viewBox="0 0 100 100" class="ttt-svg x" aria-hidden="true"><line class="s1" x1="24" y1="24" x2="76" y2="76"/><line class="s2" x1="76" y1="24" x2="24" y2="76"/></svg>';
   const SVG_O = '<svg viewBox="0 0 100 100" class="ttt-svg o" aria-hidden="true"><circle cx="50" cy="50" r="27"/></svg>';
   let currentCombo = null;
-  let toastTimer = null;
 
   const cells = Array.from({ length: 9 }, (_, i) => {
     const btn = document.createElement('button');
@@ -90,10 +89,7 @@
   }
 
   function showToast(text) {
-    toastEl.textContent = text;
-    toastEl.classList.add('show');
-    window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), 1200);
+    window.WeatherApi.showToast(toastEl, text, 1200);
   }
 
   function drawWinLine(combo) {
@@ -216,7 +212,7 @@
     msgEl.textContent = '连成三子即获胜，战胜 AI 会累计到对应难度的胜场榜。';
     msgEl.className = 'game-message';
     hideWinLine();
-    toastEl.classList.remove('show');
+    window.WeatherApi.hideToast(toastEl);
     render();
   }
 
