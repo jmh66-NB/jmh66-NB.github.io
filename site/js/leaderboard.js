@@ -124,13 +124,16 @@
       }
       totalEl.innerHTML = `<table class="game-board-table">
         <thead><tr><th>名次</th><th>玩家</th><th>鸡米花分</th><th>上榜项目</th></tr></thead>
-        <tbody>${data.entries.map((entry) => `
-          <tr class="${currentUserId && Number(entry.userId) === Number(currentUserId) ? 'is-me' : ''}">
+        <tbody>${data.entries.map((entry) => {
+          const isMe = currentUserId && Number(entry.userId) === Number(currentUserId);
+          return `
+          <tr class="${isMe ? 'is-me' : ''}">
             <td class="game-rank">${entry.rank <= 3 ? ['🥇', '🥈', '🥉'][entry.rank - 1] : entry.rank}</td>
-            <td class="game-player">${escapeHtml(entry.displayName || '玩家')}<small>${entry.guest ? '星客' : '账号'}</small></td>
+            <td class="game-player">${escapeHtml(entry.displayName || '玩家')}${isMe ? '<span class="me-tag">我</span>' : ''}<small>${entry.guest ? '星客' : '账号'}</small></td>
             <td class="game-points">${Number(entry.totalPoints)}</td>
             <td>${Number(entry.boardCount)}</td>
-          </tr>`).join('')}</tbody>
+          </tr>`;
+        }).join('')}</tbody>
       </table>`;
     } catch {
       totalEl.innerHTML = '<p class="game-board-empty">总榜暂时无法加载，请稍后再试</p>';

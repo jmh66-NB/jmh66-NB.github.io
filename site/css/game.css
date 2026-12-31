@@ -193,7 +193,29 @@ img.game-title-icon {
 }
 
 .game-board-table tr.is-me {
-  background: var(--accent-soft);
+  background: var(--glow-1);
+}
+
+.game-board-table tr.is-me td:first-child {
+  border-left: 3px solid var(--accent);
+}
+
+.game-board-table tr.is-me .game-player {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.me-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: var(--brand-gradient);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  vertical-align: baseline;
 }
 
 .game-rank { width: 48px; }

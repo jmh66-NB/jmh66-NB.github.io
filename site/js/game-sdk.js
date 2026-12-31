@@ -166,13 +166,16 @@
       container.innerHTML = '<p class="game-board-empty">还没有人上榜，来拿第一个鸡米花分吧</p>';
       return;
     }
-    const rows = entries.map((entry) => `
-      <tr class="${currentUserId && Number(entry.userId) === Number(currentUserId) ? 'is-me' : ''}">
+    const rows = entries.map((entry) => {
+      const isMe = currentUserId && Number(entry.userId) === Number(currentUserId);
+      return `
+      <tr class="${isMe ? 'is-me' : ''}">
         <td class="game-rank">${entry.rank <= 3 ? ['🥇', '🥈', '🥉'][entry.rank - 1] : entry.rank}</td>
-        <td class="game-player">${escapeHtml(entry.displayName || '玩家')}</td>
+        <td class="game-player">${escapeHtml(entry.displayName || '玩家')}${isMe ? '<span class="me-tag">我</span>' : ''}</td>
         <td class="game-value">${escapeHtml(fmt(entry.value))}</td>
         <td class="game-points">+${entry.jimihuaPoints}</td>
-      </tr>`).join('');
+      </tr>`;
+    }).join('');
     container.innerHTML = `<table class="game-board-table">
       <thead><tr><th>名次</th><th>玩家</th><th>成绩</th><th>鸡米花分</th></tr></thead>
       <tbody>${rows}</tbody>

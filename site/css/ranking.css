@@ -52,6 +52,9 @@ tbody tr:nth-child(-n+3) .game-rank {font-size:22px}
 tbody tr:first-child:not(.is-me) {background:linear-gradient(90deg,#fff3c9,#fffbec)}
 tbody tr:nth-child(2):not(.is-me) {background:#f4f7ff}
 tbody tr:nth-child(3):not(.is-me) {background:#fff4ed}
+tbody tr.is-me {background:#e9e2ff}
+tbody tr.is-me td:first-child {border-left:3px solid #613cc9}
+tbody tr.is-me .game-player {color:#4a2ea8}
 .game-board-empty {background:#f7f6ff; border-radius:14px; text-align:center; padding:34px 15px; margin:0; color:var(--muted); font-size:14px}
 .game-board-empty::before {content:""; display:block; margin:0 auto 10px; width:56px; height:45px; background:url(../assets/arcade/controller.svg) center/contain no-repeat}
 .games {display:grid; grid-template-columns:repeat(7,1fr); gap:6px}
