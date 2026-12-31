@@ -17,10 +17,9 @@
       ['tictactoe:easy', '井字棋 · 简单'], ['tictactoe:hard', '井字棋 · 困难'],
       ['chess:easy', '象棋 · 简单'], ['chess:hard', '象棋 · 困难'],
     ] },
-    { group: '推箱子用时榜', boards: Array.from({ length: 10 }, (_, i) => {
-      const key = `sokoban:${String(i + 1).padStart(2, '0')}`;
-      return [key, `第 ${i + 1} 关`];
-    }) },
+    { group: '推箱子闯关榜', boards: [
+      ['sokoban:total', '推箱子 · 闯关'],
+    ] },
   ];
   const ALL_BOARDS = BOARD_GROUPS.flatMap((g) => g.boards);
 
@@ -39,6 +38,14 @@
     if (metric === 'time') return `${(value / 1000).toFixed(2)} 秒`;
     if (metric === 'wins') return `${value} 胜`;
     return String(value);
+  }
+
+  // 推箱子总榜：难度分 × 1000 + 已通关关数
+  function sokobanLabel(value) {
+    const raw = Math.max(0, Math.floor(Number(value) || 0));
+    const cleared = raw % 1000;
+    const points = Math.floor(raw / 1000);
+    return cleared ? `${cleared} 关 · ${points} 分` : `${points} 分`;
   }
 
   const titles = {
@@ -146,7 +153,7 @@
       if(!board)throw Error();
       window.GameSdk.renderBoardTable(boardTableEl, board, {
         currentUserId,
-        format: (value) => board.metric==='moves'? value+' 子':key.startsWith('starfall:')?value+' 击破':formatMetric(board.metric, value),
+        format: (value) => board.metric==='moves'? value+' 子':key.startsWith('starfall:')?value+' 击破':key==='sokoban:total'?sokobanLabel(value):formatMetric(board.metric, value),
       });
     } catch {
       if(version!==revision)return;

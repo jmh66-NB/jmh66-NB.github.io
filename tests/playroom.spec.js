@@ -41,8 +41,11 @@ test('扫雷切换插旗、拔旗和翻开，高级棋盘可滚动到两端', as
 test('单项榜保留直达链接、难度和关卡，账号榜不可用时仍可查看星客积分', async ({page}) => {
   await page.route('**/api/games/leaderboard*', r => {
     const query = new URL(r.request().url()).searchParams;
-    return query.get('scope') === 'total' ? r.abort() : r.fulfill({json:{
-      metric:'time',entries:[{rank:1,displayName:'玩家',value:2105,jimihuaPoints:100}],
+    if (query.get('scope') === 'total') return r.abort();
+    const sokoban = query.get('board') === 'sokoban:total';
+    return r.fulfill({json:{
+      metric: sokoban ? 'score' : 'time',
+      entries:[{rank:1,displayName:'玩家',value:sokoban?211016:2105,jimihuaPoints:100}],
     }});
   });
   await page.route('**/api/arcade', r => r.fulfill({json:{
@@ -55,12 +58,12 @@ test('单项榜保留直达链接、难度和关卡，账号榜不可用时仍�
   await expect(page.locator('#lb-total-table')).toContainText('星客测试');
   await expect(page.locator('#selection')).toContainText('奶龙干饭记 · 困难');
   await page.click('[data-game="sokoban"]');
-  await page.click('[data-board="sokoban:10"]');
-  await expect(page.locator('#selection')).toHaveText('推箱子 · 第 10 关');
-  await expect(page.locator('#lb-board-table')).toContainText('2.10 秒');
+  await page.click('[data-board="sokoban:total"]');
+  await expect(page.locator('#selection')).toHaveText('推箱子');
+  await expect(page.locator('#lb-board-table')).toContainText('16 关 · 211 分');
   await expect(page.locator('#play')).toHaveAttribute('href','./sokoban/');
   await page.reload();
-  await expect(page.locator('[data-board="sokoban:10"]')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('[data-board="sokoban:total"]')).toHaveAttribute('aria-pressed','true');
   await page.click('[data-game="gomoku"]');
   await expect(page.locator('#play')).toHaveAttribute('href','./gomoku/?mode=online');
   await expect(page.locator('#lb-board-table')).toContainText('还没有人上榜');

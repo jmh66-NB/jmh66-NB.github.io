@@ -53,6 +53,21 @@ const Sortie = (() => {
     bomber:  {r:25, speed:60, hp:5, delay:3.4, sway:25},
     boss:    {r:58, speed:68, hp:78, delay:1.38, sway:0},
   };
+  /* 旗舰血量：第一只就比原先更抗打，之后同时受「轮次」和「累计得分」推动变厚。
+     轮次加成按 waveStep 线性累加；得分加成按当前总分线性折算（每 scorePerHp 分 +1 点，
+     约合一架小队机的血量），并用 hpCap 兜底，避免超长对局里单只旗舰无限膨胀。 */
+  const BOSS = Object.freeze({
+    baseHp: 150,     // 第 1 只旗舰的裸血量（原 78）
+    waveStep: 48,    // 每推进一轮波次追加的血量
+    scorePerHp: 20,  // 累计得分每涨 20 分，再追加 1 点血量
+    hpCap: 1200,     // 单只旗舰血量上限
+  });
+  function bossHp(wave, score) {
+    const raw = BOSS.baseHp
+      + Math.max(0, wave - 1) * BOSS.waveStep
+      + Math.floor(Math.max(0, score) / BOSS.scorePerHp);
+    return Math.min(BOSS.hpCap, raw);
+  }
   const clamp = (x,lo,hi) => Math.max(lo,Math.min(hi,x));
   const near = (a,b,r) => (a.x-b.x)**2 + (a.y-b.y)**2 <= r*r;
   const phases = ['前哨','侧袭','重装','旗舰'];
@@ -102,7 +117,7 @@ const Sortie = (() => {
       const def = foes[type];
       const boss = type === 'boss';
       const x = boss ? this.width/2 : 42+Math.random()*(this.width-84);
-      const hp = boss ? def.hp + Math.min(6,this.wave-1)*12 : def.hp;
+      const hp = boss ? bossHp(this.wave,this.score) : def.hp;
       this.enemies.push({type,x,base:x,y:-def.r,r:def.r,hp,max:hp,age:0,
         timer:boss ? 2.45 : .82 + Math.random()*.32, volley:0, pattern:null});
     }
@@ -261,6 +276,6 @@ const Sortie = (() => {
     }
   }
   const difficulty = Object.freeze({config:DIFFICULTY,paramsForScore:difficultyParams,shotOffsets});
-  return { Flight, height, models, phases, core, difficulty };
+  return { Flight, height, models, phases, core, difficulty, boss:BOSS, bossHp };
 })();
 if (typeof module !== 'undefined') module.exports = Sortie;

@@ -1542,17 +1542,20 @@ test('小游戏战绩：得分取最高、用时取最短、胜场累加与榜�
   assert.deepEqual(snakeBoard.json.entries.map((e) => e.bestValue || e.value), [400, 260, 90]);
   assert.deepEqual(snakeBoard.json.entries.map((e) => e.jimihuaPoints), [100, 80, 65]);
 
-  // 用时越短越好
+  // 推箱子总榜：难度分越大越好，分关榜已合并
   await call('/games/result', {
     method: 'POST', token: a.token,
-    body: { gameKey: 'sokoban', boardKey: 'sokoban:01', metric: 'time', value: 24000 },
+    body: { gameKey: 'sokoban', boardKey: 'sokoban:total', metric: 'score', value: 15016 },
   });
   await call('/games/result', {
     method: 'POST', token: a.token,
-    body: { gameKey: 'sokoban', boardKey: 'sokoban:01', metric: 'time', value: 12500 },
+    body: { gameKey: 'sokoban', boardKey: 'sokoban:total', metric: 'score', value: 211016 },
   });
-  const sokoban = await call('/games/leaderboard?board=sokoban%3A01');
-  assert.equal(sokoban.json.entries[0].value, 12500);
+  const sokoban = await call('/games/leaderboard?board=sokoban%3Atotal');
+  assert.equal(sokoban.status, 200, sokoban.text);
+  assert.equal(sokoban.json.entries[0].value, 211016);
+  const oldSokobanBoard = await call('/games/leaderboard?board=sokoban%3A01');
+  assert.equal(oldSokobanBoard.status, 400);
 
   // 胜场累加，简单与困难分别记录
   for (let i = 0; i < 2; i += 1) {
@@ -1571,7 +1574,7 @@ test('小游戏战绩：得分取最高、用时取最短、胜场累加与榜�
   const total = await call('/games/leaderboard?scope=total');
   assert.equal(total.status, 200, total.text);
   assert.deepEqual(total.json.pointsTable, [100, 80, 65, 55, 45, 35, 25, 20, 15, 10]);
-  // a：贪吃蛇第2(80) + 推箱子第1(100) + 井字棋简单第1(100) = 280
+  // a：贪吃蛇第2(80) + 推箱子总榜第1(100) + 井字棋简单第1(100) = 280
   // b：贪吃蛇第1(100)，c：贪吃蛇第3(65)
   assert.equal(total.json.entries[0].userId, a.user.id);
   assert.equal(total.json.entries[0].totalPoints, 280);

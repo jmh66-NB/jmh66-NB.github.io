@@ -45,7 +45,7 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const keys = new Set();
   const hangar = document.querySelectorAll('[data-ship]');
-  const intro = '困难模式弹幕随得分加密，2000 分后封顶。击落一架得 10 分。';
+  const intro = '困难模式弹幕随得分加密，2000 分后封顶。每轮末尾的旗舰更抗打：轮次越靠后、得分越高，血量越厚。击落一架得 10 分。';
   let W = 480;
   let type = 'pulse';
   let game = new Flight(W,type);
@@ -93,6 +93,18 @@
     ctx.lineWidth = width;
     ctx.arc(x,y,r,0,Math.PI*2);
     ctx.stroke();
+  }
+  /* 小飞机血条：宽度随机体尺寸缩放，绿→黄→红表示剩余耐久。
+     旗舰改用画面顶部的大血条，这里不再重复画。 */
+  function foeBar(e) {
+    const w = Math.min(48,Math.max(20,e.r*1.7));
+    const ratio = Math.max(0,e.hp/e.max);
+    const x = e.x-w/2;
+    const y = e.y-e.r-9;
+    ctx.fillStyle = '#080c1ecc';
+    ctx.fillRect(x-1,y-1,w+2,4.2);
+    ctx.fillStyle = ratio > .66 ? '#79f7ad' : ratio > .33 ? '#ffd15c' : '#ff6b57';
+    ctx.fillRect(x,y,w*ratio,2.2);
   }
   function background() {
     ctx.fillStyle = sky;
@@ -149,6 +161,7 @@
     }
     for (const e of game.enemies) {
       ship(ctx,e.type,e.x,e.y,e.r/19,t,true);
+      if (e.type !== 'boss') foeBar(e);
       if (e.pattern) {
         ctx.save();
         ctx.setLineDash([6,6]);
@@ -171,6 +184,7 @@
         ctx.fillRect((W-w)/2,30,w,5);
         ctx.fillStyle = '#ff6550';
         ctx.fillRect((W-w)/2,30,w*e.hp/e.max,5);
+        text('血量 '+Math.max(0,Math.ceil(e.hp))+' / '+e.max,W/2,48,'#ff9f88',13);
       }
     }
     for (const d of game.drops) {
@@ -237,7 +251,7 @@
     label('toggle',action);
     label('start',next === 'ready' ? '开始游戏' : action+'游戏');
     label('msg',lost ? '本次获得 '+game.score+' 分，可更换战机再次挑战。' :
-      paused ? '已暂停，按空格继续。' : active ? '拾取「火」强化 10 秒，「盾」抵挡一次伤害。每轮最后迎战旗舰。' : intro);
+      paused ? '已暂停，按空格继续。' : active ? '拾取「火」强化 10 秒，「盾」抵挡一次伤害。每轮最后迎战旗舰，轮次与得分越高它越肉。' : intro);
     for (const button of hangar) {
       button.disabled = active || paused;
       button.setAttribute('aria-pressed',button.dataset.ship === type);
@@ -364,7 +378,7 @@
   resize();
   document.addEventListener('DOMContentLoaded',() => {
     document.querySelector('.planes-game .goal').textContent =
-      '鼠标、拖动或 WASD / 方向键移动，自动射击。只需让白点躲开红弹。按住 Shift 慢移，E 清弹，空格暂停。';
+      '鼠标、拖动或 WASD / 方向键移动，自动射击。只需让白点躲开红弹。按住 Shift 慢移，E 清弹，空格暂停。敌机头顶有血条，一轮末尾的旗舰一次比一次更肉。';
     resize();
   });
 })();

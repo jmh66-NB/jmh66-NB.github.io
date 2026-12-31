@@ -1,5 +1,23 @@
 const { test, expect } = require('@playwright/test');
-const { Flight, difficulty } = require('../planes/js/sortie');
+const { Flight, difficulty, boss, bossHp } = require('../planes/js/sortie');
+
+test('飞机大战旗舰血量基础值上调，随轮次与得分变厚并封顶', () => {
+  const g = new Flight(480,'pulse');
+  g.spawn = 99;
+  g.phase = 2;
+  g.elapsed = 11;
+  g.step(.01,0,0,false);
+  const first = g.enemies[0];
+  expect(first.type).toBe('boss');
+  expect(first.max).toBe(bossHp(1,0));
+  expect(first.max).toBeGreaterThan(78);
+  expect(bossHp(1,450)).toBeGreaterThan(bossHp(1,0));
+  expect(bossHp(2,900)).toBeGreaterThan(bossHp(1,900));
+  expect(bossHp(3,1600)).toBeGreaterThan(bossHp(2,900));
+  expect(bossHp(60,99999)).toBe(boss.hpCap);
+  // 同一轮次、同一得分下的血量稳定，不会随机波动
+  expect(bossHp(4,1200)).toBe(bossHp(4,1200));
+});
 
 test('飞机大战擦过机翼无伤，连续命中有保护，护盾与清弹独立生效', () => {
   const g = new Flight(480,'pulse');
@@ -58,6 +76,24 @@ test('飞机大战三种火力、慢移、近距离停火、旗舰切换弹型�
   g.step(.01,0,0,false);
   expect([g.wave,g.phase,g.score,g.rounds.length]).toEqual([2,0,10,0]);
   expect(g.drops[0].kind).toBe('shield');
+});
+
+test('飞机大战小飞机头顶画出血条，颜色按剩余耐久分级', async ({page}) => {
+  await page.setViewportSize({width:1280,height:760});
+  await page.addInitScript(() => {
+    const proto = CanvasRenderingContext2D.prototype;
+    const rect = proto.fillRect;
+    window.__bars = [];
+    proto.fillRect = function(x,y,w,h) {
+      if (this.canvas.id === 'g-canvas' && h === 2.2) window.__bars.push(String(this.fillStyle).toLowerCase());
+      return rect.call(this,x,y,w,h);
+    };
+  });
+  await page.goto('/planes/');
+  await page.click('#g-fly');
+  await expect.poll(() => page.evaluate(() => window.__bars.length)).toBeGreaterThan(0);
+  const colors = await page.evaluate(() => [...new Set(window.__bars)]);
+  for (const color of colors) expect(['#79f7ad','#ffd15c','#ff6b57']).toContain(color);
 });
 
 test('飞机大战桌面宽战场、全屏、切换机型、暂停冻结冷却与重启', async ({page}) => {

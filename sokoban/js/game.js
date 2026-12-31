@@ -1,26 +1,25 @@
 (() => {
   'use strict';
   const LEVELS = SokobanGenerator.levels;
+  const RANK = window.SokobanScore;
+  const TOTAL_BOARD = 'sokoban:total';
   const lastLayouts = [];
   let layout;
   let nextTimer;
   let gameId = 0;
-  const boardKeys = LEVELS.map((_, i) => `sokoban:${String(i + 1).padStart(2, '0')}`);
   let activeLevel = 0;
   const sdk = window.GameSdk.setup({
     gameKey: 'sokoban', title: '推箱子', icon: '📦',
-    subtitle: '10 关随机地图，难度逐级提升，每关单独计时与排行',
-    boards: LEVELS.map((_, i) => ({
-      key: boardKeys[i], label: `第 ${i + 1} 关`, metric: 'time',
-    })),
-    metric: 'time',
-    format: (v) => `${(v / 1000).toFixed(2)} 秒`,
+    subtitle: `${LEVELS.length} 关随机地图，难度逐级提升，按通关难度累计冲一个总榜`,
+    boards: [{ key: TOTAL_BOARD, label: '推箱子 · 闯关', metric: 'score' }],
+    metric: 'score',
+    format: (v) => RANK.label(v),
   });
 
   const stage = document.getElementById('game-stage');
   stage.innerHTML = `
     <div class="sokoban" id="g-root">
-      <div class="game-info-row"><span>关卡 <strong id="g-level">1 / 10</strong></span><span>步数 <strong id="g-moves">0</strong></span><span>用时 <strong id="g-time">0.0 秒</strong></span></div>
+      <div class="game-info-row"><span>关卡 <strong id="g-level">1 / ${LEVELS.length}</strong></span><span>步数 <strong id="g-moves">0</strong></span><span>用时 <strong id="g-time">0.0 秒</strong></span></div>
       <div id="g-levels" class="game-level-list"></div>
       <div id="g-board" class="sokoban-board" aria-label="推箱子棋盘">
         <div id="g-grid" class="sokoban-grid"></div>
@@ -52,6 +51,7 @@
   let history = [];
   let moves = 0;
   let cleared = new Set();
+  let best = {}; // 每关个人最佳用时（毫秒），只在本机/账号进度里展示，不进公共榜
   let startTime = null;
   let elapsed = 0;
   let ticker = null;
@@ -231,7 +231,8 @@
     clearTimeout(saveTimer);
     if (!layout) return;
     void sdk.saveProgress('sokoban', {
-      activeLevel, layout, rows: rows.map(row => row.slice()), moves, elapsed: currentMs(), cleared: [...cleared],
+      activeLevel, layout, rows: rows.map(row => row.slice()), moves, elapsed: currentMs(),
+      cleared: [...cleared], best,
     });
   }
 
@@ -258,10 +259,13 @@
     stopTicker();
     const ms = Math.max(200, Math.round(currentMs()));
     cleared.add(activeLevel);
-    msgEl.textContent = `第 ${activeLevel + 1} 关通关！用时 ${(ms / 1000).toFixed(2)} 秒，共 ${moves} 步`;
+    const previousBest = best[activeLevel];
+    best[activeLevel] = previousBest == null ? ms : Math.min(previousBest, ms);
+    const total = RANK.value(cleared, LEVELS);
+    msgEl.textContent = `第 ${activeLevel + 1} 关通关！用时 ${(ms / 1000).toFixed(2)} 秒（本关最佳 ${(best[activeLevel] / 1000).toFixed(2)} 秒），共 ${moves} 步 · 累计 ${RANK.label(total)}`;
     msgEl.className = 'game-message win';
     void sdk.submitResult({
-      gameKey: 'sokoban', boardKey: boardKeys[activeLevel], metric: 'time', value: ms,
+      gameKey: 'sokoban', boardKey: TOTAL_BOARD, metric: 'score', value: total,
     }).then((res) => {
       if (wonId === gameId && !res.guest && res.improved) {
         msgEl.textContent += ` · 新纪录，鸡米花分 +${res.jimihuaPoints}`;
@@ -325,13 +329,12 @@
     elapsed = 0;
     solved = false;
     const [,,count,,pushes] = LEVELS[index];
+    const record = best[index];
     msgEl.textContent = layout === window.SOKOBAN_LEVELS[index] ? '旧版关卡 · 点击「换一张」挑战随机地图'
-      : `第 ${index + 1} 关 · ${count} 个箱子 · 最少推 ${pushes} 次`;
+      : `第 ${index + 1} 关 · ${count} 个箱子 · 最少推 ${pushes} 次${record == null ? '' : ` · 本关最佳 ${(record / 1000).toFixed(2)} 秒`}`;
     msgEl.className = 'game-message';
     renderFull();
     scheduleSave();
-    const tabs = document.querySelectorAll('.game-board-tab');
-    if (tabs[index] && !tabs[index].classList.contains('is-active')) tabs[index].click();
   }
 
   function undo() {
@@ -392,6 +395,13 @@
   void sdk.loadProgress('sokoban').then((saved) => {
     if (gameId) return;
     cleared = new Set(Array.isArray(saved?.cleared) ? saved.cleared : []);
+    best = {};
+    if (saved && saved.best && typeof saved.best === 'object') {
+      for (const [level, ms] of Object.entries(saved.best)) {
+        const value = Number(ms);
+        if (Number.isFinite(value) && value > 0) best[Number(level)] = value;
+      }
+    }
     const index = Number(saved?.activeLevel);
     activeLevel = Number.isInteger(index) && LEVELS[index] ? index : 0;
     const original = saved?.layout ?? window.SOKOBAN_LEVELS[activeLevel];
@@ -409,7 +419,6 @@
       switchLevel(activeLevel);
     } else {
       renderFull();
-      document.querySelectorAll('.game-board-tab')[activeLevel]?.click();
       msgEl.textContent = `已恢复第 ${activeLevel + 1} 关进度 · 原图重置可从头挑战`;
     }
   });

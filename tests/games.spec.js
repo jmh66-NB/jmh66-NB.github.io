@@ -381,11 +381,12 @@ test('扫雷：响应式格子布局、波纹翻开与插旗动画，三档难�
   expect(await board.evaluate((el) => el.style.getPropertyValue('--ms-cell'))).toBe('24px');
 });
 
-test('推箱子：10 关可选，可移动与撤销且有滑动过渡', async ({ page }) => {
+test('推箱子：16 关可选，单条闯关总榜，可移动与撤销且有滑动过渡', async ({ page }) => {
   await page.addInitScript(() => { Math.random = () => 0; });
   await page.goto('/sokoban/');
-  await expect(page.locator('.game-board-tab')).toHaveCount(10);
-  await expect(page.locator('#g-levels [data-level]')).toHaveCount(10);
+  await expect(page.locator('.game-board-tab')).toHaveCount(0);
+  await expect(page.locator('#game-my-best')).toHaveText('—');
+  await expect(page.locator('#g-levels [data-level]')).toHaveCount(16);
   await expect(page.locator('#g-board .sokoban-player')).toHaveCount(1);
   await expect(page.locator('#g-board .sokoban-box').first()).toHaveCSS('transition-property', 'transform');
   const player = page.locator('#g-board .sokoban-player');
@@ -565,10 +566,10 @@ test('鸡米花总榜：游客可查看并看到登录上榜标签', async ({ pa
   await expect(page.locator('h1')).toHaveText('鸡米花总榜');
   await expect(page.locator('#lb-login-tag')).toBeVisible();
   const boards = page.locator('#lb-board-tabs');
-  await expect(boards.locator('[data-board]')).toHaveCount(37);
+  await expect(boards.locator('[data-board]')).toHaveCount(28);
   await expect(boards.locator('[data-board^="xixi:"]')).toHaveCount(4);
   await expect(boards.locator('[data-board="memory"]')).toHaveCount(1);
-  await expect(boards.locator('[data-board^="sokoban:"]')).toHaveCount(10);
+  await expect(boards.locator('[data-board="sokoban:total"]')).toHaveCount(1);
   await expect(boards.locator('[data-board^="naiwa:"]')).toHaveCount(2);
   await expect(page.locator('#lb-total-table')).toContainText('还没有人上榜');
 });

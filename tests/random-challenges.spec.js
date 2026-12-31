@@ -55,7 +55,7 @@ function replay(puzzle) {
   return pushes;
 }
 
-test('推箱子 10 档最少推数严格递增，逐关换图并独立回放 1000 张地图', () => {
+test('推箱子 16 档最少推数严格递增，逐关换图并独立回放 1600 张地图', () => {
   let last = 0;
   for (const [i,[w,h,count,,pushes]] of levels.entries()) {
     expect(pushes).toBeGreaterThan(last);
@@ -75,12 +75,12 @@ test('推箱子 10 档最少推数严格递增，逐关换图并独立回放 100
   }
 });
 
-test('推箱子实际棋盘可逐关通过，成功后进入下一关并沿用原计时榜', async ({page}) => {
+test('推箱子实际棋盘可逐关通过，成功后进入下一关并累计闯关总榜', async ({page}) => {
   await page.addInitScript(() => { Math.random = () => 0; });
   await page.goto('/sokoban/');
-  for (let i=0; i<10; i++) {
+  for (let i=0; i<levels.length; i++) {
     if (i>1) await page.click('[data-level="'+i+'"]');
-    await expect(page.locator('#g-level')).toHaveText((i+1)+' / 10');
+    await expect(page.locator('#g-level')).toHaveText((i+1)+' / '+levels.length);
     const {solution} = generate(i,null,0);
     await page.evaluate(({solution,w})=>{
       for (const d of solution) {
@@ -90,8 +90,11 @@ test('推箱子实际棋盘可逐关通过，成功后进入下一关并沿用�
     },{solution,w:levels[i][0]});
     await expect(page.locator('#g-msg')).toHaveClass(/win/);
     await expect(page.locator('.sokoban-box.is-on-goal')).toHaveCount(levels[i][2]);
-    const best = await page.evaluate(n=>sessionStorage.getItem('game-guest:best:sokoban:'+String(n).padStart(2,'0')),i+1);
-    expect(Number(best)).toBeGreaterThan(0);
+    // 单榜口径：已通关各关最少推数之和 × 1000 + 已通关关数
+    const best = await page.evaluate(()=>sessionStorage.getItem('game-guest:best:sokoban:total'));
+    const expectValue = levels.slice(0,i+1).reduce((sum,l)=>sum+l[4],0)*1000 + (i+1);
+    expect(Number(best)).toBe(expectValue);
+    await expect(page.locator('#game-my-best')).toContainText((i+1)+' 关 ·');
   }
 });
 
@@ -113,7 +116,7 @@ test('推箱子换图、原图重置与刷新续玩分开处理', async ({page})
   expect((await progress(page,'sokoban')).rows.map(row=>row.join('')).join('\n')).toBe(initial.layout);
   await page.click('#g-shuffle');
   await expect.poll(async()=> (await progress(page,'sokoban')).layout).not.toBe(initial.layout);
-  await expect(page.locator('#g-level')).toHaveText('10 / 10');
+  await expect(page.locator('#g-level')).toHaveText('10 / '+levels.length);
   await expect(page.locator('#g-time')).toHaveText('0.0 秒');
 });
 

@@ -46,18 +46,20 @@ for (const [difficulty, label] of [['easy', '简单'], ['hard', '困难']]) {
     max: 1000000,
   };
 }
-for (let level = 1; level <= 10; level += 1) {
-  TIME_BOARDS[`sokoban:${String(level).padStart(2, '0')}`] = {
-    game: 'sokoban',
-    label: `推箱子 · 第 ${level} 关`,
-    metric: 'time',
-    max: 3600000,
-  };
-}
+// 推箱子不按关卡开榜：关卡越多越碎，且随机地图让分关用时不可比。
+// 统一一条总榜，成绩 = 已通关各关「最少推数」之和 × 1000 + 已通关关数（难度越大分越高），越大越好。
+// 前端 sokoban/js/score.js 必须与这里的 SCALE 保持一致。
+export const SOKOBAN_LEVELS = 16;
+export const SOKOBAN_SCALE = 1000;
+SCORE_BOARDS['sokoban:total'] = {
+  game: 'sokoban',
+  label: '推箱子 · 闯关',
+  metric: 'score',
+  max: 1000000,
+};
 
 export const GAME_BOARDS = { ...SCORE_BOARDS, ...TIME_BOARDS };
 export const GAME_KEYS = [...new Set(Object.values(GAME_BOARDS).map((item) => item.game))];
-export const SOKOBAN_LEVELS = 10;
 export const MINE_CONFIGS = MINE_DIFFICULTIES;
 export const MAX_PROGRESS_BYTES = 65536;
 

@@ -291,10 +291,10 @@
       const el = document.getElementById('game-my-best');
       if (!el) return;
       const value = state.myStats[state.activeBoard];
-      el.textContent = value == null ? '—' : defaultFormat(
-        (boards.find((b) => b.key === state.activeBoard) || {}).metric || metric || 'score',
-        value
-      );
+      const board = boards.find((b) => b.key === state.activeBoard) || {};
+      const m = board.metric || metric || 'score';
+      el.textContent = value == null ? '—'
+        : format ? format(value, state.activeBoard) : defaultFormat(m, value);
     }
 
     async function refreshBoard() {
