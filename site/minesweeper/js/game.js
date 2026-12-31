@@ -213,11 +213,12 @@
     }
   }
   function finish(win) {
+    elapsed = currentMs(); // 先在计时进行中结算累计时长，再停表，避免成绩退化为 0
     over = true;
     started = false;
     clearInterval(ticker);
     cancelPendingSave();
-    const ms = Math.max(200, Math.round(currentMs()));
+    const ms = Math.max(200, Math.round(elapsed));
     if (win) {
       revealed = new Set([...Array(cfg.rows * cfg.cols).keys()].filter((i) => !mineSet.has(i)));
       msgEl.textContent = `通关！用时 ${(ms / 1000).toFixed(2)} 秒`;
@@ -285,7 +286,8 @@
 
   document.getElementById('g-restart').addEventListener('click', () => {
     cancelPendingSave();
-    void sdk.saveProgress('minesweeper', null).then(() => reset(difficulty));
+    reset(difficulty); // 先在本地立即重开，不等待云端存档回调
+    void sdk.saveProgress('minesweeper', null).catch(() => {});
   });
   document.querySelectorAll('.game-board-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
