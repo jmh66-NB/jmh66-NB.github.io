@@ -1,6 +1,6 @@
 # 游戏矩阵（目录 ↔ 名称 ↔ 榜单 ↔ 例外）
 
-目录名就是公开 URL：`https://jmh66-NB.github.io/<目录>/`。**不要重命名这些目录**。
+目录名就是公开 URL：`https://jmh66-NB.github.io/<目录>/`。**不要重命名这些目录**；它们全部登记在 `scripts/public-urls.json`，`npm run check` 会核对清单与 `site/` 实际目录是否一致。
 
 | 目录（`site/` 下） | 中文名 | 大厅分类 | 榜单 / 模式（board key） | 备注 |
 |---|---|---|---|---|

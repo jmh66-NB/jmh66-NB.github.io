@@ -16,6 +16,7 @@ docs/games/<game>.md     # 说明文档：入口 URL、玩法一句话、文件�
 ```
 
 - 目录名只用小写英文/数字（它就是公开 URL `/game/`），**上线后不要改名**。
+- 目录建好后，在 `scripts/public-urls.json` 的 `games` 里登记目录名；没登记的目录、或清单里有但目录不存在的，`npm run check` 都会报错。
 - 页面内引用共享资源用相对路径：`../css/site.css`、`../js/config.js`、`../js/game-sdk.js` 等；改完共享 JS/CSS 记得同步提升页面里的 `?v=N` 版本号。
 - 服务器只发布 `site/`；不要把脚本、测试、源码或说明文档放进 `site/`——`site/` 里的每个文件都会被公开访问，`npm run check` 会拦截 `.md`、`.env*`、`.map` 和测试文件。
 

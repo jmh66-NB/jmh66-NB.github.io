@@ -14,6 +14,8 @@
 
 `site/` 是唯一的对外目录，里面只允许放浏览器要用的文件。说明文档、预览图、测试、脚本、配置一律放 `site/` 外面（文档在 `docs/`，模块说明在 `docs/weather/` 与 `docs/games/`）；`npm run check` 会扫描 `site/`，发现 `.md`、`.env*`、`.map` 或测试类文件直接报错——没有构建步骤帮忙过滤，只能靠这条检查守住边界。
 
+目录名就是公开网址，改名或挪动游戏目录会让旧链接 404、让 `weather/` 的 PWA scope 失效。目前能改的只有 `scripts/public-urls.json` 这一份清单：`site/` 里的每个顶层目录和根文件都必须在清单里登记，`npm run check` 会拿实际目录和清单对照，少了、多了、名字不对都会报错，并提示要同步的引用点（`renameSyncPoints`）。
+
 ## 2. 目录总览
 
 ```text
@@ -155,13 +157,14 @@ site/<game>/
 6. **`site/weather/sw.js` 与 `manifest.webmanifest`**：scope 为 `./`，随 `weather/` 整体移动有效，拆分文件会破坏 PWA 安装与离线缓存。
 7. **缓存刷新参数**：页面用 `?v=2`、`?v=fish2` 等手写版本号刷新静态资源缓存，改共享 JS/CSS 后要记得同步提升引用处的版本号。
 8. **部署路径**：`netlify.toml` 写死了 `publish = "site"`、`functions = "server/functions"`；`api/index.mjs`（Vercel）已移除，不要再从旧入口引用 `netlify/`。
+9. **公开 URL 清单**：`scripts/public-urls.json` 登记 `site/` 下全部游戏、子应用、共享目录和根文件；目录名就是网址，新增/改名/搬动必须同步这份清单，`npm run check` 会拦住不一致，清单里的 `renameSyncPoints` 列出了要一起改的地方。
 
 ## 6. 测试分层
 
 | 层 | 位置 | 命令 | 依赖 |
 |---|---|---|---|
 | JS 语法扫描 | `scripts/check-syntax.mjs` | `npm run check` | 无 |
-| 发布目录检查 | `scripts/check-publish.mjs` | `npm run check` | 无 |
+| 发布目录检查 | `scripts/check-publish.mjs` | `npm run check` | 无（含公开 URL 清单 `scripts/public-urls.json` 核对） |
 | 浏览器回归 | `tests/e2e/` | `npm test`（自动起 8139 静态站与 8140 联机演示） | Chromium |
 | 接口集成 | `tests/api/api.test.mjs` | `npm run test:api` | MySQL 测试库（会清表） |
 | 好友房函数单测 | `services/friends/test.mjs` | 在该目录 `npm test` | 无（Node 内置 test runner） |

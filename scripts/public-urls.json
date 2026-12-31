@@ -1,0 +1,45 @@
+{
+  "说明": "site/ 的公开 URL 清单。目录名就是公开地址（/gomoku/、/weather/），改名或移动会让线上链接 404、PWA scope 失效。新增、改名、删除游戏时同步维护这里和下面列出的同步点。",
+  "games": [
+    "2048",
+    "chess",
+    "eatkun",
+    "gomoku",
+    "huangtuanzi",
+    "memory",
+    "minesweeper",
+    "naiwa",
+    "planes",
+    "snake",
+    "sokoban",
+    "starfall",
+    "tetris",
+    "tictactoe",
+    "xixi"
+  ],
+  "apps": [
+    "weather"
+  ],
+  "shared": [
+    "assets",
+    "css",
+    "js"
+  ],
+  "pages": [
+    ".nojekyll",
+    "404.html",
+    "index.html",
+    "leaderboard.html",
+    "reset-password.html",
+    "verify-email.html"
+  ],
+  "renameSyncPoints": [
+    "scripts/public-urls.json（本清单）",
+    "site/index.html（大厅卡片与榜单链接）",
+    "site/js/home.js、site/js/leaderboard.js、site/js/arcade.js（如涉及榜单/入口）",
+    "tests/e2e/*.spec.js（路径断言与 page.goto）",
+    "scripts/dev/gomoku-demo.mjs（本地联机演示的静态文件白名单）",
+    "server/lib/gomoku.mjs 与 services/friends/functions/gomoku.mjs（跨层 import / 函数路径）",
+    "docs/game-matrix.md、docs/architecture.md、docs/adding-a-game.md"
+  ]
+}
