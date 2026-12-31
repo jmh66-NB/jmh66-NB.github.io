@@ -53,7 +53,7 @@ const server = createServer(async (req, res) => {
     if (path === '/gomoku/') path += 'index.html';
     if (path === '/js/config.js') {
       return res.writeHead(200, { 'Content-Type': 'text/javascript' })
-        .end('window.WEATHER_CONFIG = {apiBase: "/api"};');
+        .end('window.WEATHER_CONFIG = Object.freeze({apiBase: "/api", gomokuOnline: true});');
     }
     if (files.has(path)) {
       const content = await readFile(new URL('../../site' + path, import.meta.url));

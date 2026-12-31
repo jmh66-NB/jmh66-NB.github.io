@@ -3,7 +3,7 @@ const {test,expect}=require('@playwright/test');
 test('每个游戏的单项榜入口与星客总榜',async ({page})=>{
   const entry={userId:'device-12',displayName:'星客 123ABC',value:36,jimihuaPoints:100,rank:1};
   await page.route('**/api/arcade',r=>r.fulfill({json:{
-    boards:{'starfall:hard':{metric:'score',entries:[entry]},'gomoku:online':{metric:'moves',entries:[entry]}},
+    boards:{'starfall:hard':{metric:'score',entries:[entry]},'gomoku:easy':{metric:'moves',entries:[entry]}},
     totals:[{...entry,totalPoints:200,boardCount:2}]
   }}));
   await page.route('**/api/games/leaderboard*',r=>r.fulfill({json:{entries:[]}}));
@@ -14,7 +14,9 @@ test('每个游戏的单项榜入口与星客总榜',async ({page})=>{
   await page.getByRole('link',{name:'星蚀领域排行榜'}).click();
   await expect(page.locator('#lb-board-table')).toContainText('36 击破');
   await expect(page.locator('#lb-total-table')).toContainText('200');
-  await page.locator('[data-board="gomoku:online"]').click();
+  await page.locator('[data-game="gomoku"]').click();
+  await expect(page.locator('[data-board="gomoku:online"]')).toHaveCount(0);
+  await page.locator('[data-board="gomoku:easy"]').click();
   await expect(page.locator('#lb-board-table')).toContainText('36 子');
 });
 test('星蚀领域可选角、出击、暂停，提前退出不提交成绩',async ({page})=>{

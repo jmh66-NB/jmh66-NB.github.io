@@ -2,6 +2,21 @@ window.setupGomokuOnline = function (render) {
   'use strict';
 
   const el = id => document.getElementById(id);
+  // 联机入口开关（site/js/config.js）：关闭时只隐藏入口并拦下旧链接，联机代码原样保留。
+  if (window.WEATHER_CONFIG?.gomokuOnline !== true) {
+    const modeSwitch = document.querySelector('.mode-switch');
+    if (modeSwitch) modeSwitch.style.display = 'none';
+    el('lobby').hidden = true;
+    const boardLink = document.querySelector('a[href*="gomoku:online"]');
+    if (boardLink) boardLink.href = '../leaderboard.html?board=gomoku:easy#boards';
+    const foot = document.querySelector('.page-foot');
+    if (foot) foot.textContent = '与鱼对弈 · 人机对战';
+    const desc = document.querySelector('meta[name="description"]');
+    if (desc) desc.content = '和 AI「大肥鱼」下五子棋。';
+    const params = new URLSearchParams(location.search);
+    if (params.has('mode') || params.has('room')) history.replaceState(null, '', location.pathname);
+    return;
+  }
   const main = document.querySelector('.game-layout');
   const subtitle = document.querySelector('.subtitle');
   const originalSubtitle = subtitle.textContent;

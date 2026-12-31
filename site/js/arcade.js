@@ -4,6 +4,8 @@
   const base = window.WEATHER_CONFIG?.arcadeBase;
   const url = base && base + '/arcade';
   const key = 'arcade.player.v1';
+  // 五子棋联机未开放时，榜单与入口不展示「好友联机」分榜（数据与接口保留）。
+  const onlineEnabled = window.WEATHER_CONFIG?.gomokuOnline === true;
   const groups = [
     {group:'反应挑战', boards:[['eatkun','鸡你太美']]},
     {group:'五子棋 · 连五用子最少', boards:[['gomoku:online','好友联机'],['gomoku:easy','人机 · 简单'],['gomoku:normal','人机 · 普通']]},
@@ -11,7 +13,10 @@
     {group:'大肥鱼数字华容道 · 用时', boards:[
       ['xixi:3','浅海 3×3'],['xixi:4','深蓝 4×4'],['xixi:5','深渊 5×5'],['xixi:daily','每日挑战'],
     ]},
-  ];
+  ].map(group => ({
+    ...group,
+    boards: onlineEnabled ? group.boards : group.boards.filter(([key]) => key !== 'gomoku:online'),
+  })).filter(group => group.boards.length > 0);
   const names = new Map(groups.flatMap(g=>g.boards));
   let id;
   function identity() {

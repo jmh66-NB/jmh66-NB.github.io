@@ -176,16 +176,51 @@
     startTime = Date.now();
     ticker = setInterval(() => { timeEl.textContent = `${(currentMs() / 1000).toFixed(1)} 秒`; }, 200);
   }
-  function save() {
+  /* 云存档节流：翻格/插旗不再逐次上传，累计若干步或间隔一段时间才存一次，
+     切后台、暂停、切换难度、通关和踩雷时立即落盘或清档，避免每点一下消耗一次 Netlify 函数调用。 */
+  const SAVE_INTERVAL_MS = 20000;
+  const SAVE_STEP_BATCH = 8;
+  let saveTimer = null;
+  let lastSaveAt = 0;
+  let dirtySteps = 0;
+
+  function writeProgress() {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    dirtySteps = 0;
+    lastSaveAt = Date.now();
     if (over || !placed) return;
     void sdk.saveProgress('minesweeper', {
       difficulty, mines: [...mineSet], revealed: [...revealed], flagged: [...flagged], elapsed: currentMs(),
     });
   }
+  function cancelPendingSave() {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    dirtySteps = 0;
+  }
+  function flushSave() {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    if (dirtySteps > 0) writeProgress();
+  }
+  function save() {
+    if (over || !placed) return;
+    dirtySteps += 1;
+    const since = Date.now() - lastSaveAt;
+    if (dirtySteps >= SAVE_STEP_BATCH || since >= SAVE_INTERVAL_MS) {
+      writeProgress();
+      return;
+    }
+    if (!saveTimer) {
+      saveTimer = setTimeout(writeProgress, SAVE_INTERVAL_MS - since);
+    }
+  }
   function finish(win) {
     over = true;
     started = false;
     clearInterval(ticker);
+    cancelPendingSave();
     const ms = Math.max(200, Math.round(currentMs()));
     if (win) {
       revealed = new Set([...Array(cfg.rows * cfg.cols).keys()].filter((i) => !mineSet.has(i)));
@@ -231,6 +266,8 @@
   function reset(nextDifficulty = difficulty, saved = null) {
     setFlagMode(false);
     clearInterval(ticker);
+    cancelPendingSave();
+    lastSaveAt = 0;
     difficulty = CONFIGS[nextDifficulty] ? nextDifficulty : 'easy';
     cfg = CONFIGS[difficulty];
     mineSet = new Set(saved && Array.isArray(saved.mines) ? saved.mines : []);
@@ -251,17 +288,19 @@
   }
 
   document.getElementById('g-restart').addEventListener('click', () => {
+    cancelPendingSave();
     void sdk.saveProgress('minesweeper', null).then(() => reset(difficulty));
   });
   document.querySelectorAll('.game-board-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
+      flushSave();
       const next = tab.dataset.board.split(':')[1];
       void sdk.loadProgress('minesweeper').then((saved) => {
         reset(next, saved && saved.difficulty === next ? saved : null);
       });
     });
   });
-  window.addEventListener('visibilitychange', () => { if (document.hidden && started && !over) save(); });
+  window.addEventListener('visibilitychange', () => { if (document.hidden && started && !over) flushSave(); });
 
   void sdk.loadProgress('minesweeper').then((saved) => {
     if (saved && CONFIGS[saved.difficulty]) reset(saved.difficulty, saved);

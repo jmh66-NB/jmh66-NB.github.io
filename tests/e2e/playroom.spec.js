@@ -50,7 +50,7 @@ test('单项榜保留直达链接、难度和关卡，账号榜不可用时仍�
   });
   await page.route('**/api/arcade', r => r.fulfill({json:{
     totals:[{userId:'device-2',displayName:'星客测试',totalPoints:80,boardCount:1}],
-    boards:{'gomoku:online':{metric:'moves',entries:[]}},
+    boards:{'gomoku:easy':{metric:'moves',entries:[]}},
   }}));
   await page.setViewportSize({width:360,height:780});
   await page.goto('/leaderboard.html?board=huangtuanzi:hard#boards');
@@ -65,7 +65,8 @@ test('单项榜保留直达链接、难度和关卡，账号榜不可用时仍�
   await page.reload();
   await expect(page.locator('[data-board="sokoban:total"]')).toHaveAttribute('aria-pressed','true');
   await page.click('[data-game="gomoku"]');
-  await expect(page.locator('#play')).toHaveAttribute('href','./gomoku/?mode=online');
+  await expect(page.locator('[data-board="gomoku:online"]')).toHaveCount(0);
+  await expect(page.locator('#play')).toHaveAttribute('href','./gomoku/');
   await expect(page.locator('#lb-board-table')).toContainText('还没有人上榜');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(360);
 });

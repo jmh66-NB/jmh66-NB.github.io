@@ -78,13 +78,20 @@ test('封面正确加载，分类、随机开玩与开发中占位共用同一�
   await expect(page).toHaveURL(/\/(gomoku|tictactoe|chess)\/$/);
 });
 
-test('手机上从主图直达双人五子棋大厅，仍能切回人机', async ({ page }) => {
+test('手机上首页不露出联机入口，海报直达人机五子棋', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
+  await page.route('**/js/config.js', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/javascript; charset=utf-8',
+    body: "window.WEATHER_CONFIG = Object.freeze({ apiBase: '/__test_api', gomokuOnline: false });",
+  }));
   await page.goto('/');
-  await page.getByRole('link', { name: '双人五子棋' }).click();
-  await expect(page.locator('#lobby')).toBeVisible();
-  await page.locator('#local-mode').click();
+  await expect(page.getByRole('link', { name: '双人五子棋' })).toHaveCount(0);
+  await expect(page.locator('#game-grid .game-slot a.card-link[href="./gomoku/"] p')).toHaveText('五子棋 · 人机对战');
+  await page.locator('.hero-actions a[href="./gomoku/"]').click();
   await expect(page.locator('#board')).toBeVisible();
+  await expect(page.locator('#online-mode')).toBeHidden();
+  await expect(page.locator('#lobby')).toBeHidden();
 });
 
 test('大厅跟随知天气的城市、温度单位及天气，预览期间保留实况并可直达推荐游戏', async ({ page }) => {

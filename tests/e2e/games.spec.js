@@ -566,7 +566,10 @@ test('鸡米花总榜：游客可查看并看到登录上榜标签', async ({ pa
   await expect(page.locator('h1')).toHaveText('鸡米花总榜');
   await expect(page.locator('#lb-login-tag')).toBeVisible();
   const boards = page.locator('#lb-board-tabs');
-  await expect(boards.locator('[data-board]')).toHaveCount(28);
+  // 五子棋「好友联机」分榜随联机入口一起下架，只剩人机两榜
+  await expect(boards.locator('[data-board]')).toHaveCount(27);
+  await expect(boards.locator('[data-board="gomoku:online"]')).toHaveCount(0);
+  await expect(boards.locator('[data-board^="gomoku:"]')).toHaveCount(2);
   await expect(boards.locator('[data-board^="xixi:"]')).toHaveCount(4);
   await expect(boards.locator('[data-board="memory"]')).toHaveCount(1);
   await expect(boards.locator('[data-board="sokoban:total"]')).toHaveCount(1);

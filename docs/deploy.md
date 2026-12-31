@@ -76,6 +76,7 @@ curl -s https://jmh66-weather.netlify.app/api/health
 
 - 它是独立站点、独立 Netlify Blobs 存储、独立 `package.json`，**不要**用主站仓库根或 `site/` 去覆盖它原有的 `public/` 目录。
 - 函数为 `functions/arcade.mjs`（`/api/arcade`）与 `functions/gomoku.mjs`（`/api/gomoku`）；`services/friends/public/` 只是仓库里的占位目录，不承载产线页面。
+- 五子棋双人联机入口由 `site/js/config.js` 的 `gomokuOnline` 开关控制（2026-12-31 起为 `false`，先下架给用户玩：隐藏五子棋页「双人联机」按钮与大厅、旧 `?room=`/`?mode=online` 链接按人机模式打开、首页不露出联机入口、榜单不显示「好友联机」分榜；联机代码与后端接口原样保留）。改回 `true` 并发布 Pages 即恢复；本地 `npm run demo:gomoku` 的演示配置会强制开启该开关，联机用例仍可本地跑。
 - 部署完成后确认 `site/js/config.js` 的 `arcadeBase` 仍指向该站点 `/api`。
 
 ## 4. 数据库
